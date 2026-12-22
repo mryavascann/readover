@@ -42,15 +42,32 @@ export const createOpenCall = ({ media, words = () => [], endpoint = '/api/sessi
     })
     admitted.catch(() => {})
     pc.onconnectionstatechange = () => { if (!over) onState(pc.connectionState) }
+    // The offer goes out at once and network candidates follow; waiting for them all cost four seconds.
+    const found = []
+    const trickle = () => {
+      if (!url || !found.length) return
+      const body = candidateFragment(found.splice(0), (mid) => pc.getTransceivers().find((t) => t.mid === mid)?.receiver.track.kind ?? 'audio')
+      fetch(url, { method: 'PATCH', headers: { Authorization: `Bearer ${ticket.secret}`, 'Content-Type': 'application/trickle-ice-sdpfrag' }, body }).catch(() => {})
+    }
+    pc.onicecandidate = ({ candidate }) => { found.push(candidate); trickle() }
     await pc.setLocalDescription(await pc.createOffer())
-    await new Promise((done) => { if (pc.iceGatheringState === 'complete') done(); pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && done(); setTimeout(done, 3000) })
     const answer = await fetch(`${API}/v1/realtime/calls`, { method: 'POST', headers: { Authorization: `Bearer ${ticket.secret}`, 'Content-Type': 'application/sdp' }, body: pc.localDescription.sdp }).catch(() => { throw fail('network') })
     if (answer.status !== 201) throw fail((await answer.json().catch(() => ({})))?.error?.code ?? 'network')
     url = new URL(answer.headers.get('Location'), API)
     await pc.setRemoteDescription({ type: 'answer', sdp: startFast(await answer.text()) })
+    trickle()
     await admitted
     return { send: (m) => { if (channel.readyState === 'open') channel.send(JSON.stringify(m)) }, close }
   } catch (e) { close(); throw e?.code ? e : fail('network') }
+}
+
+/** Network candidates as an SDP fragment (RFC 8840): one m= and a=mid pair per media section. */
+export function candidateFragment(found, kindOf) {
+  const byMid = new Map(); let done = false
+  for (const c of found) { if (!c?.candidate) { done = true; continue } byMid.set(c.sdpMid, [...(byMid.get(c.sdpMid) ?? []), `a=${c.candidate}`]) }
+  const lines = [...byMid].flatMap(([mid, list]) => [`m=${kindOf(mid)} 9 UDP/TLS/RTP/SAVPF 0`, `a=mid:${mid}`, ...list])
+  if (done) lines.push('a=end-of-candidates')
+  return lines.join('\r\n') + '\r\n'
 }
 
 /** Chromium starts video at a very low bitrate and may stay there; ask for enough to see fingers from the first second. */

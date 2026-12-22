@@ -5,11 +5,11 @@ import { createLive } from '../web/live/live.js'
 /** A fake clock plus a fake Sign-Speak call, so every timing rule is tested without a network. */
 function rig(options = {}) {
   let now = 0, n = 0; const timers = new Map(), calls = [], events = [], status = []
-  const fail = [...(options.fail ?? [])]
+  const fail = [...(options.fail ?? [])]; let nth = -1
   const live = createLive({
     clock: () => now,
     setTimer: (f, s) => (timers.set(++n, { f, at: now + s }), n), clearTimer: (i) => timers.delete(i),
-    openCall: async (handlers) => { const e = fail.shift(); if (e) throw Object.assign(new Error(e), { code: e }); const c = { ...handlers, sent: [], closed: false, send: (m) => c.sent.push(m), close: () => { c.closed = true } }; calls.push(c); return c },
+    openCall: async (handlers) => { const wait = options.slow?.[++nth]; if (wait) await new Promise((done) => timers.set(++n, { f: done, at: now + wait })); const e = fail.shift(); if (e) throw Object.assign(new Error(e), { code: e }); const c = { ...handlers, sent: [], closed: false, send: (m) => c.sent.push(m), close: () => { c.closed = true } }; calls.push(c); return c },
     onEvent: (m, t, epoch) => events.push({ m, t, epoch }), onStatus: (s, detail) => status.push(detail?.reason ? `${s}:${detail.reason}` : s), ...options.live,
   })
   const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
@@ -50,13 +50,27 @@ test('a dropped connection is noticed and replaced; events carry the new epoch',
   assert.deepEqual(r.events.map((e) => [e.m.type, e.epoch]), [['x', 0], ['x', 1]])
   assert.deepEqual(r.status, ['connecting', 'live', 'reconnecting', 'live'])
 })
-test('renews in a quiet moment before the ten-minute silent drop', async () => {
-  const r = rig(); r.live.start(); await r.settle(); r.live.hands('moving'); await r.tick(520); assert.equal(r.calls.length, 1, 'not in the middle of a sentence')
-  r.live.hands('still'); r.calls[0].onMessage({ type: 'slr.transcript.done', item_id: 'a' }); await r.tick(1); assert.equal(r.calls.length, 2)
-  assert.ok(!r.status.includes('reconnecting')); assert.ok(r.status.includes('renewing'))
+test('renews without a deaf gap: the next session is ready before the old one is let go', async () => {
+  const r = rig({ slow: { 1: 15 } }); r.live.start(); await r.settle(); r.live.hands('moving'); await r.tick(515)
+  assert.equal(r.calls.length, 1); assert.ok(!r.calls[0].closed, 'still reading while the next one warms up')
+  await r.tick(20); assert.equal(r.calls.length, 2); assert.ok(!r.calls[0].closed, 'not in the middle of a sentence')
+  r.live.hands('still'); await r.tick(2); r.live.hands('moving'); r.calls[0].onMessage({ type: 'slr.transcript.done', item_id: 'a' }); await r.tick(0.1)
+  assert.ok(r.calls[0].closed); assert.deepEqual(r.types(1), ['slr.start']); assert.equal(r.calls[1].sent[0].preroll_frames, 60, 'the new session was already receiving frames'); assert.ok(!r.status.includes('reconnecting'))
+  r.calls[1].onMessage({ type: 'x' }); assert.equal(r.events.at(-1).epoch, 1)
 })
 test('renews at the hard limit even while signing', async () => {
-  const r = rig(); r.live.start(); await r.settle(); r.live.hands('moving'); await r.tick(571); assert.equal(r.calls.length, 2)
+  const r = rig(); r.live.start(); await r.settle(); r.live.hands('moving'); await r.tick(571); assert.equal(r.types(0).at(-1), 'slr.stop', 'the sentence so far is finished on the old session')
+  r.calls[0].onMessage({ type: 'slr.transcript.done', item_id: 'a' }); await r.tick(0.1); assert.equal(r.calls.length, 2); assert.ok(r.calls[0].closed); assert.deepEqual(r.types(1), ['slr.start'])
+})
+test('no free slot for the next session: the old one keeps working up to the hard limit', async () => {
+  const r = rig({ fail: [null, 'waiting_timeout', 'waiting_timeout', 'waiting_timeout'] }); r.live.start(); await r.settle(); r.live.hands('moving'); await r.tick(560)
+  assert.ok(!r.calls[0].closed); assert.equal(r.status.at(-1), 'live'); await r.tick(30); assert.ok(r.calls[0].closed); assert.equal(r.status.at(-1), 'live'); assert.equal(r.calls.length, 2)
+})
+test('stopped while the next session warms up: both are closed', async () => {
+  const r = rig({ slow: { 1: 15 } }); r.live.start(); await r.settle(); await r.tick(515); r.live.stop(); await r.tick(30); assert.ok(r.calls.every((c) => c.closed)); assert.equal(r.calls.length, 2)
+})
+test('each status is said once', async () => {
+  const r = rig(); r.live.start(); await r.settle(); r.calls[0].onMessage({ type: 'session.admitted' }); assert.deepEqual(r.status, ['connecting', 'live'])
 })
 test('retries with growing waits, then says it is lost', async () => {
   const r = rig({ fail: ['network', 'network', 'network', 'network', 'network', 'network'] }); r.live.start(); await r.tick(60)
