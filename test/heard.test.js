@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { compare } from '../web/check/heard.js'
+import { compare, verdict } from '../web/check/heard.js'
 const words = (approved, ...readings) => compare(approved, readings).different.map((d) => d.text || `+${d.instead}`)
 
 test('the same words written another way are not marked', () => {
@@ -11,6 +11,11 @@ test('the same words written another way are not marked', () => {
   assert.deepEqual(words('Bring two bags.', 'Bring to bags.'), [])
   assert.deepEqual(words('An inkjet printer at the IOC.', 'An ink jet printer at the I O C.'), [])
   assert.deepEqual(words('Just after 11:00, it closed.', 'Just after eleven, it closed.', 'Just after 11, it closed.'), [])
+})
+test('fractions and codes', () => {
+  assert.deepEqual(words('It is 1/5 inch deep.', 'It is one fifth of an inch deep.'), []); assert.deepEqual(words('Two thirds agreed.', '2/3 agreed.'), []); assert.deepEqual(words('About 3/4 of them.', 'About three quarters of them.'), [])
+  assert.deepEqual(words('It is 1/5 inch deep.', 'It is one five inch deep.'), ['1/5']); assert.deepEqual(words('It is 1/5 inch deep.', 'It is 1/4 inch deep.'), ['1/5'])
+  assert.deepEqual(words('The 802.11n standard.', 'The 802. 11n standard.'), []); assert.deepEqual(words('The 802.11n standard.', 'The eight hundred two eleven standard.', 'The 80211 standard.').length > 0, true)
 })
 test('one check hearing the word is enough', () => {
   assert.deepEqual(words('Six Flags St. Louis is in Missouri.', 'Six flags say who is in Missouri.', 'Six Flags St. Louis is in Missouri.'), [])
@@ -33,6 +38,19 @@ test('says what was heard instead, and where it stands in the reading', () => {
 test('shows the second reading only when it disagrees about a word that matters', () => {
   assert.equal(compare('Six Flags St. Louis.', ['Six Flags St. Louis.', 'Six flags say who.']).other, 'Six flags say who.')
   assert.equal(compare('The bridge is open.', ['The bridge is open.', 'A bridge is open.']).other, null)
+})
+test('little words and respelled names are noted, more quietly', () => {
+  const small = (...a) => compare(a[0], a.slice(1)).small.map((d) => `${d.text}>${d.instead}`)
+  assert.deepEqual(small('But the demands were met.', 'That the demands were met.', 'That the demands were met.'), ['But>That'])
+  assert.deepEqual(small('But the demands were met.', 'That the demands were met.', 'But the demands were met.'), [])
+  assert.deepEqual(small('Ask Iwasaki today.', 'Ask Uwasaki today.', 'Ask Yuwasaki today.').length, 1)
+  assert.deepEqual(small('Travellers pay 600Mbit/s.', 'Travelers pay 600 Mbps.', 'Travelers pay 600 Mbps.'), [])
+})
+test('one verdict per line; "none" needs two checks that agree with every word', () => {
+  const v = (a, ...r) => verdict(compare(a, r)), ok = 'The bridge is open.'
+  assert.equal(v(ok, ok, ok), 'none'); assert.equal(v(ok, ok), 'one-check'); assert.equal(v(ok), 'unchecked')
+  assert.equal(v(ok, 'A bridge is open.', 'A bridge is open.'), 'small'); assert.equal(v(ok, 'The fridge was sold.', ok), 'two-ways')
+  assert.equal(v(ok, 'The bridge is closed.', 'The bridge is closed.'), 'different'); assert.equal(v(ok, 'The bridge is closed.'), 'different')
 })
 test('no reading is not the same as no difference', () => { const r = compare('The bridge is open.', ['', undefined]); assert.equal(r.checks, 0); assert.equal(r.said, '') })
 

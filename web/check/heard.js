@@ -2,7 +2,7 @@
  * Compares the English someone approved with what speech-to-text wrote down from the voice.
  * A word is marked only when none of the separate checks heard it: a single check often mishears a name that was said correctly.
  */
-import { numbers } from './numbers.js'
+import { numbers, fractions } from './numbers.js'
 import { soundOf, alike } from './sounds.js'
 
 const SMALL = new Set('a an the of and or for to in on at by with from as is was were be been are am has have had do does did will would can could should may might must that this these those there here it its he she they them his her their we our you your i my me us so then than but if when while who whom whose which what where how about into onto over under also just very s t re ve ll d m'.split(' '))
@@ -15,7 +15,8 @@ export function units(text) {
   text = text.replace(/[’‘]/g, "'").replace(/(\d):00\b/g, '$1   ')
   const out = []; let at = 0
   const words = (from, to) => { for (const m of text.slice(from, to).matchAll(/[A-Za-zÀ-ɏ]+(?:\.[A-Za-z](?=\.|\b))*(?:'[A-Za-z]+)?|\d[\d.,]*/g)) { const key = m[0].toLowerCase().replace(/\./g, '').replace(/'s$/, ''); out.push({ kind: 'word', text: m[0], key, sound: soundOf(key), start: from + m.index, end: from + m.index + m[0].length }) } }
-  for (const n of numbers(text)) { words(at, n.start); out.push({ kind: 'number', text: n.text.replace(/[,.]+$/, ''), value: n.value, key: String(n.value), sound: '', start: n.start, end: n.end }); at = n.end }
+  const parts = fractions(text), rest = parts.reduce((t, f) => t.slice(0, f.start) + ' '.repeat(f.text.length) + t.slice(f.end), text)
+  for (const n of [...numbers(rest), ...parts.map((f) => ({ ...f, value: `${f.top}/${f.low}` }))].sort((a, b) => a.start - b.start)) { words(at, n.start); out.push({ kind: 'number', text: n.text.replace(/[,.]+$/, ''), value: n.value, key: String(n.value), sound: '', start: n.start, end: n.end }); at = n.end }
   words(at, text.length); return out
 }
 
@@ -44,6 +45,7 @@ const joined = (list) => list.map((u) => (u.kind === 'number' ? u.text : (SPOKEN
 const DIGITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 /** Live speech-to-text can break a number where a phrase ends: "14. 7 billion" is 14.7 billion. */
 export const mend = (text) => text.replace(/\b(\d{1,3}(?:,\d{3})*)\. 0(?= [a-z])/g, '$1').replace(/\b(\d{1,3})\. (\d{1,2})(?= (?:thousand|million|billion|trillion|percent|%))/g, '$1.$2')
+  .replace(/\b(\d{1,3})\. (\d{1,2}[a-z])\b/g, '$1.$2') // "802. 11n"
   .replace(/\b(one|two|three|four|five|six|seven|eight|nine) 1(\d\d)(?= (?:years?|people|dollars|euros|pounds|percent|miles|kilomet\w+|met\w+|days|members|students)\b)/gi, (_, a, b) => `${DIGITS.indexOf(a.toLowerCase()) + 1}${b}`)
 
 function oneCheck(A, reading) {
@@ -62,8 +64,8 @@ function oneCheck(A, reading) {
     }
     i = j
   }
-  const used = new Set(place)
-  return { text, heard, near, added: B.filter((u, j) => !used.has(j) && NEGATIVE.test(u.key)) }
+  const used = new Set(place), as = place.map((p, i) => (p >= 0 && A[i].kind === 'word' && B[p].kind === 'word' && (A[i].key[0] !== B[p].key[0] || alike(A[i].key, B[p].key) < 0.8) ? B[p].text : null))
+  return { text, heard, near, as, added: B.filter((u, j) => !used.has(j) && NEGATIVE.test(u.key)) }
 }
 function matches(gap, x, sound) {
   for (let b = 0; b < gap.length; b++) for (let size = 1; size <= 7 && b + size <= gap.length; size++) {
@@ -77,13 +79,14 @@ const matters = (u) => u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has
 /**
  * @param {string} approved
  * @param {string[]} readings what each separate check wrote down
- * @returns {{ checks: number, different: object[], said: string, saidMarks: object[], other: string|null }}
+ * @returns {{ checks: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null }}
  *   `different`: approved words no check heard, with `instead` = what was heard in their place.
+ *   `small`: little words no check wrote, and words every check spelled differently.
  *   `said`: the reading closest to the approved line. `other`: a second reading, when it disagrees with the first about a word that matters.
  */
 export function compare(approved, readings) {
   const A = units(approved), R = readings.filter((t) => t?.trim()).map((t) => oneCheck(A, t))
-  if (!R.length) return { checks: 0, different: [], said: '', saidMarks: [], other: null }
+  if (!R.length) return { checks: 0, different: [], small: [], said: '', saidMarks: [], other: null }
   const misses = (r) => A.filter((u, i) => matters(u) && !r.heard[i]).length + r.added.length
   const order = [...R].sort((a, b) => misses(a) - misses(b)), best = order[0], different = []
   A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) different.push({ text: u.text, start: u.start, end: u.end, kind: u.kind, instead: (best.near[i] ?? []).map((w) => w.text).join(' ') }) })
@@ -92,6 +95,20 @@ export function compare(approved, readings) {
   const marks = new Map()
   A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) for (const w of best.near[i] ?? []) marks.set(w.start, { start: w.start, end: w.end }) })
   if (addedByAll) for (const w of best.added) marks.set(w.start, { start: w.start, end: w.end })
+  // Quieter notes: little words no check wrote, and words every check spelled another way (often a name). Shown, but not counted as a different word.
+  const small = A.flatMap((u, i) => {
+    const at = { text: u.text, start: u.start, end: u.end }
+    if (!matters(u) && (u.key.length > 1 || /^[ai]$/.test(u.key)) && R.every((r) => !r.heard[i])) return [{ ...at, instead: (best.near[i] ?? []).map((w) => w.text).join(' ') }]
+    return R.every((r) => r.as[i]) ? [{ ...at, instead: best.as[i] }] : []
+  })
   const other = order.slice(1).find((r) => misses(r) > misses(best))
-  return { checks: R.length, different, said: best.text, saidMarks: [...marks.values()].sort((a, b) => a.start - b.start), other: other?.text ?? null }
+  return { checks: R.length, different, small, said: best.text, saidMarks: [...marks.values()].sort((a, b) => a.start - b.start), other: other?.text ?? null }
+}
+
+/** One word for the state of a line. "none" is only given when two separate checks both wrote every approved word. */
+export function verdict({ checks, different, other, small }) {
+  if (!checks) return 'unchecked'
+  if (different.length) return 'different'
+  if (checks < 2) return 'one-check'
+  return other ? 'two-ways' : small.length ? 'small' : 'none'
 }

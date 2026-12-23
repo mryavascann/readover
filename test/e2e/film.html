@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>film check</title>
+<script type="module">
+import * as film from '/media/film.js'
+const say = (o) => fetch('/_report', { method: 'POST', body: JSON.stringify(o) })
+try {
+  const blob = await (await fetch('/_clip')).blob(), out = {}, clock = async (name, f) => { const t = performance.now(), r = await f(); out[name + '_ms'] = Math.round(performance.now() - t); return r }
+  out.look = await clock('look', () => film.look(blob))
+  const s = await clock('signing', () => film.signingIn(blob, { longest: Number(new URLSearchParams(location.search).get('longest') ?? 14) })); out.spans = s.spans.map((x) => [x.start.toFixed(1), x.end.toFixed(1), x.joined ? 'joined' : ''].join(' ')); out.moves = s.moves.map((m) => Math.round(m * 10) / 10)
+  const p = await clock('piece', () => film.pieceOf(blob, s.spans[0].start, s.spans[0].end)); out.piece = { type: p.type, bytes: p.size, look: await film.look(p) }
+  const rate = 48000, tone = new AudioBuffer({ length: Math.round(out.look.seconds * rate), sampleRate: rate, numberOfChannels: 1 }), d = tone.getChannelData(0); for (let i = 0; i < rate * 2; i++) d[i] = Math.sin(i / 20) * 0.2
+  const v = await clock('voice', () => film.withVoice(blob, tone)); out.voiced = { type: v.type, bytes: v.size, source: blob.size, look: await film.look(v) }
+  await fetch('/_save', { method: 'POST', body: v }); await say({ ok: true, ...out })
+} catch (e) { await say({ ok: false, code: e.code, message: String(e?.stack ?? e).slice(0, 600) }) }
+</script>

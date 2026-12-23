@@ -1,0 +1,49 @@
+/**
+ * Other ways to voice the same line when the voice got a word wrong. The approved English never changes, only what is handed to the voice:
+ * numbers, fractions, codes and units written out, or a breath next to the word that was lost. Nobody has to spell a sound by ear.
+ */
+import { numbers, fractions } from './numbers.js'
+
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
+const TENS = ', ,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',')
+const PART = { 2: 'half', 3: 'third', 4: 'quarter', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth' }
+const UNITS = { mph: 'miles per hour', kph: 'kilometers per hour', 'km/h': 'kilometers per hour', mm: 'millimeters', cm: 'centimeters', km: 'kilometers', kg: 'kilograms', ft: 'feet', lbs: 'pounds', 'sq mi': 'square miles', GHz: 'gigahertz', MHz: 'megahertz', 'Mbit/s': 'megabits per second', 'Mbps': 'megabits per second' }
+const EACH = /inch|foot|yard|mile|cup|pound|ounce|hour/
+
+export function inWords(n) {
+  if (n < 20) return ONES[n]
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : '')
+  for (const [size, name] of [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand'], [100, 'hundred']]) if (n >= size) return `${inWords(Math.floor(n / size))} ${name}${n % size ? ` ${inWords(n % size)}` : ''}`
+}
+const digits = (s) => [...s].map((c) => ONES[c]).join(' ')
+
+/** Fractions, codes such as 802.11n, and units, written the way they are said. */
+function spellOut(text) {
+  let out = text
+  for (const f of fractions(text).reverse()) if (f.top && PART[f.low] && /\//.test(f.text)) {
+    const word = f.low === 2 && f.top > 1 ? 'halves' : PART[f.low] + (f.top > 1 ? 's' : ''), after = text.slice(f.end).match(/^\s*([a-z]+)/)?.[1] ?? ''
+    out = out.slice(0, f.start) + `${inWords(f.top)} ${word}${EACH.test(after) ? (/^[aeiou]|^hour/.test(after) ? ' of an' : ' of a') : ''}` + out.slice(f.end)
+  }
+  out = out.replace(/\b(\d{2,4})\.(\d{1,3})([A-Za-z])\b/g, (_, a, b, c) => `${digits(a)} point ${digits(b)} ${c.toUpperCase()}`)
+  for (const [short, long] of Object.entries(UNITS)) out = out.replace(new RegExp(`(?<=\\d\\s?)${short.replace('/', '\\/')}(?![\\w/])`, 'g'), ` ${long}`)
+  return out.replace(/ {2,}/g, ' ')
+}
+/** Plain whole numbers in words; money, years, decimals and ordinals are left as written. */
+function numbersInWords(text) {
+  let out = text
+  for (const n of numbers(text).reverse()) if (/^\d[\d,]*$/.test(n.text) && !n.unit && !n.ordinal && Number.isInteger(n.value) && (n.value < 1100 || n.value > 2100 || n.text.includes(','))) out = out.slice(0, n.start) + inWords(n.value) + out.slice(n.end)
+  return out
+}
+
+/** @param {{start:number,end:number}[]} different from `compare` · @returns {string[]} at most four texts to hand to the voice, best first */
+export function waysToSay(approved, different) {
+  if (!different.length) return []
+  const { start, end } = different[0], list = [], spelled = spellOut(approved), counted = numbersInWords(spelled)
+  if (counted !== approved) list.push(counted)
+  if (spelled !== approved && spelled !== counted) list.push(spelled)
+  const after = approved.slice(end), before = approved.slice(0, start)
+  if (/^ \w/.test(after)) list.push(`${approved.slice(0, end)},${after}`)
+  if (/\w $/.test(before)) list.push(`${before.trimEnd()}, ${approved.slice(start)}`)
+  list.push(`... ${approved}`)
+  return [...new Set(list)].filter((t) => t !== approved).slice(0, 4)
+}

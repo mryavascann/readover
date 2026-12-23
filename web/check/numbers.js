@@ -7,6 +7,17 @@ const ORDINAL_TAIL = { first: 1, second: 2, third: 3, ...ORDINAL } // only insid
 const MONEY = { dollar: 'USD', dollars: 'USD', buck: 'USD', bucks: 'USD', euro: 'EUR', euros: 'EUR', pound: 'GBP', pounds: 'GBP', percent: '%', '%': '%', cents: 'cent' }
 const SIGN = { $: 'USD', '€': 'EUR', '£': 'GBP' }
 
+const PARTS = { half: 2, halves: 2, third: 3, thirds: 3, quarter: 4, quarters: 4, fourth: 4, fourths: 4, fifth: 5, fifths: 5, sixth: 6, sixths: 6, seventh: 7, sevenths: 7, eighth: 8, eighths: 8, ninth: 9, ninths: 9, tenth: 10, tenths: 10 }
+const FRACTION = new RegExp(`(?<![\\d/.,])(?<top>\\d{1,2})/(?<low>\\d{1,2})(?![\\d/])|\\b(?<count>one|two|three|four|five|six|seven|eight|nine)[ -](?<part>${Object.keys(PARTS).join('|')})\\b`, 'gi')
+/** "1/5", "one fifth", "three quarters". Dates such as 9/11 are read the same way on both sides, so they still compare. */
+export function fractions(text) {
+  return [...text.matchAll(FRACTION)].flatMap((m) => {
+    const g = m.groups, top = g.top ? Number(g.top) : ONES[g.count.toLowerCase()], low = g.low ? Number(g.low) : PARTS[g.part.toLowerCase()]
+    if (!low || (g.part && top > 1 && !/s$/i.test(g.part))) return [] // "two third" is not a fraction
+    return [{ value: top / low, top, low, text: m[0], start: m.index, end: m.index + m[0].length }]
+  })
+}
+
 function split(text) {
   const out = [], pattern = /(?<figure>(?:(?:US|A|C)?[$€£])?\d[\d,]*(?:\.\d+)?)(?<tail>%|st\b|nd\b|rd\b|th\b|s\b)?|(?<word>[A-Za-z]+(?:'[a-z]+)?)|(?<mark>%|[^\sA-Za-z0-9])/g
   for (const m of text.matchAll(pattern)) {

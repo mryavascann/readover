@@ -1,0 +1,69 @@
+/**
+ * The second check: plays the voice into Sign-Speak's live speech-to-text and brings back what it wrote for each line.
+ * Uses no camera and no microphone, and the visitor hears nothing: the sound goes from the page straight into the call.
+ */
+const API = 'https://api.sign-speak.com'
+const fail = (code) => Object.assign(new Error(code), { code })
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const LEAD = 0.5, GAP = 1.5 // seconds of silence before the first line and between two lines
+
+/**
+ * Gives timed speech-to-text pieces back to the lines that were playing. The two clocks start apart, so the shift that overlaps best is found first.
+ * @returns {(string|null)[]} null = nothing was written down while that line played
+ */
+export function shareOut(segments, plan) {
+  if (!segments.length) return plan.map(() => null)
+  const overlap = (shift) => segments.reduce((n, s) => n + Math.max(...plan.map((p) => Math.min(s.end - shift, p.end) - Math.max(s.start - shift, p.start)), 0), 0)
+  let best = 0, most = -1
+  for (let shift = -3; shift <= 8; shift += 0.1) { const o = overlap(shift) - Math.abs(shift) * 0.001; if (o > most) { most = o; best = shift } }
+  return plan.map((p) => segments.filter((s) => { const mid = (s.start + s.end) / 2 - best; return mid >= p.start - GAP / 2 && mid <= p.end + GAP / 2 }).map((s) => s.text.trim()).join(' ') || null)
+}
+
+/**
+ * @param {AudioBuffer[]} sounds one per line, in order
+ * @param {{ headers?: object, onLine?: (index:number) => void, signal?: AbortSignal }} [options]
+ */
+export async function listen(sounds, { headers = {}, onLine = () => {}, signal } = {}) {
+  if (!sounds.length) return []
+  const minted = await fetch('/api/session', { method: 'POST', headers, signal }).catch(() => { throw fail('network') }), ticket = await minted.json().catch(() => ({}))
+  if (!minted.ok) throw fail(ticket.code ?? 'network')
+
+  const audio = new AudioContext({ sampleRate: 48000 }), out = audio.createMediaStreamDestination(), call = new RTCPeerConnection({ iceServers: ticket.iceServers })
+  const channel = call.createDataChannel('sign-speak-events'), auth = { Authorization: `Bearer ${ticket.secret}` }, segments = []
+  let url = null, broke = null
+  const alive = () => { if (signal?.aborted) throw fail('stopped'); if (broke) throw fail(broke) }
+  try {
+    await audio.resume()
+    const ready = new Promise((resolve) => { channel.onmessage = (e) => {
+      const m = JSON.parse(e.data)
+      if (m.type === 'session.admitted') resolve()
+      else if (m.type === 'asr.transcript.done') segments.push(...(m.segments ?? []))
+      else if (m.type === 'error' && m.fatal) broke = m.error?.code ?? 'network'
+    } })
+    call.onconnectionstatechange = () => { if (call.connectionState === 'failed') broke = 'network' }
+    out.stream.getAudioTracks().forEach((t) => call.addTrack(t, out.stream))
+    await call.setLocalDescription(await call.createOffer())
+    await Promise.race([new Promise((r) => { call.onicegatheringstatechange = () => call.iceGatheringState === 'complete' && r() }), wait(2500)])
+    const answer = await fetch(`${API}/v1/realtime/calls`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/sdp' }, body: call.localDescription.sdp, signal }).catch(() => { throw fail('network') })
+    if (answer.status !== 201) throw fail((await answer.json().catch(() => ({})))?.error?.code ?? 'network')
+    url = new URL(answer.headers.get('Location'), API)
+    await call.setRemoteDescription({ type: 'answer', sdp: await answer.text() })
+    const limit = Date.now() + 25_000; let admitted = false; ready.then(() => { admitted = true })
+    while (!admitted) { alive(); if (Date.now() > limit) throw fail('no_second_check'); await wait(50) }
+
+    const zero = audio.currentTime; let at = LEAD
+    const plan = sounds.map((b) => { const s = audio.createBufferSource(); s.buffer = b; s.connect(out); s.start(zero + at); const p = { start: at, end: at + b.duration }; at = p.end + GAP; return p })
+    let playing = -1; const last = plan.at(-1).end
+    for (;;) {
+      alive(); const t = audio.currentTime - zero, now = plan.findLastIndex((p) => t >= p.start)
+      if (now !== playing) { playing = now; onLine(now) }
+      if (t > last + 1.2 && shareOut(segments, plan).at(-1) !== null) { await wait(400); break }
+      if (t > last + 5) break
+      await wait(100)
+    }
+    return shareOut(segments, plan)
+  } finally {
+    if (url) fetch(url, { method: 'DELETE', headers: auth, keepalive: true }).catch(() => {})
+    call.close(); audio.close().catch(() => {})
+  }
+}

@@ -1,0 +1,24 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { waysToSay, inWords } from '../web/check/ways.js'
+import { compare } from '../web/check/heard.js'
+const ways = (approved, ...readings) => waysToSay(approved, compare(approved, readings).different)
+
+test('numbers in words', () => {
+  for (const [n, w] of [[0, 'zero'], [7, 'seven'], [21, 'twenty-one'], [105, 'one hundred five'], [1600, 'one thousand six hundred'], [16500, 'sixteen thousand five hundred'], [2500000, 'two million five hundred thousand']]) assert.equal(inWords(n), w)
+})
+test('a word lost at the start gets a breath around it', () => {
+  const w = ways('People now write messages on computer screens.', 'Gibel now write messages on computer screens.')
+  assert.ok(w.includes('People, now write messages on computer screens.')); assert.ok(w.includes('... People now write messages on computer screens.'))
+})
+test('fractions, codes and units are written out', () => {
+  assert.ok(ways('It is 5 mm (1/5 inch) deep.', 'It is five millimeters one five inch deep.').some((w) => /one fifth of an inch/.test(w)))
+  assert.ok(ways('The 802.11n standard is faster.', 'The eight hundred two eleven standard is faster.').some((w) => /eight zero two point one one N/.test(w)))
+  assert.ok(ways('It holds 1,600 people.', 'It holds six hundred people.').some((w) => /one thousand six hundred people/.test(w)))
+})
+test('every way still says the approved words', () => {
+  for (const [a, h] of [['People now write messages.', 'Gibel now write messages.'], ['It is 5 mm (1/5 inch) deep.', 'It is five millimeters one five inch deep.'], ['She paid $16,500 in 1998.', 'She paid $11,000 in 1998.'], ['Two thirds of 3/4 inch.', 'Two of three four inch.']]) {
+    const list = ways(a, h); assert.ok(list.length >= 1 && list.length <= 4, a); for (const w of list) assert.deepEqual(compare(a, [w.replace(/^\.\.\. /, '')]).different.map((d) => d.text), [], `${a} → ${w}`)
+  }
+})
+test('no difference, nothing to try', () => assert.deepEqual(ways('The bridge is open.', 'The bridge is open.'), []))
