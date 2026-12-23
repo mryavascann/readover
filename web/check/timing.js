@@ -56,3 +56,16 @@ export function spread(seconds, room, pauses, { longest = 1.5 } = {}) {
   const cuts = pauses.map((p) => (p.start + p.end) / 2), wait = Math.min(longest, spare / cuts.length)
   return [0, ...cuts].map((from, i) => ({ from: round(from), to: round(cuts[i] ?? seconds), wait: i ? round(wait) : 0 }))
 }
+
+/** Where the words start and end inside a voiced file; the silence a voice adds around them is not speech. */
+export function audible(samples, rate, { pad = 0.05, step = 0.01 } = {}) {
+  const n = Math.floor(rate * step), level = []; for (let i = 0; i + n <= samples.length; i += n) { let sum = 0; for (let k = i; k < i + n; k++) sum += samples[k] ** 2; level.push(Math.sqrt(sum / n)) }
+  const loud = [...level].sort((a, b) => a - b)[Math.floor(level.length * 0.95)] ?? 0, limit = Math.max(loud * 0.04, 1e-4), first = level.findIndex((v) => v > limit), last = level.findLastIndex((v) => v > limit), whole = samples.length / rate
+  return first < 0 ? { from: 0, to: whole } : { from: round(Math.max(0, first * step - pad)), to: round(Math.min(whole, (last + 1) * step + pad)) }
+}
+/** A voiced line as pieces for `layOut`. `sound`: { from, to, pauses } inside its file; `room`: seconds of signing it belongs to. */
+export function piecesOf(sound, room, wide) {
+  const whole = [{ from: sound.from, to: sound.to, wait: 0 }]; if (!wide) return whole
+  const inner = sound.pauses.filter((p) => p.start > sound.from && p.end < sound.to).map((p) => ({ start: p.start - sound.from, end: p.end - sound.from }))
+  return spread(sound.to - sound.from, room, inner)?.map((p) => ({ ...p, from: round(p.from + sound.from), to: round(p.to + sound.from) })) ?? whole
+}

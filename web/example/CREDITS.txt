@@ -1,0 +1,9 @@
+pencil.mp4
+  Four clips (devtest 644 to 647, signer 0) from 2M-Flores-ASL, part of 2M-BELEBELE by Meta.
+  https://huggingface.co/datasets/facebook/2M-Flores-ASL  -  https://arxiv.org/abs/2412.08274
+  Licence: CC BY-SA 4.0. The paper states that each signer signed a consent form.
+  Changed here: the four clips are joined, cropped to 4:3, trimmed at rest, and made smaller. The people and their signing are not altered.
+  The English sentences come from the same dataset (FLORES-200, from Wikibooks).
+line-*.mp3
+  Synthetic English voice made with the Sign-Speak API on 23 December 2026. It is not the signer's voice.
+pencil.mp4, any film exported from it, and the sentences stay under CC BY-SA 4.0.

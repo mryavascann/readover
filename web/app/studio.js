@@ -1,0 +1,122 @@
+/**
+ * Everything the page knows and can do. No markup here: a view subscribes, draws `state`, and calls these actions.
+ * Order of work: open a film → mark the sentences → read → edit and approve → captions, or a voice that is checked twice.
+ */
+import { signingSpans } from '../check/cuts.js'
+import { voiceLines, tryAgain, report } from '../check/takes.js'
+import { compare, verdict } from '../check/heard.js'
+import { layOut, totalQuiet, pausesIn, audible, piecesOf } from '../check/timing.js'
+import { cutAt, joinNext, moveEdge, toVtt, toSrt, LONGEST } from '../check/lines.js'
+
+export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
+const line = (l) => ({ draft: null, read: 'no', code: null, text: '', approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, wide: false, placed: null, ...l })
+const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
+const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, progress: 0, recorded: null, problem: null, trouble: null, quiet: 0, open: 0 })
+
+export function createStudio({ film, readClip, speak, listen, mix }) {
+  let state = fresh(), agreed = false, stopper = null; const watchers = new Set()
+
+  /** Every change goes through here: the voice is laid out again and the view is told. */
+  function set(change = {}) {
+    state = { ...state, ...change }
+    const { lines, signing } = state, placed = layOut(lines, lines.map((l) => (l.take?.sound ? piecesOf(l.take.sound, l.end - l.start, l.wide) : null)), signing)
+    state.lines = lines.map((l, i) => ({ ...l, placed: l.take?.sound ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late, pace: placed[i].pace } : null }))
+    state.quiet = totalQuiet(placed); state.open = state.lines.filter((l) => l.take?.verdict === 'different' && !l.kept).length
+    for (const w of watchers) w(state)
+  }
+  const edit = (id, change) => set({ lines: state.lines.map((l) => (l.id === id ? { ...l, ...(typeof change === 'function' ? change(l) : change) } : l)) })
+  const find = (id) => state.lines.find((l) => l.id === id)
+  const withSound = (take) => (take && take.buffer && !take.sound ? Object.assign(take, { sound: measure(take.buffer) }) : take)
+  /** Runs one job at a time and always ends with nothing busy. */
+  async function job(name, work) {
+    if (state.busy) return
+    if (!agreed) return set({ problem: 'not_agreed' })
+    stopper = new AbortController(); set({ busy: name, problem: null, trouble: null })
+    try { await work(stopper.signal) } catch (e) { if (e.code !== 'stopped') set({ problem: e.code ?? 'network' }) } finally { stopper = null; set({ busy: null }) }
+  }
+  const tools = (signal) => ({ speak: (t, v) => speak(t, v, signal), listen: (b) => listen(b, { signal }) })
+
+  const studio = {
+    get state() { return state },
+    get agreed() { return agreed },
+    subscribe(w) { watchers.add(w); w(state); return () => watchers.delete(w) },
+    agree() { agreed = true; if (state.problem === 'not_agreed') set({ problem: null }) },
+    dismiss() { set({ problem: null }) },
+    stop() { stopper?.abort() },
+
+    async openFile(file) {
+      if (state.busy) return
+      state = { ...fresh(), voice: state.voice }; set({ phase: 'opening', source: 'own', name: file.name, film: file })
+      const refuse = (problem) => { state = { ...fresh(), voice: state.voice }; set({ problem }) }
+      if (file.size > MOST_BYTES) return refuse('film_too_big')
+      try {
+        const seen = await film.look(file); if (seen.seconds > MOST_SECONDS) return refuse('film_too_long')
+        set(seen)
+        const { hz, moves } = await film.signingIn(file, { onProgress: (progress) => set({ progress }) })
+        const spans = signingSpans(moves, hz, { longest: LONGEST }), found = spans.length > 0
+        set({ hz, moves, signing: signingSpans(moves, hz, { longest: Infinity, edge: 0 }), phase: 'marking', progress: 1, problem: found ? null : 'no_signing_found', lines: (found ? spans : [{ start: 0, end: Math.min(seen.seconds, LONGEST) }]).map(({ start, end }, i) => line({ id: i + 1, start, end })) })
+      } catch (e) { refuse(e.code ?? 'cannot_open') }
+    },
+    /** `example`: the recorded run; `sound(name)` loads one of its voice files. */
+    async openExample(example, { blob, sound }) {
+      const take = async (t, approved) => { const result = compare(approved, [t.recorded, t.live].filter((x) => x != null)); return withSound({ approved, say: t.say, voice: example.voice, recorded: t.recorded, live: t.live, result, verdict: verdict(result), ...(await sound(t.audio)) }) }
+      const lines = await Promise.all(example.lines.map(async (l, i) => line({ id: i + 1, start: l.start, end: l.end, draft: l.draft, read: 'done', text: l.text, approved: true, take: await take(l.take, l.text), again: l.again && (await Promise.all(l.again.map((t) => take(t, l.text)))) })))
+      const { hz, moves, seconds, width, height, name, when } = example; state = { ...fresh(), voice: example.voice }
+      set({ phase: 'editing', source: 'example', name, film: blob, seconds, width, height, hz, moves, signing: signingSpans(moves, hz, { longest: Infinity, edge: 0 }), lines, recorded: when })
+    },
+
+    cut(t) { const lines = cutAt(state.lines, t); if (lines !== state.lines) set({ lines: lines.map((l) => ('read' in l ? l : line(l))) }) },
+    join(id) { const lines = joinNext(state.lines, id); if (lines !== state.lines) set({ lines: lines.map((l) => ('read' in l ? l : line(l))) }) },
+    move(id, edge, by) { set({ lines: moveEdge(state.lines, id, edge, by, state.seconds) }) },
+    remove(id) { set({ lines: state.lines.filter((l) => l.id !== id) }) },
+
+    /** Reads every part that has no draft yet, or just one part again. */
+    read: (id) => job('reading', async (signal) => {
+      const todo = state.lines.filter((l) => (id ? l.id === id : l.read !== 'done')); set({ phase: 'editing', lines: state.lines.map((l) => (todo.some((t) => t.id === l.id) ? { ...l, read: 'waiting', code: null } : l)) })
+      let next = 0
+      await Promise.all(Array.from({ length: Math.min(3, todo.length) }, async () => {
+        while (next < todo.length && !signal.aborted) {
+          const l = todo[next++]; edit(l.id, { read: 'reading', since: Date.now() })
+          try { const text = (await readClip(await film.pieceOf(state.film, l.start, l.end), signal)).map((s) => s.text).join(' ').trim(); edit(l.id, text ? { read: 'done', draft: text, text, approved: false, take: null } : { read: 'empty', draft: null }) }
+          catch (e) { edit(l.id, e.code === 'stopped' ? { read: 'no' } : { read: 'failed', code: e.code ?? 'network' }) }
+        }
+      }))
+      if (signal.aborted) set({ lines: state.lines.map((l) => (l.read === 'waiting' || l.read === 'reading' ? { ...l, read: 'no' } : l)) })
+    }),
+    setText(id, text) { if (find(id)?.text !== text) edit(id, { text, approved: false, take: null, tried: [], noneBetter: false, kept: false, again: undefined }) },
+    approve(id, yes = true) { edit(id, (l) => ({ approved: yes && Boolean(l.text.trim()) })) },
+    approveAll() { set({ lines: state.lines.map((l) => ({ ...l, approved: Boolean(l.text.trim()) })) }) },
+    setVoice(voice) { if (voice !== state.voice && !state.busy) set({ voice, recorded: null, lines: state.lines.map((l) => ({ ...l, take: null, tried: [], noneBetter: false, kept: false, again: undefined })) }) },
+
+    /** Voices every approved line that has no voice yet, then checks each twice. */
+    async voiceAll() {
+      const spoken = state.lines.filter((l) => l.text.trim()); if (!spoken.length || spoken.some((l) => !l.approved)) return set({ problem: 'not_approved' })
+      await job('voicing', async (signal) => {
+        const todo = spoken.filter((l) => !l.take), ids = todo.map((l) => l.id); set({ lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: 'voicing', noneBetter: false, kept: false, tried: [] } : l)) })
+        const seen = new Set(), { trouble } = await voiceLines(todo.map((l) => l.text.trim()), state.voice, { ...tools(signal), onTake: (i, take) => { const first = !seen.has(i); seen.add(i); edit(ids[i], take.failed ? { busy: null, code: take.failed } : { take: withSound(take), code: null, busy: first ? 'checking' : null }) } })
+        set({ trouble: trouble === 'stopped' ? null : trouble, lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: null } : l)) })
+      })
+    },
+    /** The example again, for real: same approved lines, new voice, new checks. */
+    runLive() { if (!agreed) return set({ problem: 'not_agreed' }); set({ recorded: null, lines: state.lines.map((l) => ({ ...l, take: null, tried: [], noneBetter: false, kept: false, again: undefined })) }); return studio.voiceAll() },
+    async again(id) {
+      const l = find(id); if (!l?.take || state.busy) return
+      if (l.again) { const best = l.again.find((t) => t.verdict === 'none'); return edit(id, best ? { take: best, tried: l.again, before: l.take } : { tried: l.again, noneBetter: true }) }
+      await job('trying', async (signal) => {
+        edit(id, { busy: 'trying', tried: [], noneBetter: false }); const tried = []
+        try { const out = await tryAgain(l.take, { ...tools(signal), onTry: (t) => { if (!tried.includes(t)) tried.push(t); edit(id, { tried: [...tried] }) } }); edit(id, out.best ? { take: withSound(out.best), before: l.take } : { noneBetter: true }); set({ trouble: out.trouble === 'stopped' ? null : out.trouble }) } finally { edit(id, { busy: null }) }
+      })
+    },
+    keep(id, yes = true) { edit(id, { kept: yes }) },
+    spread(id, yes) { edit(id, { wide: yes }) },
+    /** Could this line's voice be spread, and would it shorten the quiet part? */
+    canSpread(id) { const l = find(id); return Boolean(l?.take?.sound && piecesOf(l.take.sound, l.end - l.start, true).length > 1) },
+
+    captions: (kind) => (kind === 'srt' ? toSrt : toVtt)(state.lines.filter((l) => l.approved)),
+    sheet: (when = new Date()) => report(state.lines.filter((l) => l.approved).map((l) => ({ ...l, quiet: l.placed?.quiet })), { title: state.name, when: when.toISOString().slice(0, 10) }),
+    /** The voice as the page laid it out, in one sound as long as the film. */
+    sound() { const parts = state.lines.flatMap((l) => l.placed?.voice?.parts.map((p) => ({ ...p, buffer: l.take.buffer })) ?? []); return mix(parts, Math.max(state.seconds, ...state.lines.map((l) => l.placed?.voice?.end ?? 0))) },
+    async film() { return film.withVoice(state.film, await studio.sound()) },
+  }
+  return studio
+}
