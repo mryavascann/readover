@@ -21,7 +21,7 @@ const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[ke
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
 const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
-const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, trouble: null, quiet: 0, open: 0, live: false, back: false, edits: 0, touched: false, undo: null })
+const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, unread: null, trouble: null, quiet: 0, open: 0, live: false, back: false, edits: 0, touched: false, undo: null })
 /** The parts that "read the rest" sends: no words yet, and not tried or not reached. A part with no signing in it is only sent again on its own. */
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
 
@@ -50,7 +50,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   async function job(name, work, step = null) {
     if (state.busy) return
     if (!agreed) return set({ problem: 'not_agreed' })
-    stopper = new AbortController(); set({ busy: name, step, problem: null, trouble: null, back: false })
+    stopper = new AbortController(); set({ busy: name, step, problem: null, unread: null, trouble: null, back: false })
     try { await work(stopper.signal) } catch (e) { if (!ended(stopper.signal, e.code)) set({ problem: e.code ?? 'network' }) } finally { stopper = null; set({ busy: null, step: null }) }
   }
   const ended = (signal, code) => signal.aborted || code === 'stopped' // what a broken-off request reports is not a problem
@@ -68,7 +68,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
         catch (e) { then(ended(signal, e.code) ? { read: 'no' } : { read: 'failed', code: e.code ?? 'network' }) }
       }
     }))
-    set({ ...worked(), problem: signal.aborted ? null : shared(todo.map(find).filter(Boolean)) })
+    const none = signal.aborted ? null : shared(todo.map(find).filter(Boolean)); set({ ...worked(), problem: none, unread: none })
     if (signal.aborted) set({ lines: state.lines.map((l) => (l.read === 'waiting' || l.read === 'reading' ? { ...l, read: 'no' } : l)) })
   }
   /** The lines a voice can be made for, or nothing when one of them is not approved. */

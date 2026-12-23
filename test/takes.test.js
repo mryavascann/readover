@@ -38,7 +38,7 @@ test('try again says so when nothing passed', async () => {
 test('the check sheet has every line, what was approved and what each check wrote', async () => {
   const { takes } = await voiceLines([A, B], 'default-female', rig({ [A]: ['Gibel now write messages.', 'Gi now write messages.'] }))
   const text = report([{ start: 0, end: 5, text: A, take: takes[0], quiet: [{ start: 2.5, end: 5 }] }, { start: 5, end: 9, text: B, take: takes[1], quiet: [] }], { title: 'pencil.mp4', when: '2026-12-23' })
-  for (const part of ['pencil.mp4', '0:00', 'Approved: People now write messages.', 'Check 1: Gibel now write messages.', 'Check 2: Gi now write messages.', 'Quiet for 2.5 s', 'No difference found', 'cannot judge tone']) assert.ok(text.includes(part), part)
+  for (const part of ['pencil.mp4', 'Voice: synthetic, female.', '0:00', 'Approved: People now write messages.', 'Check 1: Gibel now write messages.', 'Check 2: Gi now write messages.', 'Quiet for 2.5 s', 'No difference found', 'cannot judge tone']) assert.ok(text.includes(part), part)
   assert.ok(!/correct/i.test(text))
 })
 test('with nothing better, a new take with only a cut-off or respelled word is offered; one that passed whole comes first', async () => {

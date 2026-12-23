@@ -36,7 +36,7 @@ function icon(kind) {
 }
 
 /** Why something did not work, in words. In the example nothing has to be typed or read again. */
-const why = (code, s) => (s.source === 'example' && ['unreadable', 'too_slow', 'unsupported_media'].includes(code) ? words.NOT_REREAD : words.problem(code))
+const why = (code, s) => (s.source === 'example' && s.unread && s.unread === code ? words.notReread(code) : words.problem(code))
 
 /** Where a line stands, in words. */
 function standing(l, s) {
@@ -48,7 +48,8 @@ function standing(l, s) {
   if (l.read === 'waiting') return { short: 'Waiting to be read', long: 'Other parts are being read first.' }
   if (l.read === 'reading') return { short: 'Being read', long: `Sign-Speak is reading this part. ${clock((Date.now() - l.since) / 1000)} so far.` }
   if (l.approved) return l.unsaid ? { short: 'No voice for this line', long: words.problem(l.unsaid) } : { short: 'Approved', long: 'Ready for captions, or for a voice.' }
-  if (l.text.trim()) return l.text === l.draft ? { short: 'Draft', long: 'Change anything that is not what you signed. Then approve it.' } : { short: 'Not approved yet', long: 'Approve it to use it.' }
+  if (l.text.trim()) return l.text === l.draft ? { short: 'Draft', long: 'Change anything that is not what you signed. Then approve it.' } : { short: 'Not approved yet', long: l.read === 'empty' ? 'Sign-Speak found no signing in this part. Approve your own English to use it.' : 'Approve it to use it.' }
+  if (l.draft) return { short: 'No English here', long: 'Type the English. What Sign-Speak read is below.' }
   if (l.read === 'failed') return { short: 'Not read', long: words.problem(l.code) }
   if (l.read === 'empty') return { short: 'No signing found', long: words.EMPTY }
   return { short: 'Not read yet', long: 'Have this part read, or type the English yourself.' }
@@ -210,7 +211,8 @@ export function createView(studio, act) {
     show($('approve'), !mark && !(t && l.approved) && !l.busy); $('approve').className = `btn${l.approved ? '' : ' solid'}`; put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
     show($('again'), t && t.verdict !== 'none' && !l.noneBetter && !l.kept); $('again').className = `btn${t?.verdict === 'small' ? '' : ' solid'}`; put($('again'), s.recorded && !l.again ? 'Try again, live' : 'Try again'); $('again').disabled = Boolean(s.busy)
     show($('keep'), DECIDE.includes(t?.verdict) && !l.busy); put($('keep'), l.kept ? 'Undo keep' : 'Keep this voice')
-    show($('voice-one'), !mark && l.approved && !t && !s.busy && (l.unsaid || s.lines.some((k) => k.placed)))
+    show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every line is made in it, together
+      (l.unsaid || s.lines.some((k) => k.placed)))
     show($('reread'), !mark && s.source === 'own' && !t && !l.approved && !s.busy && ['failed', 'empty', 'no'].includes(l.read)); put($('reread'), l.read === 'no' ? 'Read this part' : 'Read it again')
 
     const notes = (l.placed?.quiet ?? []).map((q) => ({ text: `Quiet for ${seconds(long(q))} from ${clock(q.start)}, while the signing goes on.` }))
@@ -227,7 +229,7 @@ export function createView(studio, act) {
     const again = t && s.source === 'example' && KNOWN.includes(l.read), at = `${l.id}${again}${l.readNow}${l.beside}`; // only the example is read again after it has a voice
     show($('draft-box'), !mark && (again || (t && l.readNow) || (l.draft && l.draft !== l.text)))
     put($('draft-title'), again ? { failed: 'The new reading did not work', empty: 'The new reading' }[l.read] ?? 'Reading the signing again' : l.readNow ? (s.source === 'example' ? 'What IRIS 5 read just now' : 'What IRIS 5 read') : 'The first draft')
-    put($('draft'), again ? { waiting: 'Other parts are being read first.', reading: `Sign-Speak is reading this part. ${clock((Date.now() - l.since) / 1000)} so far.`, failed: why(l.code, s), empty: 'Sign-Speak found no signing in this part this time.' }[l.read] : l.draft ?? '')
+    put($('draft'), again ? { waiting: 'Other parts are being read first.', reading: `Sign-Speak is reading this part. ${clock((Date.now() - l.since) / 1000)} so far.`, failed: words.NOT_REREAD, empty: 'Sign-Speak found no signing in this part this time.' }[l.read] : l.draft ?? '')
     if ($('draft-box').dataset.at !== at) { $('draft-box').dataset.at = at; $('draft-box').open = Boolean(again || (l.beside && !l.approved) || (t && l.readNow && s.source === 'example')) }
 
     show($('undo-box'), s.undo && !s.busy); if (s.undo) put($('undo-text'), { split: 'Split into two sentences.', joined: 'Joined into one sentence.', removed: 'One sentence was removed.' }[s.undo.what])
@@ -285,8 +287,8 @@ export function createView(studio, act) {
     show($('finish'), done && (voiced || filled.length)); show($('two'), !all && !partly && !making); put($('finish-title'), making ? 'Making the voice' : all ? 'Download' : 'Finish your video')
     put($('finish-more'), making ? 'Your files will be here when both checks are done.' : all ? [s.back && !s.recorded ? BACK : '', unclear || `${s.name ? `${s.name}. ` : ''}The captions hold the approved English.`, wordless ? `${count(wordless, 'part')} without English: no caption and no voice there.` : ''].filter(Boolean).join(' ') : partly ? `${count(missing, 'line')} ${missing === 1 ? 'has' : 'have'} no voice yet. A video you download now stays silent there.${unclear ? ` ${unclear}` : ''}` : !approved ? words.NOT_YET : `${approved} of ${count(s.lines.length, 'line')} approved. Captions and the voice use approved lines only.${wordless ? ` ${count(wordless, 'part')} still without English.` : ''}`)
     for (const [id, w] of [['way-captions', 'captions'], ['way-voice', 'voice']]) $(id).setAttribute('aria-expanded', String(way === w))
-    const choose = way === 'voice' || (all && own); show($('voices'), choose && !s.busy); if (chosen === s.voice) chosen = null; for (const r of document.getElementsByName('voice')) r.checked = r.value === (chosen ?? s.voice)
-    put($('voices-name'), all ? 'Change the voice' : 'Which voice?'); put($('voices-more'), voiced && own ? 'Another voice means every line is voiced and checked again.' : `A synthetic voice. Each line is voiced, then checked twice.${s.hasSound ? ' It takes the place of the sound in your video.' : ''}`); show($('voice-all'), !all || chosen); put($('voice-all'), !voiced ? 'Make the voice' : chosen ? `Voice ${count(filled.length, 'line')} again` : `Voice ${count(missing, 'more line')}`)
+    const choose = way === 'voice' || (all && own); show($('voices'), choose && !s.busy); if (!choose || chosen === s.voice) chosen = null; for (const r of document.getElementsByName('voice')) r.checked = r.value === (chosen ?? s.voice)
+    put($('voices-name'), all ? 'Change the voice' : 'Which voice?'); put($('voices-more'), voiced ? `Your lines have the ${words.voiceName(s.voice)} voice now. Another voice means every line is voiced and checked again.` : `A synthetic voice. Each line is voiced, then checked twice.${s.hasSound ? ' It takes the place of the sound in your video.' : ''}`); show($('voice-all'), !all || chosen); put($('voice-all'), !voiced ? 'Make the voice' : chosen ? `Voice ${count(filled.length, 'line')} again` : `Voice ${count(missing, 'more line')}`)
     const silent = s.lines.length - voiced, warns = partly || (all && Boolean(unclear || silent)), next = all || partly ? s.lines.find(undecided) : null; $('finish-more').classList.toggle('fine', !warns); show($('go-open'), next); if (next) put($('go-open'), `Go to ${clock(next.start)}`)
     put($('get-film'), `Video with the voice (MP4)${silent ? `, ${count(silent, 'part')} silent` : ''}`); if (warns) $('get-film').setAttribute('aria-describedby', 'finish-more'); else $('get-film').removeAttribute('aria-describedby')
     show($('downloads'), all || partly || (way === 'captions' && !making)); show($('get-film'), all || partly); show($('get-wav'), (all || partly) && noFilm); show($('get-sheet'), all || partly); for (const id of ['get-film', 'get-wav', 'get-vtt', 'get-srt', 'get-sheet']) $(id).setAttribute('aria-disabled', String(building || (!approved && /vtt|srt/.test(id)))) // still reachable, so the focus stays where it is
@@ -395,7 +397,7 @@ export function createView(studio, act) {
   on('join', () => { if (twice('join')) return; const n = state.lines.length; studio.join(line().id); if (state.lines.length === n) { stuck = state.lines; stuck.id = line().id; drawLine(); say(words.TOO_LONG) } else say('Joined. You can undo this.') }); on('remove', () => { if (twice('remove')) return; studio.remove(line().id); pressed.set('undo', performance.now()); $('undo').focus({ preventScroll: true }); reveal($('undo-box')); say('Removed. You can undo this.') }); on('undo', () => { if (twice('undo')) return; studio.undo(); say('Undone.') })
   on('cut', () => { if (twice('cut')) return; const n = state.lines.length, t = now.t; studio.cut(t); const made = state.lines.length > n && state.lines.find((l) => Math.abs(l.start - t) < 0.001); if (made) { pick(made.id); say(`Split at ${exact(t)}. You can undo this.`) } else say('Move at least one second away from a mark first.'); put($('now-text'), made ? '' : 'Move at least 1 second away from a mark.') })
   on('way-captions', () => { way = way === 'captions' ? null : 'captions'; drawAround() }); on('way-voice', () => { way = way === 'voice' ? null : 'voice'; drawAround() })
-  for (const r of document.getElementsByName('voice')) r.addEventListener('change', () => { if (!state.lines.some((l) => l.take)) { chosen = null; return studio.choose(r.value) } chosen = r.value === state.voice ? null : r.value; drawAround(); if (chosen && state.lines.some((l) => l.placed)) say(`Nothing has changed yet. The next button is: ${$('voice-all').textContent}.`, NOTE, () => chosen === r.value && !state.busy) }); on('voice-all', () => act.voice(undefined, chosen))
+  for (const r of document.getElementsByName('voice')) r.addEventListener('change', () => { if (!state.lines.some((l) => l.take)) { chosen = null; return studio.choose(r.value) } chosen = r.value === state.voice ? null : r.value; drawAround(); drawLine(); if (chosen && state.lines.some((l) => l.placed)) say(`Nothing has changed yet. The next button is: ${$('voice-all').textContent}.`, NOTE, () => chosen === r.value && !state.busy) }); on('voice-all', () => act.voice(undefined, chosen))
   for (const kind of ['film', 'wav', 'vtt', 'srt', 'sheet']) on(`get-${kind}`, () => { if (building) return; if (/vtt|srt/.test(kind) && !state.lines.some((l) => l.approved)) return say(words.NOT_YET, ACT); act.get(kind) })
 
   let wanted = null
@@ -412,7 +414,8 @@ export function createView(studio, act) {
   let over = 0
   const holds = (e) => e.dataTransfer?.types.includes('Files')
   addEventListener('dragenter', (e) => { if (holds(e)) { over++; put($('drop-text'), state.busy ? words.DROP.busy : words.DROP.free); show($('drophint'), true) } }); addEventListener('dragleave', (e) => { if (holds(e) && --over <= 0) { over = 0; show($('drophint'), false) } })
-  addEventListener('dragover', (e) => { if (holds(e)) e.preventDefault() }); addEventListener('drop', (e) => { if (!holds(e)) return; e.preventDefault(); over = 0; show($('drophint'), false); if (state.busy) return say(`${words.DROP.busy}.`, ACT); const f = e.dataTransfer.files[0]; if (f) act.own(f) })
+  addEventListener('dragover', (e) => { if (holds(e)) e.preventDefault() }); addEventListener('drop', (e) => { if (!holds(e)) return; e.preventDefault(); over = 0; show($('drophint'), false); if (document.querySelector('dialog[open]')) return; // the answer is about the film that is open
+    if (state.busy) return say(`${words.DROP.busy}.`, ACT); const f = e.dataTransfer.files[0]; if (f) act.own(f) })
 
   // ---------- windows ----------
   /** Opens a window and waits. The focus goes back to where it was. */

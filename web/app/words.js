@@ -48,6 +48,10 @@ export const EMPTY = 'Sign-Speak found no signing in this part. Type the English
 export const noneBetter = (verdict) => (['small', 'unchecked'].includes(verdict) ? 'No new try was better, so this voice stays. You can change the wording.' : 'No new try passed both checks. Change the wording, or keep this voice.')
 /** The example has its English and its voice already, so a new reading that fails takes nothing away. */
 export const NOT_REREAD = 'The signing could not be read this time. The voice and its checks are not affected.'
+/** The same as a warning after a live run. A limit is named; for anything else, the way that is on the page. */
+export const notReread = (code) => `${NOT_REREAD} ${['rate_limited', 'daily_limit', 'out_of_credit', 'closed'].includes(code) ? problem(code) : 'To run it again, start the example over.'}`
+/** Which voice the lines have now. Someone who does not hear it reads it here. */
+export const voiceName = (voice) => String(voice).replace('default-', '')
 export const TOO_LONG = 'These two are too long to read in one go.'
 export const NOT_YET = 'Approve a line first. Captions and the voice use approved lines only.'
 /** While a file is held over the page. */
