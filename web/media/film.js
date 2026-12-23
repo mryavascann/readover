@@ -35,7 +35,7 @@ export async function pieceOf(blob, start, end) {
   const mp4 = await M.canEncodeVideo('avc', { width: 640, height: 360 }), target = new M.BufferTarget()
   const output = new M.Output({ format: mp4 ? new M.Mp4OutputFormat({ fastStart: 'in-memory' }) : new M.WebMOutputFormat(), target })
   const input = read(blob), track = await input.getPrimaryVideoTrack(), wide = track.displayWidth >= track.displayHeight
-  const job = await M.Conversion.init({ input, output, trim: { start, end }, copy: false, showWarnings: false, audio: { discard: true }, video: { ...(wide ? { width: Math.min(640, track.displayWidth & ~1) } : { height: Math.min(640, track.displayHeight & ~1) }), codec: mp4 ? 'avc' : 'vp8', bitrate: 900_000, allowTransformationMetadata: false } })
+  const job = await M.Conversion.init({ input, output, trim: { start, end }, copy: false, showWarnings: false, audio: { discard: true }, video: { ...(wide ? { width: Math.min(640, track.displayWidth & ~1) } : { height: Math.min(640, track.displayHeight & ~1) }), codec: mp4 ? 'avc' : 'vp8', bitrate: 900_000, frameRate: 30, allowTransformationMetadata: false } })
   if (!job.isValid) throw fail('cannot_open')
   await job.execute()
   return new Blob([target.buffer], { type: mp4 ? 'video/mp4' : 'video/webm' })

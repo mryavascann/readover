@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shareOut } from '../web/check/listen.js'
+import { shareOut, reachedEnd } from '../web/check/listen.js'
 const plan = [{ start: 0.5, end: 3 }, { start: 4.5, end: 9 }, { start: 10.5, end: 12 }]
 test('gives each stretch of speech to the line that was playing, whatever the clock offset', () => {
   for (const off of [-0.6, 0, 1.4, 3.2]) {
@@ -10,3 +10,7 @@ test('gives each stretch of speech to the line that was playing, whatever the cl
 })
 test('a line nobody transcribed stays null, not empty text', () => assert.deepEqual(shareOut([{ start: 0.6, end: 2.9, text: 'One.' }, { start: 4.6, end: 8.9, text: 'Two.' }], plan), ['One.', 'Two.', null]))
 test('no speech at all', () => assert.deepEqual(shareOut([], plan), [null, null, null]))
+test('waits for the tail of the last line, not just its first phrase', () => {
+  const s = [{ start: 1.9, end: 4.4, text: 'One.' }, { start: 5.9, end: 10.3, text: 'Two.' }, { start: 11.9, end: 12.5, text: 'Three' }]
+  assert.equal(reachedEnd(s, plan), false); assert.equal(reachedEnd([...s, { start: 12.6, end: 13.3, text: 'and more.' }], plan), true); assert.equal(reachedEnd([], plan), false)
+})

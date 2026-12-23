@@ -13,11 +13,17 @@ const LEAD = 0.5, GAP = 1.5 // seconds of silence before the first line and betw
  */
 export function shareOut(segments, plan) {
   if (!segments.length) return plan.map(() => null)
+  const shift = shiftOf(segments, plan)
+  return plan.map((p) => segments.filter((s) => { const mid = (s.start + s.end) / 2 - shift; return mid >= p.start - GAP / 2 && mid <= p.end + GAP / 2 }).map((s) => s.text.trim()).join(' ') || null)
+}
+function shiftOf(segments, plan) {
   const overlap = (shift) => segments.reduce((n, s) => n + Math.max(...plan.map((p) => Math.min(s.end - shift, p.end) - Math.max(s.start - shift, p.start)), 0), 0)
   let best = 0, most = -1
   for (let shift = -3; shift <= 8; shift += 0.1) { const o = overlap(shift) - Math.abs(shift) * 0.001; if (o > most) { most = o; best = shift } }
-  return plan.map((p) => segments.filter((s) => { const mid = (s.start + s.end) / 2 - best; return mid >= p.start - GAP / 2 && mid <= p.end + GAP / 2 }).map((s) => s.text.trim()).join(' ') || null)
+  return best
 }
+/** Has the text caught up with the end of the last line? A line often arrives in two phrases, so its first one is not enough. */
+export const reachedEnd = (segments, plan) => segments.length > 0 && Math.max(...segments.map((s) => s.end)) - shiftOf(segments, plan) >= plan.at(-1).end - 0.7
 
 /**
  * @param {AudioBuffer[]} sounds one per line, in order
@@ -57,8 +63,8 @@ export async function listen(sounds, { headers = {}, onLine = () => {}, signal }
     for (;;) {
       alive(); const t = audio.currentTime - zero, now = plan.findLastIndex((p) => t >= p.start)
       if (now !== playing) { playing = now; onLine(now) }
-      if (t > last + 1.2 && shareOut(segments, plan).at(-1) !== null) { await wait(400); break }
-      if (t > last + 5) break
+      if (t > last + 0.8 && reachedEnd(segments, plan)) { await wait(300); break }
+      if (t > last + 7) break
       await wait(100)
     }
     return shareOut(segments, plan)

@@ -27,6 +27,7 @@ export function createClient({ apiKey, fetch, now, sleep, log }) {
       inspect(ready)
       job = await ask('POST', path, { json: { ...body, input: { file_id: file.id } } })
       const done = await until(`${path}/${job.id}`, job, (s) => s === 'queued' || s === 'in_progress' || s === 'processing', end)
+      if (done.status !== 'completed') log('job ended', path, done.status, done.error?.code)
       if (done.status !== 'completed') throw new Trouble(422, done.error?.code === 'unsupported_media' ? 'unsupported_media' : 'unreadable')
       return done
     } catch (e) {

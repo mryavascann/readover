@@ -9,7 +9,7 @@ const TYPES = ['video/mp4', 'video/webm']
 
 export function createReadHandler({
   apiKey, open = true, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.error,
-  allowedOrigins, perVisitor = 40, windowSeconds, reserveSeconds, maxBytes = 4_000_000, maxSeconds = 60, maxWait = 50_000, model = 'iris.5.gaze',
+  allowedOrigins, perVisitor = 40, windowSeconds, reserveSeconds, maxBytes = 4_000_000, maxSeconds = 60, maxWait = 240_000, model = 'iris.5.gaze',
 }) {
   const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds }), { reply, refuse } = gate
   const { run } = createClient({ apiKey, fetch, now, sleep, log })
