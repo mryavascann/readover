@@ -43,7 +43,7 @@ test('little words and respelled names are noted, more quietly', () => {
   const small = (...a) => compare(a[0], a.slice(1)).small.map((d) => `${d.text}>${d.instead}`)
   assert.deepEqual(small('But the demands were met.', 'That the demands were met.', 'That the demands were met.'), ['But>That'])
   assert.deepEqual(small('But the demands were met.', 'That the demands were met.', 'But the demands were met.'), [])
-  assert.deepEqual(small('Ask Iwasaki today.', 'Ask Uwasaki today.', 'Ask Yuwasaki today.').length, 1)
+  assert.deepEqual(small('Ask Iwasaki today.', 'Ask Uwasaki today.', 'Ask Uwasaki today.'), ['Iwasaki>Uwasaki'])
   assert.deepEqual(small('Travellers pay 600Mbit/s.', 'Travelers pay 600 Mbps.', 'Travelers pay 600 Mbps.'), [])
 })
 test('one verdict per line; "none" needs two checks that agree with every word', () => {

@@ -49,7 +49,7 @@ export const mend = (text) => text.replace(/\b(\d{1,3}(?:,\d{3})*)\. 0(?= [a-z])
   .replace(/\b(one|two|three|four|five|six|seven|eight|nine) 1(\d\d)(?= (?:years?|people|dollars|euros|pounds|percent|miles|kilomet\w+|met\w+|days|members|students)\b)/gi, (_, a, b) => `${DIGITS.indexOf(a.toLowerCase()) + 1}${b}`)
 
 function oneCheck(A, reading) {
-  const text = mend(reading), B = units(text), place = align(A, B), heard = place.map((p) => p >= 0), near = new Array(A.length)
+  const text = mend(reading), B = units(text), place = align(A, B), heard = place.map((p) => p >= 0), near = new Array(A.length), by = place.map((p) => B[p])
   for (let i = 0; i < A.length; i++) {
     if (heard[i]) continue
     let j = i; while (j + 1 < A.length && !heard[j + 1]) j++
@@ -58,21 +58,22 @@ function oneCheck(A, reading) {
     // The same thing written apart or together: "inkjet" and "ink jet", "mph" and "miles per hour".
     for (let a = 0; a < missed.length; a++) for (let size = Math.min(4, missed.length - a); size > 0; size--) {
       const some = missed.slice(a, a + size), x = joined(some), sound = some.some((u) => u.kind === 'number') || /\d/.test(x) ? '' : soundOf(x)
-      if (x.length < 2 || !matches(gap, x, sound)) continue
+      const found = x.length > 1 && matches(gap, x, sound); if (!found) continue
       for (let t = 0; t < size; t++) heard[i + a + t] = true
+      if (size === 1 && some[0].kind === 'word' && found.length === 1 && found[0].kind === 'word') by[i + a] = found[0]
       break
     }
     i = j
   }
-  const used = new Set(place), as = place.map((p, i) => (p >= 0 && A[i].kind === 'word' && B[p].kind === 'word' && (A[i].key[0] !== B[p].key[0] || alike(A[i].key, B[p].key) < 0.8) ? B[p].text : null))
+  const used = new Set(place), as = A.map((u, i) => (by[i] && u.kind === 'word' && by[i].kind === 'word' && (u.key[0] !== by[i].key[0] || alike(u.key, by[i].key) < 0.8) ? by[i].text : null))
   return { text, heard, near, as, added: B.filter((u, j) => !used.has(j) && NEGATIVE.test(u.key)) }
 }
 function matches(gap, x, sound) {
   for (let b = 0; b < gap.length; b++) for (let size = 1; size <= 7 && b + size <= gap.length; size++) {
     const y = joined(gap.slice(b, b + size))
-    if (x === y || (x.length > 4 && sound.length > 2 && sound === soundOf(y)) || (x.length > 5 && sound.length > 3 && alike(sound, soundOf(y)) >= 0.75)) return true
+    if (x === y || (x.length > 4 && sound.length > 2 && sound === soundOf(y)) || (x.length > 5 && sound.length > 3 && alike(sound, soundOf(y)) >= 0.75)) return gap.slice(b, b + size)
   }
-  return false
+  return null
 }
 const matters = (u) => u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has(u.key)
 
