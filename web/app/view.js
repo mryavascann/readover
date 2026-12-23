@@ -204,7 +204,7 @@ export function createView(studio, act) {
     text.placeholder = 'Type the English for this part.'
     put($('mine-label'), l.approved ? (s.source === 'example' && l.take?.taped ? 'Approved English' : 'You approved') : l.text && l.text === l.draft ? 'Draft by Sign-Speak’s IRIS 5' : 'Your English')
     fill($('ghost'), JSON.stringify([l.text, r?.different, r?.small, r?.split]), () => { const i = document.createElement('i'); marked(i, `${l.text || text.placeholder} `, [...(r ? changes(r, l.text) : []), ...[...(r?.small ?? []), ...(r ? changes({ different: r.split }, l.text) : [])].map((m) => ({ ...m, kind: 'faint' }))]); return i.childNodes })
-    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.beside != null ? 'One speech-to-text check wrote' : 'The voice said')
+    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.beside != null ? 'One speech-to-text check wrote' : r?.empty ? 'Speech-to-text' : 'The voice said')
     if (t) fill($('said'), JSON.stringify([r.said, r.saidMarks]), () => { const i = document.createElement('i'); marked(i, heardIn(r), joined(r.saidMarks, r.said)); return i.childNodes })
 
     show($('approve'), !mark && !(t && l.approved) && !l.busy); $('approve').className = `btn${l.approved ? '' : ' solid'}`; put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()

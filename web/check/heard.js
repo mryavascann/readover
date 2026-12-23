@@ -229,12 +229,13 @@ function compareFlat(approved, readings) {
     return { k, level: r.level[k], cut: r.cut[k], near: r.near[k] ?? [], note: note && r !== R[0] ? { ...note, to: Math.max(i, A.findLastIndex((u) => meets(u, r.A[note.to] ?? r.A[k]))) } : note, over: r.over[k] }
   }
   /** What one check wrote in the place of a word. Words that went wrong side by side are told together, unless the other check had only some of them wrong. */
+  const shares = new Map(), shareOf = (r, from, to) => { const id = `${R.indexOf(r)} ${from} ${to}`; if (!shares.has(id)) shares.set(id, r.share(from, to)); return shares.get(id) }
   const inPlace = (r, i) => {
     const { k, near } = at(r, i); if (k == null || near.length < 2) return near
     let from = k, to = k; while (from && r.near[from - 1] === near && r.level[from - 1]) from--; while (r.near[to + 1] === near && r.level[to + 1]) to++
     if (from === to) return near
     const row = A.flatMap((u, t) => (meets(u, { start: r.A[from].start, end: r.A[to].end }) ? [t] : [])), apart = R.some((o) => o !== r && row.some((t) => at(o, t).level) && !row.every((t) => at(o, t).level))
-    return (apart && r.share(from, to)?.[k - from]) || near
+    return (apart && shareOf(r, from, to)?.[k - from]) || near
   }
   const extra = (r) => r.added.filter((w) => !(NEGATIVE.test(w.key) && different.some((d) => NEGATIVE.test(d.text.toLowerCase())))), wrote = (gap) => gap.map((w) => w.text).join(' ')
   const lost = (i) => R.every((r) => at(r, i).level === 2 || at(r, i).cut), renamed = (i) => R.length > 1 && R.every((r) => at(r, i).note?.how === 'like' && at(r, i).note.key === at(R[0], i).note?.key)

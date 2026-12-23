@@ -129,6 +129,12 @@ It is due 3/4 online. > It is due March 4th online.
 Join us 3/4 on Zoom! > Join us March 4th on Zoom!
 See you 3/4 (Saturday). > See you March 4th (Saturday).
 Mark 3/22 down. > Mark March 22nd down.
+Our 12/24 hours are 9 to 5. > Our December 24th hours are 9 to 5.
+We leave on 12/22 a day early. > We leave on December 22nd a day early.
+On 12/26 full service returns. > On December 26th full service returns.
+Is 12/22 full? > Is December 22nd full?
+The 12/22 day camp is full. > The December 22nd day camp is full.
+Your 1/15 dose is ready. > Your January 15th dose is ready.
 You may come on 5/3. > You may come on May 3rd.
 My birthday is 5/10. > My birthday is May 10th.
 Our next event is 3/4. > Our next event is March 4th.
@@ -290,6 +296,19 @@ The 2/3 vote failed. > The two thirds vote failed.
 The 2/3 vote failed. > The February 3rd vote failed.
 Multiply it by 3/2. > Multiply it by three halves.
 Give me 3/4 as a date. > Give me March 4th as a date.
+Our 1/2 hours are 9 to 5. > Our January 2nd hours are 9 to 5.
+We leave on 3/4 a day early. > We leave on three quarters a day early.
+Is 3/4 full? > Is March 4th full?
+The 3/4 day camp is full. > The March 4th day camp is full.
+Your 3/4 dose is ready. > Your March 4th dose is ready.
+Can you take 3/4? > Can you take March 4th?
+Can you take 3/4? > Can you take three quarters?
+They cut my pay by 1/2. > They cut my pay by January 2nd.
+They cut my pay by 1/2. > They cut my pay by one half.
+The battery was 3/4 at noon. > The battery was March 4th at noon.
+The 3/4 yard sale is on. > The March 4th yard sale is on.
+The answer is 7/4. > The answer is July 4th.
+The answer is 7/4. > The answer is seven quarters.
 Mark 3/4 down. > Mark March 4th down.
 We are about 3/4 there. > We are about three quarters there.`)
 
