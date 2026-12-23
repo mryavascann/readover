@@ -52,7 +52,7 @@ test('one verdict per line; "none" needs two checks that agree with every word',
   assert.equal(v(ok, 'A bridge is open.', 'A bridge is open.'), 'small'); assert.equal(v(ok, 'The fridge was sold.', ok), 'two-ways')
   assert.equal(v(ok, 'The bridge is closed.', 'The bridge is closed.'), 'different'); assert.equal(v(ok, 'The bridge is closed.'), 'one-check', 'one check alone never says that both missed a word'); assert.equal(compare(ok, ['The bridge is closed.']).different.length, 1, 'but what it wrote is still shown')
 })
-test('no reading is not the same as no difference', () => { const r = compare('The bridge is open.', ['', undefined]); assert.equal(r.checks, 0); assert.equal(r.said, '') })
+test('no reading is not the same as no difference', () => { const r = compare('The bridge is open.', [null, undefined]); assert.equal(r.checks, 0); assert.equal(r.said, '') })
 
 test('held-out set: 40 voiced sentences, 84 one-word changes', () => {
   const lines = JSON.parse(readFileSync(new URL('./fixtures/voice-lines.json', import.meta.url), 'utf8'))
@@ -258,4 +258,17 @@ test('a name after a title is still a name, and a word pushed into another is to
 test('a name that both checks wrote as the same other name is a different word; two guesses at a spelling are not', () => {
   assert.equal(verdict(compare('Ask Osama today.', ['Ask Obama today.', 'Ask Obama today.'])), 'different'); assert.equal(verdict(compare('Ask Osama today.', ['Ask Obama today.', 'Ask Osama today.'])), 'small')
   assert.equal(verdict(compare('Then Mossack Fonseca closed.', ['Then Masek Vaneska closed.', 'Then Mosack Fonseka closed.'])), 'small', 'a name taken by its sound is said, not hidden')
+})
+test('what a sign, a figure or an ending says is never lost without a word', () => {
+  const quiet = [['Her blood type is O+.', 'Her blood type is O-.'], ['It was in the 1890s.', 'It was in the 1990s.'], ['Dial 0472 now.', 'Dial 472 now.'], ['Use version 3.10 here.', 'Use version 3.1 here.'], ['The IV hurts.', 'The four hurts.'], ['My interpreter\'s car is here.', 'My interpreter car is here.'], ['She got two awards.', 'She got two award.'], ['Meet me on the fourth.', 'Meet me on the for.'], ['Иван signed it.', 'Signed it.'], ['Keep it <120 today.', 'Keep it >120 today.'], ['ASL is a language.', 'ESL is a language.'], ['Two CODAs came.', 'Two coders came.'], ['He is Deaf.', 'He is dead.'], ['My name is Dana.', 'My name is Donna.'], ['Ask Tim about it.', 'Ask Tom about it.']]
+  assert.deepEqual(quiet.filter(([a, s]) => verdict(compare(a, [s, s])) === 'none'), [])
+  assert.deepEqual(quiet.slice(-6).filter(([a, s]) => verdict(compare(a, [s, s])) !== 'different'), [])
+})
+test('a check that ran and wrote nothing is not a check that did not run', () => {
+  const a = 'When something newer comes along.', both = compare(a, ['', '']), one = compare(a, [a, '']), off = compare(a, [a, null])
+  assert.deepEqual([both.checks, both.empty, verdict(both)], [2, 2, 'different']); assert.deepEqual([one.checks, one.empty, verdict(one), one.said, one.other], [2, 1, 'two-ways', a, '']); assert.deepEqual([off.checks, off.empty, verdict(off)], [1, 0, 'one-check'])
+})
+test('the mark stands on the word that differs, not on its twin earlier in the sentence', () => {
+  const said = 'The planet has a plan for planets.', r = compare('The planet has a plan for planet.', [said, said]); assert.deepEqual(r.small.map((d) => [d.text, d.start]), [['planet', 26]])
+  const s = 'Jon met Jon.', n = compare('Jon met John.', [s, s]); assert.ok(n.saidMarks.every((m) => m.start === 8), JSON.stringify(n.saidMarks))
 })

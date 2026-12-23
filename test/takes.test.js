@@ -58,3 +58,9 @@ test('a new take in which even one check wrote another little word or another na
   assert.equal(bestOf([take('Then ask Maria.', 'Then ask Mario.', 'Then ask Maria.')], old), null); assert.equal(bestOf([take('She is here.', 'She was here.', 'She is here.')], old), null); assert.equal(bestOf([take('Few came.', 'A few came.', 'Few came.')], old), null)
   const cut = take('Close to a sharpener.', 'Close to a sharpen', 'Close to a sharpener.'); assert.equal(bestOf([cut], old), cut)
 })
+
+test('the text file also says what only one check wrote, next to the words neither wrote', async () => {
+  const { compare, verdict } = await import('../web/check/heard.js'), text = 'People now write, never having to come close to a sharpener.', recorded = 'Gibel now write. Never having to come close to a sharpener.', live = 'Gi now write, never happened to come close to a sharpen', result = compare(text, [recorded, live])
+  const out = report([{ start: 0, end: 4, text, take: { approved: text, say: text, recorded, live, verdict: verdict(result), result }, quiet: [] }], { title: 'a', when: 'b' })
+  assert.match(out, /Different words\. "People" was heard as "Gibel"\. One check wrote "happened" for "having"\. One check wrote "sharpen" for "sharpener"\./)
+})

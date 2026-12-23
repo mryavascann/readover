@@ -12,31 +12,16 @@ const put = (el, text) => { if (el.textContent !== text) el.textContent = text }
 const show = (el, yes) => { if (el.hidden === Boolean(yes)) el.hidden = !yes }
 const make = (tag, className = '', text = '') => { const el = document.createElement(tag); if (className) el.className = className; if (text) el.textContent = text; return el }
 const button = (className, text = '') => Object.assign(make('button', className, text), { type: 'button' })
-const { clock } = words, seconds = (s) => words.seconds(s).replace(' ', '\u00a0'), brief = (s) => `${s.toFixed(1)}\u00a0s`
+const { clock, changes, differs } = words, seconds = (s) => words.seconds(s).replace(' ', '\u00a0'), brief = (s) => `${s.toFixed(1)}\u00a0s`
 /** 0:07.1, for marks that move by a tenth. */
 const exact = (s) => { const t = Math.round(s * 10); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}.${t % 10}` }
 const long = (q) => q.end - q.start
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-/** Words that stand next to each other and changed into the same thing are one change. */
-function changes({ different }, text) {
-  const out = []
-  for (const d of different) { const last = out.at(-1); if (last && d.text && last.instead === d.instead && !text.slice(last.end, d.start).trim()) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
-  return out
-}
 /** Marks with nothing but a space between them, as one. */
 const joined = (marks, text) => marks.reduce((out, m) => { const last = out.at(-1); if (last && !text.slice(last.end, m.start).trim()) last.end = m.end; else out.push({ ...m, kind: 'off' }); return out }, [])
-/** The same, when only one check wrote it that way. */
-const byOne = (d) => (!d.text ? `One check added “${d.instead}”.` : d.instead ? `One check wrote “${d.instead}” for “${d.text}”.` : `One check did not write “${d.text}”.`)
-/** What differs in one line, in words. A long list helps nobody: both readings stand right above it. */
-function differs(r, text) {
-  const alone = changes({ different: r.split }, text); if (!r.different.length && alone.length) return alone.length > 2 ? `One check differs in ${alone.length} places.` : alone.map(byOne).join(' ')
-  const all = r.different.length ? [...changes(r, text).map(r.checks > 1 ? cameOut : byOne), ...alone.map(byOne)] : r.small.map((d) => (d.by < r.checks ? byOne(d) : cameOut(d)))
-  return `${all.slice(0, 3).join(' ')}${all.length > 3 ? ` ${count(all.length - 3, 'more word')} ${all.length === 4 ? 'differs' : 'differ'}.` : ''}`
-}
 /** Is this line still waiting for someone to try again or to keep its voice? */
 const undecided = (l) => ['different', 'two-ways'].includes(l?.take?.verdict) && !l.kept && !l.busy
 const DECIDE = ['different', 'two-ways', 'one-check'], KNOWN = ['waiting', 'reading', 'failed', 'empty']
-const cameOut = (d) => (!d.text ? `“${d.instead}” was added.` : d.instead ? `“${d.text}” came out as “${d.instead}”.` : `“${d.text}” is missing.`)
 const LEAST = 12 // pixels for one second of film, so the shortest quiet part is still 24 wide; a longer film slides sideways inside its own box
 
 /** Two bars, one for each check. A hole is a word that check did not write; an outline is a check that did not run. */
@@ -57,7 +42,7 @@ function standing(l, s) {
   if (l.busy === 'voicing') return { short: 'Making the voice', long: 'The first check runs right after it.' }
   if (l.busy === 'checking') return { short: 'One check done', long: 'The second check is running.' }
   if (l.busy === 'trying') return { short: 'Trying the voice again', long: l.tried.length ? `${count(l.tried.length, 'try', 'tries')} so far.` : 'Same English, same voice, said again.' }
-  if (l.take) { const v = words.VERDICT[l.take.verdict], d = differs(l.take.result, l.text); return { bars: l.take.verdict, short: v.short, long: `${d ? `${d} ` : ''}${l.kept ? 'You kept this voice.' : v.long}` } }
+  if (l.take) { const v = words.VERDICT[l.take.verdict], at = l.take.result; return { bars: l.take.verdict, short: v.short, long: l.kept ? [differs(at, l.text), 'You kept this voice.'].filter(Boolean).join(' ') : differs(at, l.text, v.long) } }
   if (l.read === 'waiting') return { short: 'Waiting to be read', long: 'Other parts are being read first.' }
   if (l.read === 'reading') return { short: 'Being read', long: `Sign-Speak is reading this part. ${clock((Date.now() - l.since) / 1000)} so far.` }
   if (l.approved) return unvoiced.has(l.id) ? { short: 'No voice for this line', long: words.problem(l.code) } : { short: 'Approved', long: 'Ready for captions, or for a voice.' }
@@ -104,6 +89,7 @@ export function createView(studio, act) {
 
   /* What a screen reader is told: a few changes at a time, never one by one. What someone has to act on comes first and is never cut short. */
   const NOTE = 1, ACT = 2, END = 3
+  let trial = [] // the takes that were there when the last "try again" began
   let queue = [], timer = 0, spoke = 0
   /** `still`: is it still true when its turn comes? */
   function say(text, rank = NOTE, still = () => true) { if (text) { queue.push({ text, rank, still }); timer ||= setTimeout(tellAll, 900) } }
@@ -214,8 +200,8 @@ export function createView(studio, act) {
     const text = $('text'); if (text.value !== l.text) text.value = l.text
     text.placeholder = 'Type the English for this part.'
     put($('mine-label'), l.approved ? (s.source === 'example' && l.take?.taped ? 'Approved English' : 'You approved') : l.text && l.text === l.draft ? 'Sign-Speak’s draft' : 'Your English')
-    fill($('ghost'), JSON.stringify([l.text, r?.different, r?.small]), () => { const i = document.createElement('i'); marked(i, `${l.text || text.placeholder} `, [...(r ? changes(r, l.text) : []), ...(t?.verdict === 'small' ? r.small : []).map((m) => ({ ...m, kind: 'faint' }))]); return i.childNodes })
-    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.other ? 'One check wrote' : 'The voice said')
+    fill($('ghost'), JSON.stringify([l.text, r?.different, r?.small]), () => { const i = document.createElement('i'); marked(i, `${l.text || text.placeholder} `, [...(r ? changes(r, l.text) : []), ...(r?.small ?? []).map((m) => ({ ...m, kind: 'faint' }))]); return i.childNodes })
+    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.other != null ? 'One check wrote' : 'The voice said')
     if (t) fill($('said'), JSON.stringify([r.said, r.saidMarks]), () => { const i = document.createElement('i'); marked(i, r.said || 'The checks wrote nothing.', joined(r.saidMarks, r.said)); return i.childNodes })
 
     show($('approve'), !mark && !(t && l.approved) && !l.busy); $('approve').className = `btn${l.approved ? '' : ' solid'}`; put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
@@ -230,7 +216,7 @@ export function createView(studio, act) {
     fill($('hush-list'), JSON.stringify(notes), () => notes.map((n) => make('li', n.small ? 'fine' : '', n.text)))
     const can = t && studio.canSpread(l.id) && (l.wide || l.placed?.quiet.length > 0); show($('spread'), can); show($('spread-more'), can); put($('spread'), l.wide ? 'Undo the spread' : 'Spread the voice'); show($('hush'), notes.length || can)
 
-    show($('other-box'), r?.other); if (r?.other) fill($('other'), JSON.stringify([r.other, r.otherMarks]), () => { const i = document.createElement('i'); marked(i, r.other, joined(r.otherMarks, r.other)); return i.childNodes })
+    show($('other-box'), r?.other != null); if (r?.other != null) fill($('other'), JSON.stringify([r.other, r.otherMarks]), () => { const i = document.createElement('i'); marked(i, r.other || 'This check wrote nothing.', joined(r.otherMarks, r.other)); return i.childNodes })
     const tried = l.busy ? [] : l.tried; show($('tried-box'), tried.length); show($('before-box'), l.before && t && l.before !== t)
     put($('tried-title'), l.noneBetter ? `${count(tried.length, 'try', 'tries')}. None passed` : `${count(tried.length, 'try', 'tries')}`)
     fill($('tried'), JSON.stringify([l.noneBetter, tried.map((k) => [k.result.said, k.verdict])]), () => [...(l.noneBetter ? [make('li', 'fine', words.NONE_BETTER)] : []), ...tried.map((k) => { const li = make('li'), p = make('p', 'quote'), v = make('p', 'fine', `${words.VERDICT[k.verdict].short}. ${differs(k.result, k.approved ?? l.text)}`.trim()); marked(p, k.result.said || 'The checks wrote nothing.', joined(k.result.saidMarks, k.result.said)); li.append(p, v); return li })])
@@ -268,7 +254,7 @@ export function createView(studio, act) {
 
   // ---------- above and below the lines ----------
   function drawAround() {
-    const s = state, own = s.source === 'own', filled = s.lines.filter((l) => l.text.trim()), voiced = s.lines.filter((l) => l.placed).length, missing = filled.filter((l) => !l.placed).length, wordless = s.lines.length - filled.length, single = s.lines.filter((l) => l.take?.verdict === 'one-check').length
+    const s = state, own = s.source === 'own', filled = s.lines.filter((l) => l.text.trim()), voiced = s.lines.filter((l) => l.placed).length, missing = filled.filter((l) => !l.placed).length, wordless = s.lines.length - filled.length, unclear = words.unclear(s.lines)
     document.body.dataset.phase = loading ? 'loading' : s.phase
     show($('empty'), !loading && s.phase === 'empty'); show(video, s.phase !== 'empty' || loading); show($('tracks'), s.moves.length); $('play').disabled = s.phase === 'empty' || s.phase === 'opening'
     if (s.phase === 'empty') { put($('cap'), loading ? 'Opening the recorded example…' : 'No video is open.'); put($('now-text'), '') }
@@ -292,11 +278,11 @@ export function createView(studio, act) {
     if (all) way = null
     const partly = done && !all && !making && voiced > 0; if (partly) way = 'voice'
     show($('finish'), done && (voiced || filled.length)); show($('two'), !all && !partly && !making); put($('finish-title'), making ? 'Making the voice' : all ? 'Download' : 'Finish your video')
-    put($('finish-more'), making ? 'Your files will be here when both checks are done.' : all ? [s.open ? `${count(s.open, 'line')} still ${s.open === 1 ? 'needs' : 'need'} your decision. Try again, or keep the voice.` : single ? `${count(single, 'line')} had only one check.` : `${s.name ? `${s.name}. ` : ''}The captions hold the approved English.`, wordless ? `${count(wordless, 'part')} without English: no caption and no voice there.` : ''].filter(Boolean).join(' ') : partly ? `${count(missing, 'line')} ${missing === 1 ? 'has' : 'have'} no voice yet. A video you download now stays silent there.` : `${approved} of ${count(s.lines.length, 'line')} approved. Captions and the voice use approved lines only.${wordless ? ` ${count(wordless, 'part')} still without English.` : ''}`)
+    put($('finish-more'), making ? 'Your files will be here when both checks are done.' : all ? [unclear || `${s.name ? `${s.name}. ` : ''}The captions hold the approved English.`, wordless ? `${count(wordless, 'part')} without English: no caption and no voice there.` : ''].filter(Boolean).join(' ') : partly ? `${count(missing, 'line')} ${missing === 1 ? 'has' : 'have'} no voice yet. A video you download now stays silent there.` : `${approved} of ${count(s.lines.length, 'line')} approved. Captions and the voice use approved lines only.${wordless ? ` ${count(wordless, 'part')} still without English.` : ''}`)
     for (const [id, w] of [['way-captions', 'captions'], ['way-voice', 'voice']]) $(id).setAttribute('aria-expanded', String(way === w))
     const choose = way === 'voice' || (all && own); show($('voices'), choose && !s.busy); if (chosen === s.voice) chosen = null; for (const r of document.getElementsByName('voice')) r.checked = r.value === (chosen ?? s.voice)
     put($('voices-name'), all ? 'Change the voice' : 'Which voice?'); put($('voices-more'), voiced && own ? 'Another voice means every line is voiced and checked again.' : `A synthetic voice. Each line is voiced, then checked twice.${s.hasSound ? ' It takes the place of the sound in your video.' : ''}`); show($('voice-all'), !all || chosen); put($('voice-all'), !voiced ? 'Make the voice' : chosen ? `Voice ${count(filled.length, 'line')} again` : `Voice ${count(missing, 'more line')}`)
-    const silent = s.lines.length - voiced, warns = partly || (all && Boolean(s.open || single || silent)), next = all || partly ? s.lines.find(undecided) : null; $('finish-more').classList.toggle('fine', !warns); show($('go-open'), next); if (next) put($('go-open'), `Go to ${clock(next.start)}`)
+    const silent = s.lines.length - voiced, warns = partly || (all && Boolean(unclear || silent)), next = all || partly ? s.lines.find(undecided) : null; $('finish-more').classList.toggle('fine', !warns); show($('go-open'), next); if (next) put($('go-open'), `Go to ${clock(next.start)}`)
     put($('get-film'), `Video with the voice (MP4)${silent ? `, ${count(silent, 'part')} silent` : ''}`); if (warns) $('get-film').setAttribute('aria-describedby', 'finish-more'); else $('get-film').removeAttribute('aria-describedby')
     show($('downloads'), all || partly || (way === 'captions' && !making)); show($('get-film'), all || partly); show($('get-wav'), (all || partly) && noFilm); show($('get-sheet'), all || partly); for (const id of ['get-film', 'get-wav', 'get-vtt', 'get-srt', 'get-sheet']) $(id).setAttribute('aria-disabled', String(building)) // still reachable, so the focus stays where it is
     drawAlarm()
@@ -352,11 +338,13 @@ export function createView(studio, act) {
     if (a.phase === s.phase && s.recorded && !a.recorded) return say('The recorded example is back.')
     if (s.busy && undone(s) && (!undone(a) || a.busy !== s.busy)) { const n = undone(s), { busy } = s; say({ reading: `Reading the signing, ${count(n, 'part')}.`, voicing: `Making the voice, ${count(n, 'line')}. Each one is checked twice.`, trying: 'Trying the voice of this line again.' }[busy], NOTE, () => state.busy === busy) }
     if (a.phase !== s.phase) return
-    if (a.busy && a.busy !== s.busy) say({ reading: `${stopped ? 'Stopped. ' : ''}${s.lines.some((l) => !l.approved) ? `Reading ended. ${count(s.lines.filter((l) => l.text && !l.approved).length, 'line')} to check.` : 'Reading ended.'}`, voicing: words.outcome(s.lines, stopped), trying: stopped ? 'Stopped.' : '' }[a.busy], END)
+    if (s.busy === 'trying' && a.busy !== s.busy) trial = s.lines.map((l) => l.take)
+    if (a.busy && a.busy !== s.busy) say({ reading: `${stopped ? 'Stopped. ' : ''}${s.lines.some((l) => !l.approved) ? `Reading ended. ${count(s.lines.filter((l) => l.text && !l.approved).length, 'line')} to check.` : 'Reading ended.'}`, voicing: s.back ? `${stopped ? 'Stopped. ' : ''}${s.recorded ? '' : 'The voice you had is back.'}`.trim() : words.outcome(s.lines, stopped), trying: stopped ? 'Stopped.' : '' }[a.busy], END)
     for (const l of s.lines) {
       const o = a.lines.find((k) => k.id === l.id); if (!o) continue; const where = `${clock(l.start)}:`
       if (l.read !== o.read && ['done', 'failed', 'empty'].includes(l.read)) say(l.take ? (l.read === 'done' ? `${where} read again.` : '') : `${where} ${standing(l, s).short}.`)
-      if (l.take && !l.busy && (l.take !== o.take || o.busy)) { const st = standing(l, s); say(l.take.verdict === 'none' ? `${where} ${st.short}.` : `${where} ${st.short}. ${st.long}`, l.take.verdict === 'none' ? NOTE : ACT) } else if (l.noneBetter && !o.noneBetter) say(`${where} ${words.NONE_BETTER}`, ACT)
+      if (s.back && !o.take) continue // what was there before is not news
+      if (l.take && !l.busy && (l.take !== o.take || (o.busy && !(o.busy === 'trying' && trial.includes(l.take))))) { const st = standing(l, s); say(l.take.verdict === 'none' ? `${where} ${st.short}.` : `${where} ${st.short}. ${st.long}`, l.take.verdict === 'none' ? NOTE : ACT) } else if (l.noneBetter && !o.noneBetter) say(`${where} ${words.NONE_BETTER}`, ACT)
       else if (l.kept !== o.kept && l.take && l.take === o.take) say(l.kept ? `${where} You kept this voice.` : `${where} Not kept.`)
       if (o.take && !l.take && !l.busy && l.text !== o.text) say(`${where} The words changed, so this line has no voice now.`); else if (l.take && !o.take && !o.busy && l.text !== o.text) say(`${where} The same words again, so the voice is back.`)
       if (l.wide !== o.wide && l.take === o.take) say(l.placed?.quiet.length ? `Now quiet for ${seconds(l.placed.quiet.reduce((n, q) => n + long(q), 0))}.` : 'No long quiet part in this line now.')

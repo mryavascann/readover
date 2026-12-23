@@ -14,12 +14,13 @@ const LEAD = 0.5, GAP = 1.5 // seconds of silence before the first line and betw
 
 /**
  * Gives timed speech-to-text pieces back to the lines that were playing. The two clocks start apart, so the shift that overlaps best is found first.
- * @returns {(string|null)[]} null = nothing was written down while that line played
+ * @returns {(string|null)[]} '' = nothing was written while that line played, though a later line was; null = the text never got that far
  */
 export function shareOut(segments, plan) {
   if (!segments.length) return plan.map(() => null)
   const shift = shiftOf(segments, plan)
-  return plan.map((p) => segments.filter((s) => { const mid = (s.start + s.end) / 2 - shift; return mid >= p.start - GAP / 2 && mid <= p.end + GAP / 2 }).map((s) => s.text.trim()).join(' ') || null)
+  const mid = (s) => (s.start + s.end) / 2 - shift
+  return plan.map((p) => segments.filter((s) => mid(s) >= p.start - GAP / 2 && mid(s) <= p.end + GAP / 2).map((s) => s.text.trim()).join(' ') || (segments.some((s) => mid(s) > p.end + GAP / 2) ? '' : null))
 }
 function shiftOf(segments, plan) {
   const overlap = (shift) => segments.reduce((n, s) => n + Math.max(...plan.map((p) => Math.min(s.end - shift, p.end) - Math.max(s.start - shift, p.start)), 0), 0)

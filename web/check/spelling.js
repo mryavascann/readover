@@ -11,7 +11,7 @@ const TWINS = new Map(`their there they're|its it's|your you're|whose who's|hear
 const ALMOST = new Set(['lead led', 'loose lose', 'than then'])
 /** British and American spelling, written one way. */
 const plain = (w) => w.replace(/^scept/, 'skept').replace(/^practis/, 'practic').replace(/^pyjama/, 'pajama').replace(/^jewellery/, 'jewelry').replace(/^aluminium/, 'aluminum').replace(/^moustache/, 'mustache').replace(/^manoeuvre/, 'maneuver').replace(/^mou(ld|lt)/, 'mo$1').replace(/^cosy/, 'cozy').replace(/^axe$/, 'ax').replace(/^omelette/, 'omelet')
-  .replace(/^doughnut/, 'donut').replace(/^advisor/, 'adviser').replace(/^(fulfi|enro|insta|disti)l(?!l)/, '$1ll').replace(/^(ski|wi)l(?=ful)/, '$1ll').replace(/(.ward)s$/, '$1').replace(/^(f|am)?oe(?=t|s|b)/, '$1e')
+  .replace(/^doughnut/, 'donut').replace(/^advisor/, 'adviser').replace(/^(fulfi|enro|insta|disti)l(?!l)/, '$1ll').replace(/^(ski|wi)l(?=ful)/, '$1ll').replace(/^((?:to|for|back|up|down|in|out|on|after|north|south|east|west|home|sky|sea)ward)s$/, '$1').replace(/^(f|am)?oe(?=t|s|b)/, '$1e')
   .replace(/^grey/, 'gray').replace(/^(?:cheque)/, 'check').replace(/^tyre/, 'tire').replace(/^plough/, 'plow').replace(/^(learn|burn|dream|spoil|leap|lean)t$/, '$1ed').replace(/^(judg|acknowledg)ement/, '$1ment').replace(/^ageing/, 'aging')
   .replace(/our(?=$|s$|ed$|ing$|ful|less|ite|able|hood)/, (m, at) => (at > 1 ? 'or' : m)).replace(/([tb])re(s?)$/, (m, c, s, at) => (at > 1 ? `${c}er${s}` : m)).replace(/i[sz](e[sd]?|ing|ers?|ations?)$/, 'iz$1').replace(/ys(e[sd]?|ing)$/, 'yz$1').replace(/ogue(s?)$/, 'og$1').replace(/amme(s?)$/, 'am$1').replace(/([cdfl])ence(d?|s?)$/, '$1ense$2')
   .replace(/^(.{4,})ll(ed|ing|ers?|ors?|ous)$/, '$1l$2').replace(/ae/g, 'e')
@@ -31,11 +31,14 @@ const KNOWN = new Set(`monday tuesday wednesday thursday friday saturday sunday 
 africa asia europe america antarctica oceania afghanistan albania algeria andorra angola argentina armenia australia austria azerbaijan bahamas bahrain bangladesh barbados belarus belgium belize benin bhutan bolivia bosnia botswana brazil brunei bulgaria burundi cambodia cameroon canada chad chile china colombia congo croatia cuba cyprus denmark djibouti dominica ecuador egypt england eritrea estonia ethiopia fiji finland france gabon gambia georgia germany ghana greece grenada guatemala guinea guyana haiti honduras hungary iceland india indonesia iran iraq ireland israel italy jamaica japan jordan kazakhstan kenya kiribati korea kosovo kuwait kyrgyzstan laos latvia lebanon lesotho liberia libya liechtenstein lithuania luxembourg madagascar malawi malaysia maldives mali malta mauritania mauritius mexico micronesia moldova monaco mongolia montenegro morocco mozambique myanmar namibia nauru nepal netherlands nicaragua niger nigeria norway oman pakistan palau palestine panama paraguay peru philippines poland portugal qatar romania russia rwanda samoa scotland senegal serbia seychelles singapore slovakia slovenia somalia spain sudan suriname sweden switzerland syria taiwan tajikistan tanzania thailand togo tonga tunisia turkey turkmenistan tuvalu uganda ukraine uruguay uzbekistan vanuatu venezuela vietnam wales yemen zambia zimbabwe
 american african asian european arabic arab armenian australian austrian belgian brazilian british bulgarian canadian chilean chinese colombian croatian cuban czech danish dutch egyptian english estonian ethiopian finnish french german greek hebrew hindi hungarian indian indonesian iranian iraqi irish israeli italian japanese kenyan korean latin latvian lebanese lithuanian malaysian mexican moroccan nigerian norwegian pakistani persian peruvian polish portuguese romanian russian scottish serbian slovak slovenian somali spanish swedish swiss syrian thai turkish ukrainian vietnamese welsh
 alabama alaska arizona arkansas california carolina colorado connecticut dakota delaware florida hawaii idaho illinois indiana iowa kansas kentucky louisiana maine maryland massachusetts michigan minnesota mississippi missouri montana nebraska nevada hampshire jersey ohio oklahoma oregon pennsylvania tennessee texas utah vermont virginia washington wisconsin wyoming
-newark york boston chicago dallas houston denver seattle miami atlanta detroit austin phoenix london paris berlin madrid rome moscow beijing tokyo cairo dakar dhaka budapest bucharest baghdad
+oakland auckland newark york boston chicago dallas houston denver seattle miami atlanta detroit austin phoenix london paris berlin madrid rome moscow beijing tokyo cairo dakar dhaka budapest bucharest baghdad
 maria mario eric erica paul paula daniel danielle dan dawn martin morton christine christian julia julian robert roberta harris harrison john joan jane jean mary mark marie michael michelle david james william thomas joseph charles george peter anna emma laura linda susan karen nancy helen alice ellen adam aaron erin brian ryan kevin kelvin jason justin simon samuel samantha patrick patricia stephanie victor victoria gabriel gabriela alexander alexandra andrew andrea oscar carlos carla carol caroline frank francis frances louis louise henry harry larry barry gary jerry terry jack jake josh luis luke`.split(/\s+/))
 
 /** Is this one of those names? */
 export const known = (w) => KNOWN.has(w)
+const VOWELS = (w) => w.replace(/^[^aeiouy]+/, '').match(/^[aeiouy]+/)?.[0] ?? ''
+/** Could the first vowel sound the same? In a short name it decides: Dana and Donna, Tim and Tom are two people. */
+const opens = (a, b) => { const x = VOWELS(a), y = VOWELS(b); return !x || !y || [...x.replace(/y/g, 'i')].some((c) => y.replace(/y/g, 'i').includes(c)) }
 /** How a name ends when it is said: Maria and Mario, Paul and Paula. */
 export const ending = (w) => ({ a: 'a', o: 'o', u: 'o', i: 'i', y: 'i' })[w.replace(/h$/, '').replace(/(?:ie|ey|ee)$/, 'y').at(-1)] ?? ''
 
@@ -45,14 +48,14 @@ export const ending = (w) => ({ a: 'a', o: 'o', u: 'o', i: 'i', y: 'i' })[w.repl
  * @returns {'same'|'near'|'like'|'cut'|null} `near`: a name spelled another way, or another form of the word. `like`: a name that sounds close and can be another one. `cut`: the reading stopped inside the word.
  */
 export function stands(a, b) {
-  if (a.key === b.key || a.also?.includes(b.key) || b.also?.includes(a.key) || one(a.key) === one(b.key)) return 'same'
+  if (a.key === b.key || a.also?.includes(b.key) || b.also?.includes(a.key) || one(a.key) === one(b.key)) return Boolean(a.owns) === Boolean(b.owns) || /s$/.test(a.key) ? 'same' : 'near' // "my sister's car" and "my sister car"
   if ((a.owns && `${a.key}s` === b.key) || (b.owns && `${b.key}s` === a.key)) return 'same' // "doctor's" and "doctors"
   if (ALMOST.has([a.key, b.key].sort().join(' '))) return 'near'
   if (a.key.length < 3 || b.key.length < 3) return null
   if (sameRoot(plain(a.key), plain(b.key))) return 'near'
   if ((a.name && (known(a.key) || known(b.key))) || (known(a.key) && known(b.key))) return null
   if (a.name && a.sound.length > 1) {
-    if (a.sound === b.sound && ending(a.key) === ending(b.key) && alike(a.key, b.key) >= 0.6) return 'near'
+    if (a.sound === b.sound && (a.key.length > 5 || opens(a.key, b.key)) && ending(a.key) === ending(b.key) && alike(a.key, b.key) >= 0.6) return 'near'
     if (a.sound === b.sound || (alike(a.sound, b.sound) >= 0.75 && alike(a.key, b.key) >= 0.5) || (a.key[0] === b.key[0] && alike(a.key, b.key) >= 0.7)) return 'like'
   }
   // One check often loses such an ending in the middle of a sentence as well. "planet" and "plan" are two words.

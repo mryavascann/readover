@@ -4,7 +4,7 @@ export const TAGLINE = 'Read what your ASL video’s English voice really said, 
 
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },
-  small: { short: 'Small difference', long: 'A small word, an ending or a spelling. Leave it, or try again.' },
+  small: { short: 'Small difference', long: 'A small word, an ending or a name. Read it, then leave it or try again.' },
   'two-ways': { short: 'The checks disagree', long: 'Read both. Then try again, or keep this voice.' },
   different: { short: 'Different word', long: 'Neither check wrote what was approved.' },
   'one-check': { short: 'Only one check ran', long: 'The second check could not run, so this line is not cleared. Try again, or keep this voice.' },
@@ -55,11 +55,32 @@ export const NOTICE = {
   eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
 }
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** Words that stand next to each other and changed into the same thing are one change, when it is the same check that wrote them so. */
+export function changes({ different }, text) {
+  const out = []
+  for (const d of different) { const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && d.start >= last.end && !text.slice(last.end, d.start).trim()) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
+  return out
+}
+const cameOut = (d) => (!d.text ? `“${d.instead}” was added.` : d.instead ? `“${d.text}” came out as “${d.instead}”.` : `“${d.text}” is missing.`)
+/** The same, when only one check wrote it that way. */
+const byOne = (d) => (!d.text ? `One check added “${d.instead}”.` : d.instead ? `One check wrote “${d.instead}” for “${d.text}”.` : `One check did not write “${d.text}”.`)
+/** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */
+export function differs(r, text, then = '') {
+  if (r.empty && r.empty === r.checks) return [r.checks > 1 ? 'Neither check wrote anything.' : 'The check wrote nothing.', then].filter(Boolean).join(' ')
+  const blank = r.empty ? ['One check wrote nothing.'] : [], alone = changes({ different: r.split }, text), minor = r.empty ? [] : r.small.map((d) => (d.by < r.checks ? byOne(d) : cameOut(d)))
+  if (!r.different.length && alone.length > 2) return [`One check differs in ${alone.length + minor.length} places.`, then].filter(Boolean).join(' ')
+  const main = changes(r, text).map(r.checks > 1 ? cameOut : byOne), rest = [...blank, ...alone.map(byOne), ...minor], shown = Math.max(0, 3 - main.length), left = Math.max(0, main.length - 3) + Math.max(0, rest.length - shown)
+  return [...main.slice(0, 3), main.length ? then : '', ...rest.slice(0, shown), left ? `${count(left, 'more word')} ${left === 1 ? 'differs' : 'differ'}.` : '', main.length ? '' : then].filter(Boolean).join(' ')
+}
+const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
+const rest = ({ single, none, tiny }) => [single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`, tiny && `${count(tiny, 'line has', 'lines have')} a small difference.`]
+/** What to know before downloading: every line that is not clear, or nothing. */
+export function unclear(lines) { const n = tally(lines); return [n.open && `${count(n.open, 'line still needs', 'lines still need')} your decision. Try again, or keep the voice.`, ...rest(n)].filter(Boolean).join(' ') }
 /** How the voicing ended, from what the checks really found. It never sounds better than the lines themselves. */
 export function outcome(lines, stopped = false) {
-  const all = lines.filter((l) => l.text.trim()), voiced = all.filter((l) => l.placed), of = (...kinds) => voiced.filter((l) => kinds.includes(l.take.verdict)); if (!voiced.length) return `${stopped ? 'Stopped. ' : ''}No voice was made.`
-  const differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length, kept = differ.length - open, single = of('one-check').length, none = of('unchecked').length
-  const found = [open && `${count(open, 'line')} for you to decide.`, kept && `You kept ${count(kept, 'line')} that a check wrote differently.`, single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`].filter(Boolean)
+  const all = lines.filter((l) => l.text.trim()), voiced = all.filter((l) => l.placed); if (!voiced.length) return `${stopped ? 'Stopped. ' : ''}No voice was made.`
+  const n = tally(all)
+  const found = [n.open && `${count(n.open, 'line')} for you to decide.`, n.kept && `You kept ${count(n.kept, 'line')} that a check wrote differently.`, ...rest(n)].filter(Boolean)
   return [stopped && 'Stopped.', voiced.length < all.length ? `${voiced.length} of ${count(all.length, 'line')} have a voice.` : 'The voice is ready.', ...(found.length ? found : ['No different word found.'])].filter(Boolean).join(' ')
 }
 export const seconds = (s) => `${s.toFixed(1)} seconds`

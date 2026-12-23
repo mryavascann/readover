@@ -26,3 +26,4 @@ test('a sound system that never wakes up can be stopped, and gives up on its own
     await assert.rejects(listen([{ duration: 1 }], { patience: 30 }), { code: 'no_second_check' }); assert.equal(closed.length, 4)
   } finally { Object.assign(globalThis, keep) }
 })
+test('a line with nothing written while later lines were written was heard as nothing', () => assert.deepEqual(shareOut([{ start: 0.6, end: 2.9, text: 'One.' }, { start: 10.6, end: 11.9, text: 'Three.' }], plan), ['One.', '', 'Three.']))

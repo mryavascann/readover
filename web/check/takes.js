@@ -38,6 +38,7 @@ export async function tryAgain(old, { speak, listen, onTry = () => {} }) {
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const SAYS = { none: 'No difference found.', small: 'Small differences only.', 'two-ways': 'The two checks disagree.', different: 'Different words.', 'one-check': 'Only one check ran.', unchecked: 'Not checked.' }
+const wrote = (t) => (t == null ? 'did not run' : t.trim() || 'wrote nothing')
 /** A plain text record of the whole check, to keep or send along with the video. */
 export function report(lines, { title, when }) {
   const out = [`Voice check for ${title}, ${when}`, 'Each line shows the English that was approved and what two separate speech-to-text checks wrote down from the voice.', 'The checks cover words and timing. They cannot judge tone, and both can miss the same mistake.', '']
@@ -47,7 +48,7 @@ export function report(lines, { title, when }) {
     out.push(`   Approved: ${l.text}`)
     if (!l.take || l.take.failed) out.push('   No voice.')
     else {
-      const t = l.take; out.push(`   Check 1: ${t.recorded ?? 'did not run'}`, `   Check 2: ${t.live ?? 'did not run'}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}${t.result.small.map((d) => ` ${d.by < 2 ? 'One check' : 'Both checks'} ${d.text ? `wrote "${d.instead || 'nothing'}" for "${d.text}"` : `added "${d.instead}"`}.`).join('')}`)
+      const t = l.take; out.push(`   Check 1: ${wrote(t.recorded)}`, `   Check 2: ${wrote(t.live)}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}${[...(t.result.split ?? []).map((d) => ({ ...d, by: 1 })), ...t.result.small].map((d) => ` ${d.by < 2 ? 'One check' : 'Both checks'} ${d.text ? `wrote "${d.instead || 'nothing'}" for "${d.text}"` : `added "${d.instead}"`}.`).join('')}`)
       if (t.say !== t.approved) out.push(`   Handed to the voice as: ${t.say}`)
       for (const q of l.quiet ?? []) out.push(`   Quiet for ${(q.end - q.start).toFixed(1)} seconds while signing went on, from ${clock(q.start)}.`)
     }

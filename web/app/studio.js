@@ -14,12 +14,14 @@ const line = (l) => ({ draft: null, read: 'no', code: null, text: '', approved: 
 const unheard = { take: null, before: null, tried: [], noneBetter: false, kept: false, again: undefined, was: null }
 /** What comes back when the same words are typed again. */
 const memory = ({ text, approved, take, before, tried, noneBetter, kept, again }, voice) => ({ words: text.trim(), voice, of: { approved, take, before, tried, noneBetter, kept, again } })
+/** Reasons that stop everything after them as well. */
+const LIMITS = ['rate_limited', 'daily_limit', 'out_of_credit', 'closed']
 /** The one reason every line failed for, if there is one. */
 const shared = (lines) => (lines.length && lines.every((l) => l.code && l.code === lines[0].code) ? lines[0].code : null)
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
 const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
-const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, trouble: null, quiet: 0, open: 0, live: false, edits: 0, touched: false, undo: null })
+const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, trouble: null, quiet: 0, open: 0, live: false, back: false, edits: 0, touched: false, undo: null })
 /** The parts that "read the rest" sends: no words yet, and not tried or not reached. A part with no signing in it is only sent again on its own. */
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
 
@@ -47,7 +49,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   async function job(name, work, step = null) {
     if (state.busy) return
     if (!agreed) return set({ problem: 'not_agreed' })
-    stopper = new AbortController(); set({ busy: name, step, problem: null, trouble: null })
+    stopper = new AbortController(); set({ busy: name, step, problem: null, trouble: null, back: false })
     try { await work(stopper.signal) } catch (e) { if (!ended(stopper.signal, e.code)) set({ problem: e.code ?? 'network' }) } finally { stopper = null; set({ busy: null, step: null }) }
   }
   const ended = (signal, code) => signal.aborted || code === 'stopped' // what a broken-off request reports is not a problem
@@ -75,14 +77,15 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     const seen = new Set(), { trouble } = await voiceLines(todo.map((l) => l.text.trim()), state.voice, { ...tools(signal), onTake: (i, take) => { const first = !seen.has(i); seen.add(i); const now = find(ids[i]); if (!now?.approved || now.text.trim() !== todo[i].text.trim()) return; edit(ids[i], take.failed ? { busy: null, code: ended(signal, take.failed) ? null : take.failed } : { take: withSound(take), code: null, busy: first ? 'checking' : null }); if (!take.failed && first) set({ ...worked(), live: true }) } })
     set({ trouble: ended(signal, trouble) ? null : trouble, problem: signal.aborted ? null : shared(ids.map(find).filter(Boolean)), lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: null } : l)) })
   }
-  /** Voices every line from the start, then goes on with `next`, all as one job. If not one line could be voiced, what was there comes back. */
+  /** Voices every line from the start, then goes on with `next`, all as one job. If that is stopped, runs into a limit, or gives no voice at all, what was there comes back (`back`): a film half in one voice helps nobody. */
   async function anew(change, next) {
     if (state.busy) return; if (!agreed) return set({ problem: 'not_agreed' }); if (!toVoice()) return set({ problem: 'not_approved' })
-    const { recorded, lines, voice, touched } = state, mine = opens
+    const { recorded, lines, voice, touched, live } = state, mine = opens
     await job('voicing', async (signal) => {
       set({ ...change, recorded: null, lines: lines.map((l) => ({ ...l, ...unheard })) }); await voiceParts(toVoice(), signal)
       if (mine !== opens || state.lines.length !== lines.length || !state.lines.every((l, i) => ['text', 'start', 'end'].every((k) => l[k] === lines[i][k]))) return // changed meanwhile
-      if (!state.lines.some((l) => l.take)) return set({ recorded, lines, voice, touched })
+      const limit = state.lines.find((l) => LIMITS.includes(l.code) && !l.take)?.code
+      if (signal.aborted || limit || !state.lines.some((l) => l.take)) return set({ recorded, lines, voice, touched, live, back: true, ...(limit && !signal.aborted && { problem: limit }) })
       if (next && !signal.aborted && !state.problem) await next(signal)
     }, next ? 1 : null)
   }

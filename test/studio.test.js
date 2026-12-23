@@ -224,3 +224,14 @@ test('the page knows when the example was touched, so there is always a way back
 test('the sheet names the parts without English and counts them, so its numbers are the numbers on the page', async () => {
   const r = await drafted({ drafts: ['', 'Second.'] }); r.studio.approveAll(); await r.studio.voiceAll(); const sheet = r.studio.sheet(new Date(0)); assert.match(sheet, /1\. 0:0\d to [\s\S]*No English here, so no caption and no voice\.[\s\S]*2\. 0:0\d to [\s\S]*Approved: Second\./)
 })
+test('a voice change that is cut short brings back every voice that was there', async () => {
+  const slow = createStudio({ film: {}, readClip: async () => [], listen: async (b) => b.map(() => 'A.'), speak: (() => { let n = 0; return async (t) => { if (n++) throw code('out_of_credit'); return { bytes: [], buffer: sound(t), heard: t } } })() })
+  await slow.openExample(recording(), taped()); slow.agree(); const old = slow.state.lines.map((l) => l.take); await slow.revoice('default-male')
+  assert.equal(slow.state.problem, 'out_of_credit'); assert.deepEqual(slow.state.lines.map((l) => l.take), old); assert.equal(slow.state.voice, 'default-female'); assert.equal(slow.state.back, true)
+  const s = createStudio({ film: {}, readClip: async () => [], speak: async (t) => ({ bytes: [], buffer: sound(t), heard: t }), listen: () => new Promise((ok, x) => setTimeout(() => x(code('network')), 20)) })
+  await s.openExample(recording(), taped()); s.agree(); const was = s.state.lines.map((l) => l.take), job = s.revoice('default-male'); await tick(); s.stop(); await job; assert.deepEqual(s.state.lines.map((l) => l.take), was); assert.equal(s.state.back, true); assert.equal(s.state.problem, null)
+})
+test('one line that cannot get the new voice does not take the others back', async () => {
+  let n = 0; const s = createStudio({ film: {}, readClip: async () => [], listen: async (b) => b.map(() => 'A.'), speak: async (t) => { if (n++) throw code('too_long'); return { bytes: [], buffer: sound(t), heard: t } } })
+  await s.openExample(recording(), taped()); s.agree(); await s.revoice('default-male'); assert.equal(s.state.voice, 'default-male'); assert.equal(s.state.lines.filter((l) => l.take).length, 1); assert.equal(s.state.back, false)
+})
