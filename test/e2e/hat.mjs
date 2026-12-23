@@ -63,6 +63,12 @@ try {
   await check('no fault in the console', async () => assert.deepEqual(p.logs, []))
 } finally { await p.close() }
 
+const w = await drive({ width: 1280, height: 720, handlers: f.handlers })
+try {
+  await w.go(); await w.wait(700)
+  await check('the first screen on common laptops: both ways on stand side by side, and no words touch the large lines', async () => { const bad = []; for (const [width, height] of [[1280, 720], [1280, 800], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [1920, 1080]]) { await w.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await w.wait(150); const own = await box(w, '#cover-own'), see = await box(w, '#see'), say = await box(w, '#voiceless'), c = await box(w, '#cover-line'), low = c.top + (c.bottom - c.top) * 0.6 + 39; if (Math.abs(own.top + own.bottom - see.top - see.bottom) > 8 || see.left < own.right + 8 || say.top < low + 12) bad.push(`${width}x${height} ${JSON.stringify([own, see, say.top - low].map((b) => b.left ? [b.left, b.right, b.top] : b))}`) } assert.deepEqual(bad, []) })
+} finally { await w.close() }
+
 const calm = await drive({ width: 1536, height: 730, handlers: f.handlers })
 try {
   await calm.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await calm.go(); await calm.wait(1500)
