@@ -23,7 +23,8 @@ export async function drive({ width = 1440, height = 900, scale = 1, mobile = fa
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true })
   const page = {
     send, on, logs, requests, wait, site,
-    async go(to = site) { const loaded = new Promise((r) => on.set('Page.loadEventFired', r)); on.set('Page.javascriptDialogOpening', () => send('Page.handleJavaScriptDialog', { accept: true })); await send('Page.navigate', { url: to }); await loaded; on.delete('Page.javascriptDialogOpening') }, // says yes when the page asks before leaving unfinished work
+    /** With a part after #, a blank page comes first: the same address with another # would only move the page that is open, not load it. */
+    async go(to = site) { on.set('Page.javascriptDialogOpening', () => send('Page.handleJavaScriptDialog', { accept: true })); for (const url of to.includes('#') ? ['about:blank', to] : [to]) { const loaded = new Promise((r) => on.set('Page.loadEventFired', r)); await send('Page.navigate', { url }); await loaded } on.delete('Page.javascriptDialogOpening') }, // says yes when the page asks before leaving unfinished work
     async eval(code) { const r = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value },
     /** Waits until an expression is true in the page. */
     async until(code, seconds = 20) { const end = Date.now() + seconds * 1000; for (;;) { if (await page.eval(code)) return; if (Date.now() > end) throw new Error(`never true: ${code}`); await wait(60) } },

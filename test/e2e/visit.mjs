@@ -14,7 +14,7 @@ const saved = async (kind) => { for (let i = 0; i < 200; i++) { const f = (await
 
 const f = await fakes(), p = await drive({ handlers: f.handlers, inject: f.inject })
 try {
-  await p.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: down }); await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`)
+  await p.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: down }); await p.go(`${p.site}#example`); await p.until(`/Gibel/.test(document.body.innerText)`)
   await check('own video, read, edited to what was meant, approved', async () => {
     await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60); await p.click('button', /^Read my signing/); await agree(p)
     await p.until(`document.querySelector('#text').checkVisibility() && document.querySelectorAll('#list li').length === 4 && !/No English yet|Being read|Waiting/.test(document.querySelector('#list').innerText) && ${idle}`, 60)
@@ -35,9 +35,9 @@ try {
 
 const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers: g.handlers, inject: g.inject })
 try {
-  await q.go(); await q.until(`/Gibel/.test(document.body.innerText)`)
+  await q.go(`${q.site}#example`); await q.until(`/Gibel/.test(document.body.innerText)`)
   await check('live use is used up: the page says why, and the recorded example is still all there', async () => {
-    await q.click('button', /^Run it live/); await agree(q); await q.until(`/opens again at \\d/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal((await q.eval(`[...document.querySelectorAll('body *')].filter((e) => !e.children.length && e.checkVisibility() && !e.matches('.vh') && /opens again at \\d/.test(e.textContent)).length`)), 1, 'shown once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
+    await q.click('button', /^Run the whole example live/); await agree(q); await q.until(`/opens again at \\d/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal((await q.eval(`[...document.querySelectorAll('body *')].filter((e) => !e.children.length && e.checkVisibility() && !e.matches('.vh') && /opens again at \\d/.test(e.textContent)).length`)), 1, 'shown once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
   })
 } finally { await q.close(); await rm(down, { recursive: true, force: true }) }
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

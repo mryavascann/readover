@@ -2,11 +2,11 @@
 
 **You approved "People now write messages." Your ASL video's English voice came out as "Gibel now write messages."**
 
-Readover writes down what the voice said, so you can read it before you publish. It also shows where the voice went quiet while you were still signing. It is for Deaf and hard of hearing people who publish in American Sign Language (ASL) and want an English voice on the video too.
+Readover writes down what the voice said, so you can read it before you publish. It also shows where the voice went quiet while you were still signing. It is for Deaf and hard of hearing people who publish in American Sign Language (ASL) and want an English voice on the video too. No voice yet? Readover makes one.
 
 ![Readover with the example film open. The signer is still signing after the voice has stopped. The approved English starts with "People"; one check wrote "Gibel", the other wrote "Gi".](docs/readover.png)
 
-**Try it:** [LIVE LINK]. A finished example is already open, so there is nothing to upload. Press **Run it live** and the same film goes through Sign-Speak now: a new voice, two new checks and a fresh IRIS 5 reading.
+**Try it:** [LIVE LINK]. Press **See this example**: a finished film is waiting, so there is nothing to upload. Then press **Run the whole example live** and the same film goes through Sign-Speak now: a new voice, two new checks and a fresh IRIS 5 reading.
 **Watch:** [VIDEO LINK]
 
 Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a company that makes sign language AI. Its IRIS 5 model turns signing into English; its other models make the voice and write down what it said.
@@ -56,10 +56,11 @@ For live use, put your own key in a file named `.env`:
 SIGN_SPEAK_API_KEY=your-key
 ```
 
-Five more scripts open a real browser: the page itself, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
+Six more scripts open a real browser: the page itself, the first screen and how the example reads, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
+CHROME="/path/to/chrome" node test/e2e/hat.mjs
 CHROME="/path/to/chrome" node test/e2e/visit.mjs
 CHROME="/path/to/chrome" node test/e2e/access.mjs
 CHROME="/path/to/chrome" node test/e2e/rough.mjs

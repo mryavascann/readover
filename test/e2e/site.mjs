@@ -17,7 +17,7 @@ const text = (p) => p.eval('document.body.innerText'), quietly = (p) => seen.len
 
 const p = await drive({ handlers })
 try {
-  await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`)
+  await p.go(`${p.site}#example`); await p.until(`/Gibel/.test(document.body.innerText)`)
   await check('the first screen shows the odd word and the quiet part without scrolling', async () => {
     const at = await p.eval(`(() => { const find = (re) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let best = 1e9; while (w.nextNode()) if (re.test(w.currentNode.data)) { const r = document.createRange(); r.selectNodeContents(w.currentNode); const b = r.getBoundingClientRect(); if (b.height) best = Math.min(best, b.bottom) } return best }; return { word: find(/Gibel/), quiet: find(/Quiet for/), h: innerHeight } })()`)
     assert.ok(at.word <= at.h && at.quiet <= at.h, JSON.stringify(at))
@@ -34,7 +34,7 @@ try {
   })
   await check('Try again on the example gives a line with no difference', async () => { await p.click('button', /^Try again/); await p.until(`!/Gibel now write/.test([...document.querySelectorAll('main *')].filter((e) => e.children.length === 0 && e.checkVisibility()).map((e) => e.textContent).join(' ')) || /No difference found/.test(document.body.innerText)`); assert.ok(quietly(p)) })
   if (pictures) await p.shot(`${pictures}/1-example.png`, true)
-  await check('nothing is sent before the box is ticked', async () => { await p.click('button', /^Run it live/); await p.wait(300); assert.equal(seen.length, 0); assert.match(await text(p), /Before anything is sent/); await p.key('Escape'); await p.wait(200); assert.equal(seen.length, 0); assert.match((await p.focused())?.name ?? '', /Run it live/, 'focus goes back to the button') })
+  await check('nothing is sent before the box is ticked', async () => { await p.click('button', /^Run the whole example live/); await p.wait(300); assert.equal(seen.length, 0); assert.match(await text(p), /Before anything is sent/); await p.key('Escape'); await p.wait(200); assert.equal(seen.length, 0); assert.match((await p.focused())?.name ?? '', /Run the whole example live/, 'focus goes back to the button') })
   await check('own video: marks, notice, drafts one by one, one that could not be read', async () => {
     await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60); if (pictures) await p.shot(`${pictures}/2-marking.png`, true)
     await p.click('button', /^Read my signing/); await p.wait(200); assert.equal(seen.length, 0); if (pictures) await p.shot(`${pictures}/3-notice.png`)
@@ -53,7 +53,7 @@ try {
 
 const k = await drive({ handlers })
 try {
-  await k.go(); await k.until(`/Gibel/.test(document.body.innerText)`)
+  await k.go(`${k.site}#example`); await k.until(`/Gibel/.test(document.body.innerText)`)
   await check('keyboard only: every stop is visible, and the odd word can be handled', async () => {
     const stops = []; for (let i = 0; i < 60; i++) { await k.key('Tab'); const f = await k.focused(); if (!f) break; const ring = await k.eval(`(() => { const e = document.activeElement, r = e.getBoundingClientRect(), ringed = (x) => { const s = getComputedStyle(x); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || s.boxShadow !== 'none' }; return { seen: r.width > 0 && r.bottom > 0 && r.top < innerHeight, ring: ringed(e) || (e.matches('textarea') && (ringed(e.parentElement) || ringed(e.parentElement.parentElement))) } })()`); stops.push({ ...f, ...ring }); if (/^Try again/.test(f.name)) break }
     assert.ok(/^Try again/.test(stops.at(-1)?.name), `reached: ${stops.map((s) => s.name).join(' | ')}`); assert.deepEqual(stops.filter((s) => !s.seen || !s.ring).map((s) => s.name), []); await k.key('Enter'); await k.until(`/No difference found/.test(document.body.innerText)`)
@@ -62,7 +62,7 @@ try {
 
 const m = await drive({ width: 390, height: 844, mobile: true, scale: 2, handlers })
 try {
-  await m.go(); await m.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await m.shot(`${pictures}/6-phone.png`, true)
+  await m.go(`${m.site}#example`); await m.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await m.shot(`${pictures}/6-phone.png`, true)
   await check('phone: nothing wider than the screen, targets big enough', async () => {
     assert.ok(await m.eval(`document.documentElement.scrollWidth <= innerWidth`)); const small = await m.eval(`[...document.querySelectorAll('button, input, select, textarea, a[href]')].filter((e) => e.checkVisibility() && !e.closest('p,li,label,[aria-hidden=true]')).map((e) => ({ n: (e.innerText || e.getAttribute('aria-label') || e.id).slice(0, 30), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) })).filter((b) => b.w && (b.w < 44 || b.h < 44) && getComputedStyle(document.activeElement))`); assert.deepEqual(small, [])
   })
@@ -71,7 +71,7 @@ try {
 
 const f = await drive({ handlers })
 try {
-  await f.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-reduced-motion', value: 'reduce' }] }); await f.go(); await f.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await f.shot(`${pictures}/7-high-contrast.png`)
+  await f.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-reduced-motion', value: 'reduce' }] }); await f.go(`${f.site}#example`); await f.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await f.shot(`${pictures}/7-high-contrast.png`)
   await check('odd words are marked by more than colour', async () => assert.ok(await f.eval(`[...document.querySelectorAll('mark')].some((e) => { const s = getComputedStyle(e); return s.textDecorationLine !== 'none' || s.borderBottomStyle !== 'none' || s.outlineStyle !== 'none' })`)))
 } finally { await f.close() }
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

@@ -21,7 +21,7 @@ const agree = async (p) => { await p.wait(200); await p.eval(`document.querySele
 
 const { lines } = JSON.parse(await readFile(new URL('../../web/example/pencil.json', import.meta.url))), f = await fakes({ drafts: lines.map((l) => l.text) }), p = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
 try {
-  await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`)
+  await p.go(`${p.site}#example`); await p.until(`/Gibel/.test(document.body.innerText)`)
   await check('while an odd word is spoken, the words under the film say so', async () => {
     await p.click('button', /^0:16 .+/); await p.click('button', /^Play 0:16/); await p.until(`/came out as “Gibel”/.test(document.querySelector('#now-text').innerText)`, 15); await p.click('button', /^Pause/).catch(() => {})
   })
@@ -56,7 +56,7 @@ try {
 
 const o = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
 try {
-  await o.go(); await o.until(`/Gibel/.test(document.body.innerText)`); await o.files('input[type=file]', [film]); await o.until(`/Read my signing/.test(document.body.innerText)`, 60); await press(o, /^Write the English myself/)
+  await o.go(`${o.site}#example`); await o.until(`/Gibel/.test(document.body.innerText)`); await o.files('input[type=file]', [film]); await o.until(`/Read my signing/.test(document.body.innerText)`, 60); await press(o, /^Write the English myself/)
   await check('joining keeps both sentences, removing can be undone, and the page says so in words', async () => {
     assert.equal(await focus(o), 'line'); const type = async (t) => { await o.eval(`document.querySelector('#text').focus()`); await o.type(t) }; await type('First part.'); await o.click('button', /^0:07/); await type('Second part.'); await o.click('button', /^0:00/); await o.eval(`document.querySelector('#marks').open = true`)
     await press(o, /^Join with next/); await o.wait(100); assert.equal(await o.eval(`document.querySelector('#text').value`), 'First part. Second part.'); await press(o, /^Undo/); await o.wait(100); assert.deepEqual(await o.eval(`[...document.querySelectorAll('#list .text')].slice(0, 2).map((e) => e.innerText)`), ['First part.', 'Second part.'])
@@ -71,9 +71,9 @@ try {
 
 const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers: g.handlers, inject: `${g.inject ?? ''};${ears}` })
 try {
-  await q.go(); await q.until(`/Gibel/.test(document.body.innerText)`)
+  await q.go(`${q.site}#example`); await q.until(`/Gibel/.test(document.body.innerText)`)
   await check('a refusal is said at once, whole, as an alert, with the hour on the visitor’s own clock', async () => {
-    await q.eval('heard.length = 0'); await press(q, /^Run it live/); await agree(q); await q.until(`document.querySelector('#alarm').checkVisibility()`, 30); await q.wait(300); const all = await heard(q); assert.ok(all.some(([role, t]) => role === 'alert' && /used up/.test(t) && /recorded example still work/.test(t)), JSON.stringify(all)); assert.match(await q.eval(`document.querySelector('#alarm-text').innerText`), /opens again at \d+:\d\d/)
+    await q.eval('heard.length = 0'); await press(q, /^Run the whole example live/); await agree(q); await q.until(`document.querySelector('#alarm').checkVisibility()`, 30); await q.wait(300); const all = await heard(q); assert.ok(all.some(([role, t]) => role === 'alert' && /used up/.test(t) && /recorded example still work/.test(t)), JSON.stringify(all)); assert.match(await q.eval(`document.querySelector('#alarm-text').innerText`), /opens again at \d+:\d\d/)
   })
   await check('the message never covers what has the focus: laptop, phone, 400% zoom', async () => {
     for (const [width, height] of [[1440, 900], [390, 844], [320, 256]]) {
@@ -86,11 +86,11 @@ try {
 
 const h = await fakes({ two: false, readSeconds: 1 }), t = await drive({ width: 390, height: 664, handlers: h.handlers, inject: `${h.inject ?? ''};${ears}` })
 try {
-  await t.go(); await t.until(`/Gibel/.test(document.body.innerText)`); const seen = (id) => t.eval(`(() => { const r = document.querySelector('${id}').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight })()`)
-  await check('the notice opens at its heading', async () => { await press(t, /^Run it live/); await t.wait(200); assert.equal(await focus(t), 'notice-title'); await t.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 256, deviceScaleFactor: 1, mobile: false }); await t.wait(150); assert.ok(await seen('#notice-title')); await t.key('Escape'); await t.wait(150) })
+  await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); const seen = (id) => t.eval(`(() => { const r = document.querySelector('${id}').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight })()`)
+  await check('the notice opens at its heading', async () => { await press(t, /^Run the whole example live/); await t.wait(200); assert.equal(await focus(t), 'notice-title'); await t.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 256, deviceScaleFactor: 1, mobile: false }); await t.wait(150); assert.ok(await seen('#notice-title')); await t.key('Escape'); await t.wait(150) })
   await check('run it live in a small window: the running work and its Stop button are in sight, and the focus stays there from the voice to the reading', async () => {
     for (const [width, height] of [[320, 256], [390, 664]]) {
-      await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await t.go(); await t.until(`/Gibel/.test(document.body.innerText)`); await press(t, /^Run it live/); await agree(t); await t.until(`/^Step 1 of 2\\. Making the voice/.test(document.querySelector('#job-text').innerText)`, 5); await t.wait(1000); assert.ok(await seen('#stop'), `${width}x${height}`)
+      await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); await press(t, /^Run the whole example live/); await agree(t); await t.until(`/^Step 1 of 2\\. Making the voice/.test(document.querySelector('#job-text').innerText)`, 5); await t.wait(1000); assert.ok(await seen('#stop'), `${width}x${height}`)
       await t.eval(`document.querySelector('#stop').focus()`); await t.until(`/^Step 2 of 2/.test(document.querySelector('#job-text').innerText)`, 60); await t.wait(100); assert.equal(await focus(t), 'stop'); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility() && /second check did not run/i.test(document.querySelector('${height < 300 ? '#job-warn' : '#alarm-text'}').innerText)`), 'the warning is still there while the signing is read'); await t.until(idle, 60); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility()`))
     }
   })
@@ -98,13 +98,13 @@ try {
 } finally { await t.close() }
 
 const j = await fakes({ two: false }), u = await drive({ handlers: j.handlers, inject: j.inject })
-try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run it live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^0:16 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /Only one check ran[\s\S]*The check wrote “Gi” for “People”/); await u.click('button', /^Play 0:16/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
+try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(`${u.site}#example`); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run the whole example live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^0:16 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /Only one check ran[\s\S]*The check wrote “Gi” for “People”/); await u.click('button', /^Play 0:16/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
 
 const w = await drive({ handlers: f.handlers })
 try {
   await check('with wider letters and lines, no word on the timeline is cut in half', async () => {
     for (const [width, height] of [[390, 844], [1366, 768]]) {
-      await w.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await w.go(); await w.until(`document.querySelectorAll('.gap').length > 0`, 30); await w.eval(`(() => { const s = new CSSStyleSheet(); s.replaceSync('* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important }'); document.adoptedStyleSheets = [s]; return true })()`); await w.wait(400); if (pictures) await w.shot(`${pictures}/spacing-${width}.png`)
+      await w.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await w.go(`${w.site}#example`); await w.until(`document.querySelectorAll('.gap').length > 0`, 30); await w.eval(`(() => { const s = new CSSStyleSheet(); s.replaceSync('* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important }'); document.adoptedStyleSheets = [s]; return true })()`); await w.wait(400); if (pictures) await w.shot(`${pictures}/spacing-${width}.png`)
       assert.deepEqual(await w.eval(`[...document.querySelectorAll('.gap, .seg:not(.mute)')].filter((e) => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight).map((e) => e.innerText)`), [], `${width}`); assert.notEqual(await w.eval(`getComputedStyle(document.querySelector('.gap')).letterSpacing`), 'normal', 'the wider letters are really there')
     }
   })
@@ -112,12 +112,12 @@ try {
 
 const m = await drive({ width: 390, height: 844, mobile: true, scale: 2, handlers: f.handlers })
 try {
-  await m.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await m.go(); await m.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await m.shot(`${pictures}/large-text.png`, true)
+  await m.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await m.go(`${m.site}#example`); await m.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await m.shot(`${pictures}/large-text.png`, true)
   await check('phone with text at 200%: nothing lies on top of the name, nothing is wider than the screen', async () => {
     assert.ok(await m.eval(`document.documentElement.scrollWidth <= screen.width`)); await m.files('input[type=file]', [film]); await m.until(`/Read my signing/.test(document.body.innerText)`, 60); if (pictures) await m.shot(`${pictures}/large-text-own.png`, true)
     const over = await m.eval(`(() => { const r = (id) => document.querySelector(id).getBoundingClientRect(), a = r('.name'), b = r('#own'); const range = document.createRange(); range.selectNodeContents(document.querySelector('.name')); const n = range.getBoundingClientRect(); return !(b.left >= n.right || b.top >= n.bottom || b.bottom <= n.top) })()`); assert.equal(over, false)
   })
-  await check('every quiet part is wide enough to press', async () => { await m.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await m.go(); await m.until(`document.querySelectorAll('.gap').length > 0`, 30); assert.ok((await m.eval(`[...document.querySelectorAll('.gap')].map((e) => e.getBoundingClientRect().width)`)).every((w) => w >= 24)) })
+  await check('every quiet part is wide enough to press', async () => { await m.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await m.go(`${m.site}#example`); await m.until(`document.querySelectorAll('.gap').length > 0`, 30); assert.ok((await m.eval(`[...document.querySelectorAll('.gap')].map((e) => e.getBoundingClientRect().width)`)).every((w) => w >= 24)) })
   await m.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true }); await m.wait(300)
   await check('the total stays on a 320 wide screen', async () => assert.match(await m.eval(`[...document.querySelectorAll('#total')].filter((e) => e.checkVisibility()).map((e) => e.innerText).join()`), /9\.8/))
 } finally { await m.close() }

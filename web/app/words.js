@@ -14,6 +14,9 @@ export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The si
 export const LIVE = 'Run the whole example live'
 export const AGAIN_MORE = 'A new voice for this sentence, and new checks.'
 
+/** Your own film: what is left to do, one short line for every step. */
+export const STEPS = ['1 of 4 · Mark the sentences', '2 of 4 · Approve the English', '3 of 4 · Add a voice, or take the captions', '4 of 4 · Download']
+
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },
   small: { short: 'Small difference', long: 'Read it, then leave it or try again.' },

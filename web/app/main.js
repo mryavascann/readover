@@ -5,6 +5,7 @@ import { mix, toWav } from '../media/mix.js'
 import { createStudio } from './studio.js'
 import { createPlayer } from './player.js'
 import { createView } from './view.js'
+import { createCover } from './cover.js'
 
 const EXAMPLE = 'example/pencil.json', FOLDER = 'example/'
 const get = async (path) => { const r = await fetch(path).catch(() => null); if (!r?.ok) throw Object.assign(new Error(path), { code: 'network' }); return r }
@@ -23,7 +24,12 @@ function go(t) { player.seek(t); view.time(t, player.playing) }
 let rest = null
 function settle() { const t = view.openOn(); go(t); rest = t }
 
-let player, shown = null, address = null, agreedTo = {}
+const cover = createCover(), WORK = '#example', OWN = '#video', own = () => studio.state.source === 'own'
+/** The first screen stands in front of the example until someone asks for it. It never comes between a visitor and their own film. */
+function place(led = false) { const work = own() || location.hash === WORK; view.show(work ? 'work' : 'first', led); cover.show(!work) }
+const address = (hash) => { if (location.hash !== hash) history.replaceState(null, '', hash) }
+
+let player, shown = null, blob = null, agreedTo = {}
 const view = createView(studio, {
   own: openOwn, example: openExample,
   read: async (id) => { if (await consent()) await studio.read(id) },
@@ -39,11 +45,12 @@ view.video.addEventListener('play', () => { rest = null }) // only once the film
 
 studio.subscribe((s) => {
   if (s.film !== shown) { // a new film, or none
-    shown = s.film; player.pause(); if (address) URL.revokeObjectURL(address); address = s.film && !s.film.load ? URL.createObjectURL(s.film) : null
-    const src = s.film?.src ?? address; if (src) view.video.src = src; else { view.video.removeAttribute('src'); view.video.load() }
+    shown = s.film; player.pause(); if (blob) URL.revokeObjectURL(blob); blob = s.film && !s.film.load ? URL.createObjectURL(s.film) : null
+    const src = s.film?.src ?? blob; if (src) view.video.src = src; else { view.video.removeAttribute('src'); view.video.load() }
     view.video.setAttribute('aria-label', s.source === 'example' ? 'Example film: one person signing in ASL' : `Your film, ${s.name}`)
   }
-  view.draw(s)
+  cover.tape(s); if (own() && s.phase !== 'opening') address(OWN)
+  view.draw(s); if (own()) place()
 })
 
 /** The notice comes up once for every film of your own, and once for the example. Whoever only wants a voice agrees to that alone: the film is not sent until they agree to have it read. */
@@ -66,15 +73,16 @@ async function sound(name) {
   const bytes = new Uint8Array(await (await get(FOLDER + name)).arrayBuffer()); decoder ??= new OfflineAudioContext(1, 48000, 48000)
   return { bytes, buffer: await decoder.decodeAudioData(bytes.slice().buffer), taped: true }
 }
+/** Says whether the example is open now. */
 async function openExample() {
-  if (studio.state.busy || (working() && !(await view.leaving()))) return
+  if (studio.state.busy || (working() && !(await view.leaving()))) return false
   const mine = ++turn, { edits } = studio.state; player.pause()
   try {
     const example = await (await get(EXAMPLE)).json(), src = FOLDER + example.film, names = example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio); let file = null
-    const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return // someone may have kept typing meanwhile
+    const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return false // someone may have kept typing meanwhile
     await studio.openExample(example, { sound: async (n) => sounds[n], blob: { src, load: () => (file ??= get(src).then((r) => r.blob()).catch((e) => { file = null; throw e })) } })
-    settle()
-  } catch (e) { if (mine === turn) view.fail(e.code ?? 'network') }
+    if (location.hash === OWN) address(WORK); place(); settle(); return true
+  } catch (e) { if (mine === turn) view.fail(e.code ?? 'network'); return false }
 }
 
 function save(blob, name) {
@@ -92,5 +100,14 @@ async function download(kind) {
 }
 
 addEventListener('beforeunload', (e) => { if (working()) e.preventDefault() })
+/** Back, forward, and the links between the two views. An own film is only left through the question that protects it. */
+addEventListener('hashchange', async () => {
+  const { hash } = location; if (!['', WORK, OWN].includes(hash)) return
+  if (!own()) return place(true)
+  if (hash === OWN) return; address(OWN); if (hash === WORK) await openExample()
+})
+document.getElementById('home').addEventListener('click', async (e) => { if (!own()) return; e.preventDefault(); if (await openExample()) location.hash = '' })
+if (location.hash === OWN) address(location.pathname + location.search) // the film was only in the page that is gone
+place()
 await openExample()
 view.ready()
