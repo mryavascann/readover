@@ -151,3 +151,10 @@ test('the reading before this one belongs to the same words and the same voice',
   const text = 'People now write.', says = { [text]: ['Gibel now write.', 'Gi now write.'] }, r = await drafted({ drafts: [text, 'Fine.'], says }); r.studio.approveAll(); await r.studio.voiceAll(); const id = r.line(0).id; await r.studio.again(id); assert.ok(r.line(0).before)
   r.studio.setText(id, 'Something else.'); assert.equal(r.line(0).before, null); await (async () => { r.studio.setText(id, text); r.studio.approveAll(); await r.studio.voiceAll(); await r.studio.again(id) })(); assert.ok(r.line(0).before); r.studio.setVoice('default-male'); assert.equal(r.line(0).before, null)
 })
+test('joining keeps both sentences, splitting keeps the words, and joining, splitting and removing can be undone', async () => {
+  const r = await drafted({ drafts: ['First part.', 'Second part.'] }); r.studio.approveAll(); const [a, b] = r.s.lines; assert.equal(r.s.undo, null)
+  r.studio.join(a.id); assert.equal(r.line(0).text, 'First part. Second part.'); assert.equal(r.line(0).approved, false); assert.equal(r.s.undo.what, 'joined'); assert.equal(unread(r.s.lines).length, 0)
+  r.studio.undo(); assert.deepEqual(r.s.lines.map((l) => [l.text, l.approved]), [['First part.', true], ['Second part.', true]]); assert.equal(r.s.undo, null)
+  r.studio.remove(b.id); assert.equal(r.s.undo.what, 'removed'); r.studio.undo(); assert.equal(r.s.lines.length, 2); r.studio.cut(3); assert.equal(r.line(0).text, 'First part.'); assert.equal(r.line(0).approved, false); assert.equal(r.s.undo.what, 'split')
+  r.studio.setText(r.line(0).id, 'Typed since.'); assert.equal(r.s.undo, null, 'an undo never takes back something newer')
+})

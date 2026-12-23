@@ -82,7 +82,7 @@
   </section>
 
   <section class="desk" aria-label="Lines">
-    <div class="job" id="job" hidden>
+    <div class="job" id="job" role="group" aria-label="Work that is running" tabindex="-1" hidden>
       <p id="job-text"></p>
       <button class="btn" id="stop" type="button">Stop</button>
     </div>
@@ -116,10 +116,12 @@
       <div class="row" id="acts">
         <button class="btn solid" id="approve" type="button">Approve</button>
         <button class="btn solid" id="again" type="button" hidden>Try again</button>
-        <button class="btn" id="keep" type="button" hidden>Keep it</button>
+        <button class="btn" id="keep" type="button" hidden>Keep this voice</button>
         <button class="btn" id="reread" type="button" hidden>Read it again</button>
         <button class="btn" id="line-play" type="button"></button>
       </div>
+
+      <div class="row undo" id="undo-box" hidden><p id="undo-text"></p><button class="btn" id="undo" type="button">Undo</button></div>
 
       <div class="hush" id="hush" hidden>
         <ul id="hush-list"></ul>
@@ -134,9 +136,10 @@
         <details id="marks" hidden>
           <summary id="marks-title">Where this sentence starts and ends</summary>
           <div class="steps">
-            <div class="step"><span id="from-name">Starts</span><button class="btn" id="from-less" type="button" aria-label="Start 0.1 seconds earlier">−</button><output id="from"></output><button class="btn" id="from-more" type="button" aria-label="Start 0.1 seconds later">+</button></div>
-            <div class="step"><span id="to-name">Ends</span><button class="btn" id="to-less" type="button" aria-label="End 0.1 seconds earlier">−</button><output id="to"></output><button class="btn" id="to-more" type="button" aria-label="End 0.1 seconds later">+</button></div>
+            <div class="step"><span id="from-name">Starts</span><button class="btn" id="from-less" type="button" aria-label="Start 0.1 seconds earlier">−</button><span class="mark-at" id="from"></span><button class="btn" id="from-more" type="button" aria-label="Start 0.1 seconds later">+</button></div>
+            <div class="step"><span id="to-name">Ends</span><button class="btn" id="to-less" type="button" aria-label="End 0.1 seconds earlier">−</button><span class="mark-at" id="to"></span><button class="btn" id="to-more" type="button" aria-label="End 0.1 seconds later">+</button></div>
             <div class="row"><button class="btn" id="join" type="button">Join with next</button><button class="btn" id="remove" type="button">Remove</button></div>
+            <p class="fine" id="steps-more"></p>
           </div>
         </details>
       </div>
@@ -154,7 +157,7 @@
       <p class="limits" id="limits"></p>
     </section>
 
-    <section class="finish" id="finish" aria-labelledby="finish-title" hidden>
+    <section class="finish" id="finish" aria-labelledby="finish-title" tabindex="-1" hidden>
       <h2 id="finish-title">Finish your video</h2>
       <p class="fine" id="finish-more"></p>
       <div class="two" id="two">
@@ -164,9 +167,9 @@
       <div class="downloads" id="downloads" hidden>
         <button class="btn solid" id="get-film" type="button">Video with the voice (MP4)</button>
         <button class="btn" id="get-wav" type="button" hidden>The voice alone (WAV)</button>
-        <button class="btn" id="get-vtt" type="button">Captions (VTT)</button>
-        <button class="btn" id="get-srt" type="button">Captions (SRT)</button>
-        <button class="btn" id="get-sheet" type="button">Check sheet (TXT)</button>
+        <button class="btn" id="get-vtt" type="button">Captions for web pages (VTT)</button>
+        <button class="btn" id="get-srt" type="button">Captions for YouTube and editors (SRT)</button>
+        <button class="btn" id="get-sheet" type="button">What the checks found (TXT)</button>
       </div>
       <fieldset class="voices" id="voices" hidden>
         <legend id="voices-name">Which voice?</legend>
@@ -186,6 +189,7 @@
 
 <div class="drophint" id="drophint" hidden><p>Drop your video to open it</p></div>
 <p class="vh" id="live-text" role="status" aria-live="polite"></p>
+<p class="vh" id="warn-text" role="alert"></p>
 <noscript><p class="noscript">Readover opens your video inside this page, so it needs JavaScript.</p></noscript>
 
 <dialog id="notice" aria-labelledby="notice-title">

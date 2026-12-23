@@ -27,8 +27,8 @@ export const PROBLEM = {
   too_slow: 'Reading this part took too long. Read it again, or type the English.',
   too_large: 'This part is too large to send. End the sentence earlier.',
   too_long: 'This part is too long to read in one go. End the sentence earlier.',
-  rate_limited: 'You have reached the daily limit for one visitor. The recorded example still works.',
-  daily_limit: 'Today’s live use of this site is used up. It opens again after midnight UTC. The recorded example still works.',
+  rate_limited: 'You have reached the daily limit for one visitor. You can use it live again tomorrow. The recorded example still works.',
+  daily_limit: 'Today’s live use of this site is used up. It opens again at {hour}. The recorded example still works.',
   out_of_credit: 'The shared credit for this site is used up. The recorded example still works.',
   closed: 'Live use is switched off right now. The recorded example still works.',
   busy: 'Sign-Speak is busy. Try again in a moment.',
@@ -37,9 +37,11 @@ export const PROBLEM = {
   unavailable: 'Sign-Speak did not answer. Try again in a moment.',
 }
 const UNKNOWN = 'That did not work. Try again. Your lines are still here.'
-export const problem = (code) => PROBLEM[code] ?? UNKNOWN
+/** The site's daily share starts over at midnight UTC. A visitor reads that on their own clock. */
+const hour = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')
+export const problem = (code, now = new Date()) => (PROBLEM[code] ?? UNKNOWN).replace('{hour}', hour(now))
 export const EMPTY = 'Sign-Speak found no signing in this part. Type the English, or change where the sentence starts and ends.'
-export const NONE_BETTER = 'No new take passed both checks. Change the wording, or keep this one.'
+export const NONE_BETTER = 'No new try passed both checks. Change the wording, or keep this voice.'
 export const LIMITS = 'This checks words and timing. It cannot judge tone, and two checks can miss the same mistake.'
 
 /** The notice before anything leaves the page. */
@@ -52,5 +54,5 @@ export const NOTICE = {
   tickExample: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy.',
   eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
 }
-export const seconds = (s) => `${s.toFixed(1)} s`
+export const seconds = (s) => `${s.toFixed(1)} seconds`
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`

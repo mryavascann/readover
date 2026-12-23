@@ -9,3 +9,7 @@ test('every code the server or the page can raise has a sentence of its own', ()
 })
 test('the page never claims the voice is right', () => assert.ok(!/\b(correct|accurate|perfect|verified|guarantee)/i.test(JSON.stringify({ ...words }))))
 test('a fault nobody named is not blamed on Sign-Speak', () => { assert.ok(!/Sign-Speak/.test(words.problem('something_new'))); assert.match(words.problem('unavailable'), /Sign-Speak/) })
+test('the hour live use opens again is on the visitor’s own clock', () => {
+  assert.match(words.problem('daily_limit', new Date('2026-12-23T10:00:00Z')), /opens again at \d+:\d\d (AM|PM)/); for (const c of Object.keys(words.PROBLEM)) assert.ok(!/UTC|\{/.test(words.problem(c)), c)
+  assert.ok(!/opens again at/.test(words.problem('rate_limited')), 'one visitor’s limit runs for a day from the first use, not until midnight')
+})

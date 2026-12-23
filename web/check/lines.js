@@ -19,16 +19,34 @@ export function moveEdge(lines, id, edge, by, seconds) {
   return lines.map((x) => (x === l ? { ...l, [edge]: to } : x))
 }
 
-const ROW = 42
-function rows(words) { const out = ['']; for (const w of words) { const r = out.length - 1; if (!out[r]) out[r] = w; else if (out[r].length + 1 + w.length <= ROW) out[r] += ` ${w}`; else out.push(w) } return out }
-/** Lines as caption cues: at most two rows of 42 letters; a long line becomes several cues that share its time by length. */
+const ROW = 42, EASY = 17, FASTEST = 20 // letters in a row; letters a second that are easy to read; more than this is hard
+/** Words in `n` groups of about the same length. */
+function even(words, n) {
+  const all = words.reduce((k, w) => k + w.length + 1, 0), out = Array.from({ length: n }, () => []); let at = 0
+  for (const w of words) { out[Math.min(n - 1, Math.floor(((at + (w.length + 1) / 2) / all) * n))].push(w); at += w.length + 1 }
+  return out.filter((g) => g.length)
+}
+/** One caption: a single row when it fits, else two rows of about the same length. Null when it does not fit. */
+function rows(words) {
+  const one = words.join(' '); if (one.length <= ROW) return one; let best = null
+  for (let i = 1; i < words.length; i++) { const a = words.slice(0, i).join(' '), b = words.slice(i).join(' '), most = Math.max(a.length, b.length); if (most <= ROW && (!best || most < best.most)) best = { most, text: `${a}\n${b}` } }
+  return best?.text ?? null
+}
+function split(text) {
+  const words = text.trim().split(/\s+/)
+  for (let n = 1; n < words.length; n++) { const parts = even(words, n).map(rows); if (parts.every(Boolean)) return parts }
+  return words
+}
+/** Lines as caption cues: at most two even rows of 42 letters. A long line becomes several cues that share its time by length. A crowded line may stay up until the next one starts. */
 export function cues(lines) {
-  return lines.filter((l) => l.text?.trim()).flatMap((l) => {
-    const all = rows(l.text.trim().split(/\s+/)), parts = []; for (let i = 0; i < all.length; i += 2) parts.push(all.slice(i, i + 2).join('\n'))
-    const letters = parts.reduce((n, p) => n + p.length, 0); let at = l.start, sum = 0
-    return parts.map((text, i) => { sum += text.length; const start = at; at = i === parts.length - 1 ? l.end : l.start + (l.end - l.start) * sum / letters; return { start, end: at, text } })
+  const all = lines.filter((l) => l.text?.trim())
+  return all.flatMap((l, k) => {
+    const parts = split(l.text), letters = parts.reduce((n, p) => n + p.length, 0), end = Math.max(l.end, Math.min(all[k + 1]?.start ?? l.end, l.start + letters / EASY)); let at = l.start, sum = 0
+    return parts.map((text, i) => { sum += text.length; const start = at; at = i === parts.length - 1 ? end : l.start + ((end - l.start) * sum) / letters; return { id: l.id, start, end: at, text } })
   })
 }
+/** Lines whose caption goes by too fast to read, with their letters a second. */
+export function hurried(lines) { const out = new Map(); for (const c of cues(lines)) { const speed = Math.round(c.text.length / (c.end - c.start)); if (speed > FASTEST) out.set(c.id, Math.max(speed, out.get(c.id) ?? 0)) } return out }
 const stamp = (s, dot) => { const ms = Math.round(s * 1000), p = (n, w = 2) => String(n).padStart(w, '0'); return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${dot}${p(ms % 1000, 3)}` }
 export const toVtt = (lines) => `WEBVTT\n\n${cues(lines).map((c, i) => `${i + 1}\n${stamp(c.start, '.')} --> ${stamp(c.end, '.')}\n${c.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}\n`).join('\n')}`
 export const toSrt = (lines) => cues(lines).map((c, i) => `${i + 1}\n${stamp(c.start, ',')} --> ${stamp(c.end, ',')}\n${c.text.replaceAll('-->', '->')}\n`).join('\n')

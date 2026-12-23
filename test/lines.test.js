@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cutAt, joinNext, moveEdge, cues, toVtt, toSrt } from '../web/check/lines.js'
+import { cutAt, joinNext, moveEdge, cues, hurried, toVtt, toSrt } from '../web/check/lines.js'
 const L = [{ id: 1, start: 0, end: 6, text: 'One.' }, { id: 2, start: 6.5, end: 12, text: 'Two.' }]
 
 test('a sentence can be cut where the signer says it ends, but not into slivers', () => {
@@ -22,4 +22,12 @@ test('captions keep to two short rows and split long lines over time', () => {
 test('writes valid WebVTT and SubRip, with markup made harmless', () => {
   const l = [{ start: 61.5, end: 3661.25, text: 'A <b> & C --> D' }]
   assert.equal(toVtt(l), 'WEBVTT\n\n1\n00:01:01.500 --> 01:01:01.250\nA &lt;b&gt; &amp; C --&gt; D\n'); assert.equal(toSrt(l), '1\n00:01:01,500 --> 01:01:01,250\nA <b> & C -> D\n')
+})
+test('no caption is left with one short word, and none flashes by while there is room to stay', () => {
+  const c = cues([{ start: 0, end: 7, text: 'He took a small knife and made the end of the pencil sharp, and then he lost his little sharpener.' }]); assert.ok(c.length > 1); const lengths = c.map((x) => x.text.length); assert.ok(Math.min(...lengths) > 0.6 * Math.max(...lengths), lengths.join())
+  const rows = cues([{ start: 0, end: 5, text: 'It was a long time before anyone else heard of it.' }])[0].text.split('\n'); assert.equal(rows.length, 2); assert.ok(Math.abs(rows[0].length - rows[1].length) < 12, rows.join('|'))
+  const text = 'This sentence is far too long for one second of film.', [a, b] = cues([{ start: 0, end: 1, text }, { start: 2.5, end: 5, text: 'Next.' }]); assert.equal(a.end, 2.5); assert.equal(b.start, 2.5); assert.equal(cues([{ start: 0, end: 1, text: 'Short.' }, { start: 2.5, end: 5, text: 'Next.' }])[0].end, 1)
+})
+test('a caption that goes by too fast to read is named, with its speed', () => {
+  const text = 'This sentence is far too long for one second of film.', l = [{ id: 1, start: 0, end: 1, text }, { id: 2, start: 1, end: 6, text: 'Fine.' }]; assert.deepEqual([...hurried(l).keys()], [1]); assert.equal(hurried(l).get(1), text.length); assert.equal(hurried([{ id: 1, start: 0, end: 5, text }]).size, 0)
 })

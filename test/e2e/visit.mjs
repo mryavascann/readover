@@ -26,7 +26,7 @@ try {
   })
   await check('a new take is offered only when no difference is found', async () => { await p.click('button', /^Try again/); await p.wait(300); await p.until(idle, 90); const now = await p.eval(`document.querySelector('#said').innerText`); assert.match(now, /^People now write/); assert.match(await p.eval(`document.querySelector('#line-short').innerText`), /No difference found/); if (pictures) await p.shot(`${pictures}/c-again.png`, true) })
   await check('three downloads: captions, check sheet, video with its voice', async () => {
-    for (const name of [/^Captions \(VTT\)/, /^Check sheet/, /^Video with the voice/]) { await p.click('button', name); await p.wait(400) }
+    for (const name of [/^Captions .*VTT/, /^What the checks found/, /^Video with the voice/]) { await p.click('button', name); await p.wait(400) }
     const vtt = String(await saved('.vtt')); assert.match(vtt, /^WEBVTT/); assert.match(vtt, /People now write messages/); const sheet = String(await saved('.txt')); assert.match(sheet, /Check 1:[\s\S]*Check 2:/); assert.ok(!/Gibel now/.test(sheet))
     const mp4 = await saved('.mp4'); assert.ok(mp4.includes('mp4a') || mp4.includes('Opus'), 'the video has a sound track'); assert.ok(mp4.length > 1_000_000)
   })
@@ -37,7 +37,7 @@ const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers
 try {
   await q.go(); await q.until(`/Gibel/.test(document.body.innerText)`)
   await check('live use is used up: the page says why, and the recorded example is still all there', async () => {
-    await q.click('button', /^Run it live/); await agree(q); await q.until(`/opens again after midnight UTC/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal(t.match(/opens again after midnight UTC/g).length, 1, 'said once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
+    await q.click('button', /^Run it live/); await agree(q); await q.until(`/opens again at \\d/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal(t.match(/opens again at \d/g).length, 1, 'said once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
   })
 } finally { await q.close(); await rm(down, { recursive: true, force: true }) }
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

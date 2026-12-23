@@ -15,7 +15,7 @@ const unheard = { take: null, before: null, tried: [], noneBetter: false, kept: 
 /** The one reason every line failed for, if there is one. */
 const shared = (lines) => (lines.length && lines.every((l) => l.code && l.code === lines[0].code) ? lines[0].code : null)
 const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
-const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, progress: 0, recorded: null, problem: null, trouble: null, quiet: 0, open: 0, live: false, edits: 0 })
+const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, progress: 0, recorded: null, problem: null, trouble: null, quiet: 0, open: 0, live: false, edits: 0, undo: null })
 /** The parts that "read the rest" sends: no words yet, and not tried or not reached. A part with no signing in it is only sent again on its own. */
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
 
@@ -26,7 +26,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
 
   /** Every change goes through here: the voice is laid out again and the view is told. */
   function set(change = {}) {
-    state = { ...state, ...change }
+    state = { ...state, ...('lines' in change ? { undo: null } : {}), ...change } // an undo only ever takes back the very last thing
     const { lines, signing } = state, placed = layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(l.take.sound, l.end - l.start, l.wide) : null)), signing)
     state.lines = lines.map((l, i) => ({ ...l, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late, pace: placed[i].pace } : null }))
     const spoken = state.lines.filter((l) => l.placed?.pace), minutes = spoken.reduce((n, l) => n + wordCount(l.text) / l.placed.pace, 0); state.pace = minutes ? Math.round(spoken.reduce((n, l) => n + wordCount(l.text), 0) / minutes) : 0
@@ -80,10 +80,16 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
       set({ phase: 'editing', source: 'example', name, film: blob, seconds, width, height, hz, moves, signing: signingSpans(moves, hz, { longest: Infinity, edge: 0 }), lines, recorded: when })
     },
 
-    cut(t) { const lines = cutAt(state.lines, t); if (lines !== state.lines) set({ ...worked(), lines: lines.map((l) => ('read' in l ? l : line(l))) }) },
-    join(id) { const lines = joinNext(state.lines, id); if (lines !== state.lines) set({ ...worked(), lines: lines.map((l) => ('read' in l ? l : line(l))) }) },
+    cut(t) { const lines = cutAt(state.lines, t); if (lines !== state.lines) { const was = find(lines.find((l) => !('read' in l)).id); set({ ...worked(), undo: { what: 'split', lines: state.lines }, lines: lines.map((l) => ('read' in l ? l : line(l.id === was.id ? { ...l, text: was.text } : l))) }) } },
+    join(id) {
+      const lines = joinNext(state.lines, id); if (lines === state.lines) return
+      const i = state.lines.findIndex((l) => l.id === id), pair = state.lines.slice(i, i + 2), both = (k) => pair.map((l) => (l[k] ?? '').trim()).filter(Boolean).join(' ')
+      set({ ...worked(), undo: { what: 'joined', lines: state.lines }, lines: lines.map((l) => ('read' in l ? l : line({ ...l, text: both('text'), draft: both('draft') || null, read: pair.every((k) => k.read === 'done') ? 'done' : 'no' }))) })
+    },
+    /** Takes back the last split, join or removal, as long as nothing was changed since. */
+    undo() { if (state.undo && !state.busy) set({ ...worked(), lines: state.undo.lines }) },
     move(id, edge, by) { set({ ...worked(), lines: moveEdge(state.lines, id, edge, by, state.seconds) }) },
-    remove(id) { set({ ...worked(), lines: state.lines.filter((l) => l.id !== id) }) },
+    remove(id) { set({ ...worked(), undo: { what: 'removed', lines: state.lines }, lines: state.lines.filter((l) => l.id !== id) }) },
 
     /** Straight to writing the English, without having anything read. Nothing is sent. */
     write() { if (state.phase === 'marking') set({ phase: 'editing', problem: null }) },
