@@ -13,7 +13,7 @@ const FRACTION = new RegExp(`(?:(?<![\\d/.,])(?<before>\\d{1,3}) ?)?(?<glyph>[${
 const OUT_OF = new RegExp(`\\b(\\d{1,2}|${Object.keys(ONES).join('|')}) out of (\\d{1,2}|${Object.keys(ONES).join('|')})\\b`, 'gi')
 /** "1/5", "one fifth", "three quarters", "7 out of 10". Dates such as 9/11 are read the same way on both sides, so they still compare. */
 export function fractions(text) {
-  const said = [...[...text.matchAll(/\bone and (?:a|one) (third|quarter|fourth|eighth)\b/gi)].map((m) => ({ value: 1 + 1 / PARTS[m[1].toLowerCase()], whole: 1, top: 1, low: PARTS[m[1].toLowerCase()], share: true, text: m[0], start: m.index, end: m.index + m[0].length })), ...[...text.matchAll(OUT_OF)].map((m) => { const [top, low] = [m[1], m[2]].map((w) => ONES[w.toLowerCase()] ?? Number(w)); return { value: top / low, whole: 0, top, low, share: true, text: m[0], start: m.index, end: m.index + m[0].length } })]
+  const said = [...[...text.matchAll(/\bone and (a|one|two|three|four|five|seven) (thirds?|quarters?|fourths?|fifths?|eighths?)\b/gi)].map((m) => [m, ONES[m[1].toLowerCase()] ?? 1, PARTS[m[2].toLowerCase()]]).map(([m, top, low]) => ({ value: 1 + top / low, whole: 1, top, low, share: true, text: m[0], start: m.index, end: m.index + m[0].length })), ...[...text.matchAll(OUT_OF)].map((m) => { const [top, low] = [m[1], m[2]].map((w) => ONES[w.toLowerCase()] ?? Number(w)); return { value: top / low, whole: 0, top, low, share: true, text: m[0], start: m.index, end: m.index + m[0].length } })]
   return [...said, ...text.matchAll(FRACTION)].flatMap((m) => {
     if (m.share) return [m]
     if (said.some((w) => m.index < w.end && m.index + m[0].length > w.start)) return []
@@ -28,8 +28,8 @@ export function fractions(text) {
 const DECADES = { twenties: 20, thirties: 30, forties: 40, fifties: 50, sixties: 60, seventies: 70, eighties: 80, nineties: 90 }
 const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 }, COUNTED = /\b(?:chapter|part|volume|act|section|phase|stage|type|class|level|article|title|book|grade)\s$/i
 const NOT_COUNTED = /\b(?:The|My|An|Her|His|Your|Our|Their|This|That|Some|No|Any|Every|Start|Stop|Get|Give|Need|Put|Remove|Insert|With|Is)\s$/ // "The IV hurts" is about a drip
-/** "Chapter IV", "World War II". A single letter counts only after a word like "chapter". */
-const roman = (word, before) => (ROMAN[word] && (COUNTED.test(before) || (word.length > 1 && /\b[A-Z][a-z]+\s$/.test(before) && !NOT_COUNTED.test(before))) ? ROMAN[word] : 0)
+/** "Chapter IV", "World War II", not "Take IV fluids". A single letter counts only after a word like "chapter". */
+const roman = (word, before, after = '') => (ROMAN[word] && !(/(?:^|[.!?:]\s+)[A-Z][a-z]+\s$/.test(before) && !COUNTED.test(before) && /^\s+(?!(?:is|was|has|had|and|or|ruled|came|died|will|of|in|to|by|from|at|on|starts?|began|ended)\b)[a-z]/.test(after)) && (COUNTED.test(before) || (word.length > 1 && /\b[A-Z][a-z]+\s$/.test(before) && !NOT_COUNTED.test(before))) ? ROMAN[word] : 0)
 
 function split(text) {
   // "2,500" is two thousand five hundred, "2,5" is two and a half.
@@ -43,13 +43,13 @@ function split(text) {
       const plain = /,\d{1,2}$/.test(g.figure) ? g.figure.replace(',', '.') : g.figure, digits = plain.replace(/[^\d.]/g, ''), sign = g.figure.match(/([A-Z]*)([$€£¥₺₹])/)
       let unit = sign ? OTHER_DOLLAR[sign[1]] ?? SIGN[sign[2]] : g.tail === '%' ? '%' : undefined, value = Number(digits), more, scaled = false
       if (sign && !g.tail && (more = text.slice(end).match(/^(?:([kmb])|mn|bn)(?![A-Za-z0-9])/i))) { value *= SHORT_SCALE[more[0][0].toLowerCase()]; end += more[0].length } // "$5M"
-      else if (!unit && !g.tail && (more = text.slice(end).match(/^[kKM](?![A-Za-z0-9])/))) { value *= SHORT_SCALE[more[0].toLowerCase()]; end += 1; scaled = true } // "300K"
+      else if (!unit && !g.tail && (more = text.slice(end).match(/^[kKM](?![A-Za-z0-9])(?! (?:fun|run|race|walk|jog|swim|ride|course|route|video|tv|resolution|display|monitor|camera|footage)\b)/)) && !(/^[48]$/.test(digits) && /\bin $/i.test(text.slice(0, start)))) { value *= SHORT_SCALE[more[0].toLowerCase()]; end += 1; scaled = true } // "300K"
       else if (!unit && !g.tail && (more = text.slice(end).match(/^ ?([$€£¥₺₹¢])(?!\d)/))) { unit = SIGN[more[1]]; end += more[0].length } // "50€"
       done = end
-      const minus = /[-−–‑]/.test(text[start - 1] ?? '') && /^$|[\s(]/.test(text[start - 2] ?? '') ? 1 : 0
+      const minus = /[-−–‑]/.test(text[start - 1] ?? '') && /^$|[\s(]/.test(text[start - 2] ?? '') && !/\d {3}$/.test(text.slice(0, start - 1)) ? 1 : 0 // "9:00-5:00" comes here as "9   -5   "
       if (minus) out.pop()
       out.push({ type: 'figure', value: value * (minus ? -1 : 1), digits: (more && sign) || scaled ? undefined : digits, plural: /s$/.test(g.tail ?? ''), unit, ordinal: /st|nd|rd|th/.test(g.tail ?? ''), start: start - minus, end })
-    } else if (roman(g.word, text.slice(0, start))) out.push({ type: 'figure', value: roman(g.word, text.slice(0, start)), roman: true, start, end })
+    } else if (roman(g.word, text.slice(0, start), text.slice(end))) out.push({ type: 'figure', value: ROMAN[g.word], roman: true, start, end })
     else if (g.word) out.push({ type: 'word', word: g.word.toLowerCase(), start, end })
     else out.push({ type: g.mark === '%' ? 'word' : 'mark', word: g.mark, start, end })
   }
@@ -57,8 +57,9 @@ function split(text) {
 }
 
 /** @returns {{value:number, digits?:string, unit?:string, ordinal?:true, plural?:true, roman?:true, text:string, start:number, end:number}[]} */
-export function numbers(text) {
-  const parts = split(text), out = []
+export function numbers(text, facing = '') {
+  const parts = split(text), out = [], shown = (pattern) => new Set([...facing.matchAll(pattern)].map((m) => m.slice(1).join(' '))) // figures of the other text that are said as two numbers
+  const clocks = shown(/(?<!\d)(\d{1,2}):(\d\d)(?!\d)/g), prices = shown(/\$(\d{1,2})\.(\d\d)(?!\d)/g), glued = shown(/(?<![\d:.,/-])(\d{1,2})(\d\d)(?![\d:]|[.,/-]\d)/g)
   const word = (i) => (parts[i]?.type === 'word' ? parts[i].word : undefined)
   const andAHalf = (i) => word(i) === 'and' && word(i + 1) === 'a' && word(i + 2) === 'half'
   // A hyphen is skipped only between two number words: "twenty-four".
@@ -83,7 +84,7 @@ export function numbers(text) {
     const plainly = (value, j, more) => { out.push({ value, ...more, text: text.slice(parts[i].start, parts[j - 1].end), start: parts[i].start, end: parts[j - 1].end, i, j }); i = j }
     if (word(i) in DECADES) { plainly(DECADES[word(i)], i + 1, { plural: true }); continue } // "the nineties"
     { const age = ONES[word(i)] ?? (word(i) === 'twenty' ? 20 : 0), k = parts[i + 1]?.word === '-' ? i + 2 : i + 1; if (age > 10 && word(k) in DECADES) { plainly(age * 100 + DECADES[word(k)], k + 1, { plural: true }); continue } if (age > 10 && word(k) === 'hundreds') { plainly(age * 100, k + 1, { plural: true }); continue } if (age === 2 && word(k) === 'thousands') { plainly(2000, k + 1, { plural: true }); continue } } // "the nineteen eighties"
-    if (word(i) === 'point' && ONES[word(i + 1)] < 10) { let digits = '', k = i + 1; while (ONES[word(k)] < 10) digits += ONES[word(k++)]; plainly(Number(`0.${digits}`), k); continue }
+    if (word(i) === 'point' && ONES[word(i + 1)] < 10) { let digits = '', k = i + 1; while (ONES[word(k)] < 10) digits += ONES[word(k++)]; const share = /^(?:percent|%)$/.test(word(k) ?? ''); plainly(Number(`0.${digits}`), share ? k + 1 : k, share && { unit: '%' }); continue }
     if (/^(covid|sars|cov)$/.test(word(i) ?? '')) { i++; while (parts[i]?.word === '-' || word(i) === 'cov') i++; const h = underThousand(i); i = parts[i]?.type === 'figure' ? i + 1 : h ? h[1] : i; continue } // "covid nineteen" names an illness
     if (parts[i].type === 'figure') {
       v = parts[i].value; unit = parts[i].unit; ordinal = parts[i].ordinal; j = i + 1
@@ -93,9 +94,13 @@ export function numbers(text) {
     } else if (word(i) === 'half' && word(i + 1) === 'a' && word(i + 2) in SCALE) { v = SCALE[word(i + 2)] / 2; j = i + 3; scaled = true
     } else {
       let a = underThousand(i)
-      if (!a && word(i) === 'a' && (word(i + 1) in SCALE || word(i + 1) === 'dozen')) a = [1, i + 1]
+      if (!a && word(i) === 'a' && (word(i + 1) in SCALE || word(i + 1) === 'dozen' || (word(i + 1) === 'dollar' && /\$1(?![\d,])/.test(facing)))) a = [1, i + 1]
       if (!a) { i++; continue }
       ;[v, j, ordinal] = a; let sum = 0, big = false
+      const oh = /^(?:oh|o)$/.test(word(j) ?? '') && ONES[word(j + 1)] < 10, low = ordinal || !(v < 100) ? null : oh ? [ONES[word(j + 1)], j + 2] : underHundred(j), pair = low && !low[2] && (oh || low[0] > 9) && `${v} ${String(low[0]).padStart(2, '0')}`
+      // "eleven thirty" is a year, unless the other text has 11:30. "one twenty-three" is 123 when that is what stands there, "three fifty" is $3.50.
+      if (pair && clocks.has(pair)) { plainly(v, j, { digits: String(v) }); i = low[1]; const at = out.at(-1).j; out.push({ value: low[0], digits: pair.split(' ')[1], text: text.slice(parts[at].start, parts[i - 1].end), start: parts[at].start, end: parts[i - 1].end, i: at, j: i }); continue }
+      if (pair && (prices.has(pair) || glued.has(pair))) { v = prices.has(pair) ? v + low[0] / 100 : v * 100 + low[0]; if (prices.has(pair)) unit = 'USD'; j = low[1] } else
       // Spoken years: "seventeen fifty nine", "nineteen oh five".
       if (!ordinal && v >= 11 && v <= 20 && j === i + 1) {
         if ((word(j) === 'oh' || word(j) === 'o') && ONES[word(j + 1)] < 10) { v = v * 100 + ONES[word(j + 1)]; j += 2 }
@@ -111,15 +116,15 @@ export function numbers(text) {
       }
       v += sum
       if (!ordinal && word(j) === 'dozen') { v *= 12; j++ }
-      if (!big && v === 1 && j === i + 1) { i++; continue } // "no one", "one of"
+      if (!big && v === 1 && j === i + 1 && !(word(j) in MONEY) && !/^(?:minus|negative)$/.test(word(i - 1) ?? '') && !(/^(?:to|or)$/.test(word(j) ?? '') && word((underHundred(j + 1) ?? [])[1]) in SCALE)) { i++; continue } // "no one", "one of"
       if (!big && v === 0) { i++; continue }
     }
     const before = out.at(-1)
     // "340 to 500 million": the scale belongs to both.
-    if (scaled && before && !before.scaled && !before.ordinal && !before.unit && before.value < 1000 && from - before.j === 1 && (word(before.j) === 'to' || word(before.j) === 'or' || (word(before.j) === 'and' && word(before.i - 1) === 'between'))) before.value *= Object.values(SCALE).reverse().find((x) => v >= x)
+    if (scaled && before && !before.scaled && !before.ordinal && !before.unit && before.value < 1000 && from - before.j === 1 && (word(before.j) === 'to' || word(before.j) === 'or' || (word(before.j) === 'and' && word(before.i - 1) === 'between'))) { const by = Object.values(SCALE).reverse().find((x) => v >= x); if (before.value < v / by) before.value *= by } // not "500 to 1 thousand"
     const digits = j === from + 1 ? parts[from].digits : undefined
     if (word(j) in OTHER_DOLLAR && /^dollars?$/.test(word(j + 1) ?? '')) { unit = OTHER_DOLLAR[word(j)]; j += 2 } else if (word(j) in MONEY) { unit = MONEY[word(j)]; j++ } else if (word(j) === 'us' && word(j + 1) in MONEY) { unit = MONEY[word(j + 1)]; j += 2 }
-    if (/^[A-Z]{3}$/.test(unit ?? '') && word(j) === 'and') { const c = underHundred(j + 1); if (c && c[0] < 100 && /^cents?$/.test(word(c[1]) ?? '')) { v += c[0] / 100; j = c[1] + 1 } } // "three dollars and fifty cents"
+    if (/^[A-Z]{3}$/.test(unit ?? '') && Number.isInteger(v)) { const q = word(j) === 'and' ? j + 1 : j, c = parts[q]?.type === 'figure' && parts[q].digits && !parts[q].unit ? [parts[q].value, q + 1] : underHundred(q), cents = c && /^cents?$/.test(word(c[1]) ?? ''); if (c && !c[2] && c[0] < 100 && (cents || prices.has(`${v} ${String(c[0]).padStart(2, '0')}`))) { v += c[0] / 100; j = c[1] + (cents ? 1 : 0) } } // "three dollars and fifty cents"
     // "$40-50" and "5 to 10%": so does the unit.
     if (before && !before.ordinal && !ordinal && Boolean(before.unit) !== Boolean(unit) && from - before.j === 1 && /^(?:to|-|–)$/.test(parts[before.j]?.word ?? '')) { if (unit) before.unit = unit; else unit = before.unit }
     const sign = /^(minus|negative)$/.test(word(from - 1) ?? '') ? 1 : 0, first = parts[from - sign].start; if (sign) v = -v

@@ -39,3 +39,14 @@ test('a budget that cannot be read closes the paid routes; it never lifts the li
   for (const env of [{ CREDIT_BUDGET: '390 credits' }, { CREDIT_BUDGET: '-5' }, { CREDIT_UNTIL: 'next week' }, { CREDIT_SINCE: '?' }]) { const b = budgetFrom(env); assert.ok(b.credits >= 0 && !Number.isNaN(Date.parse(b.since)) && !Number.isNaN(Date.parse(b.until)), JSON.stringify(env)); assert.equal(b.credits, 0, JSON.stringify(env)) }
   assert.equal(budgetFrom({}).credits, 390); assert.equal(budgetFrom({ CREDIT_BUDGET: '120' }).credits, 120)
 })
+test('a new copy of the server that has never read the usage report lets only a little through', async () => {
+  for (const fail of [true, 500]) { const r = rig({ fail }); let passed = 0; for (let i = 0; i < 40; i++) { r.pass(400); if (!(await r.gate.spend(request(String(i)), 0.6))) passed++ } assert.ok(passed >= 1 && passed * 0.6 <= 3, `${fail}: ${passed}`) }
+  const r = rig({ fail: true }); while (!(await r.gate.spend(request('9'), 1))) r.pass(400); r.state.fail = false; r.pass(400); assert.equal(await r.gate.spend(request('8'), 1), undefined, 'opens again once the report can be read')
+})
+test('a usage report without its list of days is not a report', async () => {
+  for (const body of [{}, { error: { code: 'x' } }, { data: null }, []]) {
+    let answer = { data: [{ start_time: at('2027-01-01T00:00:00Z') / 1000, credits: 60 }] }, t = at('2027-01-01T10:00:00Z')
+    const gate = createGate({ apiKey: 'k', fetch: async () => Response.json(answer), now: () => t, log() {}, perVisitor: 100, budget: { credits: 100, since: '2026-12-21T00:00:00Z', until: '2027-01-06T00:00:00Z' } })
+    assert.equal((await gate.spend(request())).status, 503); answer = body; t += 30_000; assert.equal((await gate.spend(request()))?.status, 503, JSON.stringify(body))
+  }
+})

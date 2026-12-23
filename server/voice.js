@@ -9,7 +9,7 @@ const VOICES = ['default-female', 'default-male']
 
 export function createVoiceHandler({
   apiKey, open = true, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.error,
-  allowedOrigins, perVisitor = 120, windowSeconds, reserveSeconds, budget, longest = 600, maxWait = 45_000, // for the voice and its check together: the platform ends a request after 60 seconds
+  allowedOrigins, perVisitor = 120, windowSeconds, reserveSeconds, budget, longest = 600, maxWait = 40_000, // for the voice and its check together: the platform ends a request after 60 seconds
 }) {
   const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds, budget }), { reply, refuse } = gate
   const { ask, run } = createClient({ apiKey, fetch, now, sleep, log })

@@ -12,7 +12,7 @@ export function createSessionHandler({ apiKey, open = true, fetch = globalThis.f
   return async function handle(request) {
     const no = gate.door(request) ?? gate.agreed(request) ?? await gate.spend(request, 0.2); if (no) return no
     try {
-      const out = await ask('POST', '/realtime/client_secrets', { json: { session: { modalities: ['asr'], asr: { model: 'asr.1' } }, expires_after_seconds: 60 } })
+      const out = await ask('POST', '/realtime/client_secrets', { json: { session: { modalities: ['asr'], asr: { model: 'asr.1' } }, expires_after_seconds: 60 }, most: 15_000 })
       if (!out?.client_secret?.value) return refuse(502, 'unavailable')
       return reply(200, { secret: out.client_secret.value, iceServers: out.ice_servers ?? [] })
     } catch (e) { if (e instanceof Trouble) return refuse(e.status, e.code); log('ticket broke', e?.name); return refuse(502, 'unavailable') }
