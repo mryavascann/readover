@@ -51,7 +51,11 @@ Water is H₂O. > Water is HO.
 We write C# here. > We write C here.
 We write C++ here. > We write C here.
 The sum is A$50 + €20. > The sum is A$50 €20.
-The sum is x + y. > The sum is x y.`.split('\n').map((l) => l.split(' > '))
+The sum is x + y. > The sum is x y.
+Meet on Oak Dr. at 5. > Meet on Oak doctor at 5.
+I live at 12 Elm St. > I live at 12 Elm Saint.
+We go to St. Mary's. > We go to Street Mary's.
+I saw Dr. Lee today. > I saw Drive Lee today.`.split('\n').map((l) => l.split(' > '))
 /** The same thing written another way. */
 const same = `Take ½ tablet. > Take 1/2 tablet.
 Take ½ tablet. > Take one half tablet.
@@ -112,7 +116,14 @@ Meet at 6:30. > Meet at 6 30.
 It is full of CO₂. > It is full of CO2.
 We write C# here. > We write C sharp here.
 We write C++ here. > We write C plus plus here.
-The room is 30 m². > The room is 30 m2.`.split('\n').map((l) => l.split(' > '))
+The room is 30 m². > The room is 30 m2.
+Meet on Oak Dr. at 5. > Meet on Oak Drive at 5.
+I live at 12 Elm St. > I live at 12 Elm Street.
+We go to St. Mary's. > We go to Saint Mary's.
+I saw Dr. Lee today. > I saw Doctor Lee today.
+Call Dr. Lee at 5. > Call Doctor Lee at 5.
+He lives on Main St. We met there. > He lives on Main Street. We met there.
+Ask the dr. about it. > Ask the doctor about it.`.split('\n').map((l) => l.split(' > '))
 const said = (a, ...r) => verdict(compare(a, r))
 
 test('a sign or a short form that changed is never passed in silence, whichever check wrote it', () => {

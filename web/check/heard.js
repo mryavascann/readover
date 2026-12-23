@@ -49,7 +49,9 @@ export function units(raw, facing = '') {
       }
       if (/^[\p{No}\p{Nl}\p{Sm}\p{Sc}]$/u.test(m[0]) && !LONG[m[0]]) { add(m[0], { kind: 'sign' }); continue } // a sign with no word of its own is still never dropped in silence
       const key = bare(m[0]), tail = key.match(/'[a-z]+$/)?.[0], base = tail ? key.slice(0, -tail.length) : key
-      if (LONG[key]) LONG[key].forEach((k) => add(k, ALSO[key] && { also: ALSO[key] }))
+      const road = /^(?:dr|st)$/.test(key) && [/\p{Lu}[\p{L}']*\s$/u.test(text.slice(0, start)), /^\.?\s+\p{Lu}/u.test(text.slice(end))] // "Oak Dr. at 5" is a street, "I saw Dr. Lee" is a person
+      if (road && road[0] !== road[1]) add(road[0] ? ALSO[key][0] : LONG[key][0])
+      else if (LONG[key]) LONG[key].forEach((k) => add(k, ALSO[key] && { also: ALSO[key] }))
       else if (/n't$/.test(key)) { add(key.slice(0, -3)); add('not') }
       else if (TWIN_OF[key]?.some((t) => there.has(t) && !here.has(t))) add(key)
       else if (TAIL[tail] && (tail !== "'s" || STANDS_IN.test(base))) { add(base); add(TAIL[tail][0], { also: TAIL[tail].slice(1) }) }
