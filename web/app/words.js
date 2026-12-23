@@ -5,6 +5,15 @@ import { tell, byBoth } from '../check/tell.js'
 export const NAME = 'Readover'
 export const TAGLINE = 'Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.'
 
+/** Under the promise: a film without a voice is welcome too. */
+export const VOICELESS = 'No voice yet? Readover makes one.'
+/** What the example is. The film is older; the voice and its checks were made on that day. */
+export const exampleLabel = (when) => `Example film. Voice checked ${when}.`
+export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The signing')
+/** Two presses that both make a new voice: one for the whole example, one for the sentence that is open. */
+export const LIVE = 'Run the whole example live'
+export const AGAIN_MORE = 'A new voice for this sentence, and new checks.'
+
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },
   small: { short: 'Small difference', long: 'Read it, then leave it or try again.' },
@@ -84,10 +93,22 @@ export function brief(r, text) {
   const main = r.empty || r.checks < 2 ? [] : changes(r, text)
   return main.length ? [byBoth(main[0], quote), more(main.length - 1)].filter(Boolean).join(' ') : differs(r, text)
 }
+/** Cut between two words, for a place where only a few fit. */
+const few = (text, most = 28) => { if (text.length <= most) return text; const cut = text.slice(0, most), end = cut.lastIndexOf(' '); return `${(end > 0 ? cut.slice(0, end) : cut).replace(/[\s,;:.]+$/, '')}…` }
+/**
+ * The one change that is written large: the first word neither check wrote, or else the first that one check wrote another way.
+ * @returns {{ was: string, came: { text: string, by: string }[] } | null} `was`: empty when a word was added; `text`: empty when nothing stands in its place; `by`: who wrote that
+ */
+export function headline(r, text) {
+  if (!r?.checks || r.empty === r.checks) return null
+  const both = r.checks > 1 && !r.empty, main = changes(r, text)[0], d = main ?? changes({ different: r.split }, text)[0]; if (!d) return null
+  const came = !main || r.empty ? [[d.instead, 'One of the two checks']] : !both ? [[d.instead, 'The one check that ran']] : d.second == null ? [[d.instead, 'Both speech-to-text checks']] : [[d.instead, 'One speech-to-text check'], [d.second, 'The other check']]
+  return { was: few(d.text), came: came.map(([t, by]) => ({ text: few(t), by })) }
+}
 const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, stuck: differ.some((l) => !l.kept && l.noneBetter), kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
 const rest = ({ single, none, tiny }) => [single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`, tiny && `${count(tiny, 'line has', 'lines have')} a small difference.`]
 /** What to know before downloading: every line that is not clear, or nothing. */
-export function unclear(lines) { const n = tally(lines); return [n.open && `${count(n.open, 'line still needs', 'lines still need')} your decision. ${n.stuck ? 'Change the wording' : 'Try again'}, or keep the voice.`, ...rest(n)].filter(Boolean).join(' ') }
+export function unclear(lines) { const n = tally(lines); return [n.open && `${count(n.open, 'line still needs', 'lines still need')} a decision. ${n.stuck ? 'Change the wording' : 'Try again'}, or keep the voice.`, ...rest(n)].filter(Boolean).join(' ') }
 /** How the voicing ended, from what the checks really found. It never sounds better than the lines themselves. */
 export function outcome(lines, stopped = false) {
   const all = lines.filter((l) => l.text.trim()), voiced = all.filter((l) => l.placed); if (!voiced.length) return `${stopped ? 'Stopped. ' : ''}No voice was made.`

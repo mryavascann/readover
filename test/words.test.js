@@ -63,9 +63,38 @@ test('small differences are counted at the end too', () => {
 test('the way out names every line that is not clear', () => {
   const l = (verdict, kept) => ({ text: 'A.', placed: {}, kept, take: { verdict } })
   assert.equal(words.unclear([l('none')]), ''); assert.equal(words.unclear([l('unchecked'), l('one-check'), l('none')]), '1 line had only one check. 1 line was not checked.')
-  assert.equal(words.unclear([l('different'), l('unchecked'), l('small')]), '1 line still needs your decision. Try again, or keep the voice. 1 line was not checked. 1 line has a small difference.'); assert.equal(words.unclear([l('different', true)]), '')
+  assert.equal(words.unclear([l('different'), l('unchecked'), l('small')]), '1 line still needs a decision. Try again, or keep the voice. 1 line was not checked. 1 line has a small difference.'); assert.equal(words.unclear([l('different', true)]), '')
 })
 test('one check on its own never says that a word is missing', () => { assert.equal(said('We signed a lease.', 'We signed lease.'), 'The check did not write “a”.'); assert.equal(said('We signed a lease.', 'We signed lease.', null), 'The check did not write “a”.') })
 test('the way out names only what can still be done', () => {
   const l = (o) => ({ text: 'A.', placed: {}, take: { verdict: 'different' }, ...o }); assert.match(words.unclear([l()]), /Try again, or keep the voice/); assert.match(words.unclear([l({ noneBetter: true })]), /decision\. Change the wording, or keep the voice\./); assert.ok(!/Try again/.test(words.unclear([l({ noneBetter: true }), l()])))
+})
+
+const large = (a, ...r) => words.headline(compare(a, r), a)
+test('what is written large is the first word neither check wrote, with who wrote what', () => {
+  const a = 'People now write messages.'
+  assert.deepEqual(large(a, 'Gibel now write messages.', 'Gi now write messages.'), { was: 'People', came: [{ text: 'Gibel', by: 'One speech-to-text check' }, { text: 'Gi', by: 'The other check' }] })
+  assert.deepEqual(large(a, 'Gibel now write messages.', 'Gibel now write messages.'), { was: 'People', came: [{ text: 'Gibel', by: 'Both speech-to-text checks' }] })
+  assert.deepEqual(large('We signed the lease on Monday.', 'We signed the on Monday.', 'We signed the on Monday.'), { was: 'lease', came: [{ text: '', by: 'Both speech-to-text checks' }] }, 'a word that is missing has no word in its place')
+})
+test('a word only one check wrote another way is never shown as what both wrote', () => {
+  const a = 'We signed the lease on Monday.', one = large(a, a, 'We signed the least on Monday.')
+  assert.deepEqual(one, { was: 'lease', came: [{ text: 'least', by: 'One of the two checks' }] })
+  assert.equal(large(a, 'We signed the least on Monday.').came[0].by, 'The one check that ran'); assert.deepEqual(large(a, 'We signed the least on Monday.', '').came[0], { text: 'least', by: 'One of the two checks' })
+})
+test('nothing is written large when no word differs, when no check ran, or when no check wrote anything', () => {
+  const a = 'We signed the lease on Monday.'
+  assert.equal(large(a, a, a), null); assert.equal(large(a), null); assert.equal(large(a, '', ''), null); assert.equal(words.headline(undefined, a), null)
+})
+test('a long stretch is cut between two words, and says so', () => {
+  const a = 'Bring the old wooden garden furniture inside tonight.', h = large(a, 'Completely unrelated nonsense whatsoever inside tonight.', 'Completely unrelated nonsense whatsoever inside tonight.')
+  for (const t of [h.was, ...h.came.map((c) => c.text)]) { assert.ok(t.length <= 29, t); assert.ok(!/\s…$/.test(t), t) }
+})
+test('the example speaks about its signer, never as if the visitor signed it', () => {
+  assert.equal(words.unclear([{ text: 'A.', placed: {}, take: { verdict: 'different' } }]), '1 line still needs a decision. Try again, or keep the voice.')
+  assert.equal(words.exampleLabel('23 December 2026'), 'Example film. Voice checked 23 December 2026.')
+  assert.equal(words.laneName('example'), 'The signing'); assert.equal(words.laneName('own'), 'Your signing')
+})
+test('running the example and trying one sentence again are told apart by their own words', () => {
+  assert.match(words.LIVE, /example/i); assert.match(words.AGAIN_MORE, /this sentence/); assert.doesNotMatch(words.AGAIN_MORE, /better|fix/i)
 })
