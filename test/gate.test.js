@@ -50,3 +50,8 @@ test('a usage report without its list of days is not a report', async () => {
     assert.equal((await gate.spend(request())).status, 503); answer = body; t += 30_000; assert.equal((await gate.spend(request()))?.status, 503, JSON.stringify(body))
   }
 })
+test('when the usage report stays unreadable for hours, what was let through still counts', async () => {
+  const r = rig({ days: { '2026-12-30': 50 }, perVisitor: 1000 }); assert.equal(await r.gate.spend(request('0'), 0.5), undefined); r.state.fail = true // today's share is 10
+  let passed = 0; for (let i = 1; i < 60; i++) { r.pass(200); if (!(await r.gate.spend(request(String(i)), 0.5))) passed++ } assert.ok(passed >= 15 && passed <= 19, String(passed))
+  r.state.fail = false; r.state.days['2027-01-01'] = 3; r.pass(301); assert.equal(await r.gate.spend(request('99'), 0.5), undefined, 'the report counts again once it can be read')
+})

@@ -38,7 +38,7 @@ export function createGate({ apiKey, open = true, fetch, now, log, allowedOrigin
       const since = budget ? Date.parse(budget.since) : t - DAY, r = await fetch(`${API}/usage?start_time=${Math.floor(since / 1000)}`, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(3000) }); if (!r.ok) throw new Error('refused')
       const d = await r.json(), q = d?.quota?.input_seconds; if (!Array.isArray(d?.data)) throw new Error('no report')
       const sum = (rows) => rows.reduce((n, x) => n + (x.credits ?? 0), 0), rows = d.data
-      usage = { at: t, day, known: true, seconds: q?.limit_seconds ? q.limit_seconds - q.used_seconds : Infinity, today: sum(rows.filter((x) => x.start_time * 1000 >= day)), before: sum(rows.filter((x) => x.start_time * 1000 < day)) }
+      usage = { at: t, day, known: true, read: t, seconds: q?.limit_seconds ? q.limit_seconds - q.used_seconds : Infinity, today: sum(rows.filter((x) => x.start_time * 1000 >= day)), before: sum(rows.filter((x) => x.start_time * 1000 < day)) }
     } catch (e) { log('usage check failed', e?.name); usage = usage.day === day || usage.day === null ? { ...usage, at: t, day } : { ...usage, at: t, day, today: 0, before: usage.before + usage.today } }
     return usage
   }
@@ -53,11 +53,11 @@ export function createGate({ apiKey, open = true, fetch, now, log, allowedOrigin
     },
     /** Sign-Speak's terms and privacy policy come first; the page sends this only after the visitor ticked the box. */
     agreed(request) { if (request.headers.get('x-agreed') !== 'yes') return refuse(403, 'not_agreed') },
-    /** Counts this visit, then looks at what the account has left. `cost`: a cautious guess in credits, held until the usage report has caught up. */
+    /** Counts this visit, then looks at what the account has left. `cost`: a cautious guess in credits, held until a usage report that was read has caught up. */
     async spend(request, cost = 0) {
       const wait = overLimit(visitorOf(request))
       if (wait) return refuse(429, 'rate_limited', { 'retry-after': String(wait) })
-      const seen = await account(), t = now(); running = running.filter((x) => t - x.t < 300_000); const held = running.reduce((n, x) => n + x.cost, 0)
+      const seen = await account(), t = now(); running = running.filter((x) => t - x.t < 300_000 || x.t > seen.read - 300_000); const held = running.reduce((n, x) => n + x.cost, 0)
       if (seen.seconds < reserveSeconds || (budget && seen.today + held + cost > fairShare({ credits: budget.credits, before: seen.before, now: t, until: Date.parse(budget.until) }))) return refuse(503, 'daily_limit')
       if (budget && !seen.known) { if (blind + cost > BLIND) return refuse(503, 'busy'); blind += cost } // a new copy of the server that cannot read the report yet: a little, not without a limit
       running.push({ t, cost })

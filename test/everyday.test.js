@@ -92,7 +92,39 @@ I cant go. > I can't go.
 Vote by Jan. 5. > Vote by January 5th.
 We meet in Jan. > We meet in January.
 It is 75°F. > It is 75 degrees Fahrenheit.
-We met on 9/11. > We met on nine eleven.`)
+We met on 9/11. > We met on nine eleven.
+The show starts at 7:00pm. > The show starts at 7 p.m.
+The show starts at 7:00pm. > The show starts at 7:00 p.m.
+The show starts at 7:00pm. > The show starts at 7pm.
+The show starts at 7:00pm. > The show starts at seven p.m.
+Doors open at 9:00am. > Doors open at 9 a.m.
+We are open 6:00-8:00pm. > We are open 6 to 8 p.m.
+Take a 15-min. break. > Take a 15-minute break.
+Take a 15-min break. > Take a fifteen minute break.
+Register by 1/2. > Register by January 2nd.
+It opens on 3/4 at noon. > It opens on March 4th at noon.
+We meet Friday, 1/8. > We meet Friday, January 8th.
+We meet on 1/8, then on 2/5. > We meet on January 8th, then on February 5th.
+Open from 3/4 to 3/8. > Open from March 4th to March 8th.
+The camp runs 3/4-3/8. > The camp runs March 4th to March 8th.
+It was born 1/2/2026. > It was born January 2, 2026.
+Join us 1/8! > Join us January 8th!
+See you 3/4. > See you March 4th.
+The next meeting is 1/8 at 7 pm. > The next meeting is January 8th at 7 p.m.
+Our 12/5 meeting moved. > Our December 5th meeting moved.
+Since 9/11 we travel less. > Since September 11th we travel less.
+It is 6 in. wide. > It is six inches wide.
+It is 6 in wide. > It is six inches wide.
+I am 5 ft 6 in tall. > I am five feet six inches tall.
+Cut it at 6 in. > Cut it at six inches.
+Max capacity is 40. > Maximum capacity is 40.
+Tel. 555-1234. > Telephone 555-1234.
+Reach us at 555-1234. > Reach us at 555 1234.
+Sign up for our 5K. > Sign up for our five K.
+The 5K is on Saturday. > The five K is on Saturday.
+Run a 10K. > Run a ten K.
+Run a 10K. > Run a 10 K.
+Your blood pressure is 120/80. > Your blood pressure is one twenty over eighty.`)
 
 /** Something was lost or changed. It must be on the page, whichever check wrote it. */
 const lost = pairs(`She is Sarah Kim, MD. > She is Sarah Kim, Maryland.
@@ -145,7 +177,43 @@ My name is Tim. > My name is Tom.
 Come Mar. 5. > Come May 5.
 It is due 12/5. > It is due December 6th.
 It is due 12/5. > It is due May 12th.
-I live at 123 Main Street. > I live at one twenty-four Main Street.`)
+I live at 123 Main Street. > I live at one twenty-four Main Street.
+Take 1/2 tablet at night. > Take January 2nd tablet at night.
+Take 1/2 tablet at night. > Take January second tablet at night.
+Take 1/2 at night. > Take January 2nd at night.
+Add 3/4 cup of milk. > Add March 4th cup of milk.
+About 2/3 of deaf children sign. > About February 3rd of deaf children sign.
+About 1/20 of them sign. > About January 20th of them sign.
+Wait 1/4 hour. > Wait January 4th hour.
+Give us 1/2. > Give us January 2nd.
+Rest after 1/2 hour. > Rest after January 2nd hour.
+Use 1/2 to 3/4 cup. > Use January 2nd to March 4th cup.
+Mix 1/2 and 1/3. > Mix January 2nd and January 3rd.
+The tank is 3/4 full. > The tank is March 4th full.
+Cut the dose by 1/2. > Cut the dose by January 2nd.
+She rated it 10/10. > She rated it October 10th.
+He scored 7/10 there. > He scored July 10th there.
+About 1 in 4 adults smoke. > About 1 inch 4 adults smoke.
+One in five adults smoke. > One inch five adults smoke.
+We put 6 in the van. > We put 6 inch the van.
+Meet at 7 in the gym. > Meet at 7 inches the gym.
+Only 2 in our class sign. > Only 2 inches our class sign.
+We saw 3 in Ohio. > We saw 3 inches Ohio.
+She lives in Miami, FL. > She lives in Miami, floor.
+Max signed it. > Maximum signed it.
+Gen Z signs more. > General Z signs more.
+We flew to Tel Aviv. > We flew to telephone Aviv.
+We reach 500-1000 families. > We reach 500 1000 families.
+Text 500-1000 people. > Text 500 1000 people.
+Sign up for our 5K. > Sign up for our four K.
+Sign up for our 5K. > Sign up for our five.
+Your blood pressure is 120/80. > Your blood pressure is one ten over eighty.
+Your blood pressure is 120/80. > Your blood pressure is one twenty eighty.
+Your blood pressure is 120/80. > Your blood pressure is one twenty over ninety.`)
+
+/** A date can be read as a part of something, and the other way round: said as a small thing at least, never passed over. */
+const either = pairs(`Sales fell by 1/2. > Sales fell by January 2nd.
+Prices are up by 1/4. > Prices are up by January 4th.`)
 
 /** Two people have these names or only one: the page says how it was written, as a small thing. */
 const names = pairs(`My name is Ana. > My name is Anna.
@@ -176,6 +244,9 @@ test('written another way, said the same: no difference', () => {
 })
 test('something lost or changed is on the page, whichever check wrote it', () => {
   assert.deepEqual(lost.filter(([a, b]) => [said(a, b, b), said(a, a, b), said(a, b, a)].includes('none')).map(([a, b]) => `${a} > ${b} = ${said(a, b, b)}`), [])
+})
+test('a part that could be a date is never passed over', () => {
+  assert.deepEqual(either.filter(([a, b]) => [said(a, b, b), said(a, a, b), said(a, b, a)].includes('none')).map(([a, b]) => `${a} > ${b}`), [])
 })
 test('another spelling of a name is a small thing, not another word', () => {
   assert.deepEqual(names.flatMap(([a, b]) => [[a, b], [b, a]]).filter(([a, b]) => !['none', 'small'].includes(said(a, b, b))).map(([a, b]) => `${a} > ${b} = ${said(a, b, b)}`), [])

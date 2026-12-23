@@ -8,14 +8,17 @@ export const ALSO = table({ f: 'fahrenheit', c: 'celsius', jan: 'january', feb: 
 /** Only right after a number: "16 GB", "40 W", "6 in." */
 const MEASURE = table({ gb: 'gigabytes gigabyte gigs', mb: 'megabytes megabyte megs', tb: 'terabytes terabyte', kb: 'kilobytes kilobyte', hz: 'hertz', khz: 'kilohertz', mhz: 'megahertz', ghz: 'gigahertz', w: 'watts watt', kw: 'kilowatts kilowatt', v: 'volts volt', l: 'liters liter litres litre', dl: 'deciliters deciliter', db: 'decibels decibel', g: 'grams gram', in: 'inches inch', cal: 'calories', h: 'hours hour' })
 /** In capitals, and not after a number, these are the names of something: HR, a PT, the SEC. */
-const NAMES = new Set(list('hr pt min sec mo ch p pp rep est m x ext gal yr wk ft co inc rev gov')), MONTHS = new Set(list('jan feb apr jun jul aug sep sept oct nov dec')), CALENDAR = /(?:\b(?:in|by|since|until|till|last|next|this|early|late|mid|every|each)\s|[-–])$/i
+const NAMES = new Set(list('hr pt min sec mo ch p pp rep est m x ext gal yr wk ft co inc rev gov fl tel gen max')), MONTHS = new Set(list('jan feb apr jun jul aug sep sept oct nov dec')), CALENDAR = /(?:\b(?:in|by|since|until|till|last|next|this|early|late|mid|every|each)\s|[-–])$/i
+/** "6 in wide", not "1 in 4" or "6 in the van". */
+const INCHES = /^(?:\.|\s*(?:$|[,;:!?)\]"”x×*/–-])|\s+(?:x|by|wide|long|tall|high|deep|thick|across|square|diagonal|or|and|per|of (?:rain|snow|water|space|fabric|foam)|from|above|below|away|apart|longer|shorter|taller|wider|higher|lower|deeper|thicker|screen|monitor|tv|tablet|laptop|display|pipe|pan)\b)/i, MOST = /^ (?:capacity|load|speed|height|weight|width|length|depth|number|size|score|dose|temp\w*|limit|amount|occupancy|of)\b/
 /** What the short form may stand for here. `number`: it follows a number, `degrees`: "75°". A name is not a month: "I met Jan". */
 export function short(raw, key, before, after, number, degrees) {
   if (MONTHS.has(key)) return /^\.|^\s?[-–]|^ \d/.test(after) || CALENDAR.test(before) || /^\p{Ll}/u.test(raw) ? ALSO[key] : undefined
   if (/^[fc]$/.test(key)) return number || degrees ? ALSO[key] : undefined
   if (/^[nsew]$/.test(key) && !(number && MEASURE[key] && !/^\.?\s+\p{Lu}/u.test(after))) return /^[NSEW]$/.test(raw) && /(?:\d|(?:^|[^\p{L}])\p{Ll}+)\s$/u.test(before) ? ALSO[key] : undefined
   if (/^(?:min|est)$/.test(key) && !number && /^\.\s+\p{Ll}/u.test(after)) return key === 'min' ? ['minimum'] : ['estimated']
-  if (number && MEASURE[key] && !(key === 'g' && raw === 'G')) return MEASURE[key]
+  if (number && MEASURE[key] && !(key === 'g' && raw === 'G')) return key === 'in' && !INCHES.test(after) ? undefined : MEASURE[key]
+  if (key === 'max' && MOST.test(after)) return ALSO.max
   if (!number && key === 'min' && /^M/.test(raw)) return ['minimum']
   if (key === 'sec' && !number && /^\.? ?\d/.test(after)) return ['section']
   if (key === 'rep' && raw !== 'Rep') return undefined

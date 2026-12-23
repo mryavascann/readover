@@ -8,6 +8,7 @@ import { soundOf, alike } from './sounds.js'
 import { stands, one, known, ending } from './spelling.js'
 import { LONG, ALSO, DAYS, short, inFull, capitals, recast, road } from './short.js'
 import { between } from './signs.js'
+import { MONTHS, datesIn } from './dates.js'
 
 const list = (s) => s.split(' ')
 /** Little words. A voice swallows them and a check guesses them, so a lost one is a small difference. "must", "may", "if" and "or" are not among them: they carry the meaning. */
@@ -21,7 +22,6 @@ const TAIL = { "'re": ['are'], "'ve": ['have'], "'ll": ['will'], "'m": ['am'], "
 const RAISED = { '²': /^squared?$/, '³': /^cub(?:ed|ic)$/ }
 const TWIN_OF = { "it's": ['its'], "they're": ['their', 'there'], "you're": ['your'], "who's": ['whose'] }
 const SAME_SOUND = { 0: ['zero', 'oh'], 1: ['one', 'won'], 2: ['to', 'too'], 4: ['for'], 8: ['ate'] }, PLACE = { 1: 'first', 2: 'second', 3: 'third' }
-const MONTHS = list('january february march april may june july august september october november december'), DATE = /(?<![\d/.])(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])(?:\/((?:19|20)\d\d))?(?![\d/])/g
 const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?', AFTER_MONTH = new RegExp(`\\b(?:${MONTH})\\.?\\s+(?:the\\s+)?(?:[a-z\\d]+(?:\\s?[-–]\\s?|\\s(?:to|through|and)\\s(?:the\\s)?))?$`, 'i'), BEFORE_MONTH = new RegExp(`^\\s+(?:of\\s+)?(?:${MONTH})\\b`, 'i')
 const bare = (w) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f._]/g, ''), straight = (t) => t.replace(/[’‘]/g, "'")
 /** Is all of it written in capitals? */
@@ -32,13 +32,13 @@ const tokens = (t) => new Set((straight(t).toLowerCase().match(/[a-z]+(?:'[a-z]+
 export function units(raw, facing = '') {
   // Same length, so every place still fits the text as it was written.
   const answer = (before) => /(?:^|[.?!:]["”)]?|["“])\s*$/.test(before) // "Did they help? No. 3 people left."
-  const text = straight(raw).replace(/'n'(?=\s)/gi, 'and').replace(/(\d):00\b/g, '$1   ').replace(/\bo'clock\b/gi, '       ').replace(/\bper cent\b/gi, 'percent ').replace(/\bNo\.(?= ?\d)|\bNo(?= \d)/g, (m, i, all) => ((!answer(all.slice(0, i)) || (!/["“]\s*$/.test(all.slice(0, i)) && /^No\.? ?\d+ (?:is|was|has|will|can)\b/.test(all.slice(i)))) && /\bNo\. ?\d/.test(`${raw} ${facing}`) ? '№'.padEnd(m.length, '_') : m)).replace(/([KMG])bit\/s\b/g, '$1bps  ').replace(/\bkm\/h\b/gi, 'kph ')
+  const text = straight(raw).replace(/'n'(?=\s)/gi, 'and').replace(/(\d):00(?![\d:])/g, '$1   ').replace(/\bo'clock\b/gi, '       ').replace(/\bper cent\b/gi, 'percent ').replace(/\bNo\.(?= ?\d)|\bNo(?= \d)/g, (m, i, all) => ((!answer(all.slice(0, i)) || (!/["“]\s*$/.test(all.slice(0, i)) && /^No\.? ?\d+ (?:is|was|has|will|can)\b/.test(all.slice(i)))) && /\bNo\. ?\d/.test(`${raw} ${facing}`) ? '№'.padEnd(m.length, '_') : m)).replace(/([KMG])bit\/s\b/g, '$1bps  ').replace(/\bkm\/h\b/gi, 'kph ')
   const out = [], there = tokens(facing), here = tokens(raw), spans = (facing.match(/\b(?:to|through|until)\b/gi) ?? []).length > (raw.match(/\b(?:to|through|until)\b/gi) ?? []).length, shouted = loud(text), either = shouted || loud(facing); let at = 0, raised = -1
   const words = (from, to) => {
     const pattern = /\bw\/o?(?![\p{L}\d])|\bb\/c\b|\b(?:e\.g|i\.e)\b|\p{L}[\p{L}\p{M}]*(?:\.[A-Za-z](?=\.|\b))*(?:'\p{L}+)?|\d[\d.,]*|№_*|[°&=@≥≤±×÷≈]|[+]|(?<=(?:^|[^\p{L}])(?:AB|[A-DFO]|\p{Lu}{2,3}|Rh))[-−–](?=$|[\s.,;:!?)"])(?! (?:and|or) \p{L}+-)|[<>](?= ?[$€£]?\d)|#(?=\d)|~(?=[$€£]?\d)|§|(?<=\p{L})#|(?<=^|[\s("“'])[#*](?=$|[\s.,;:!?)"”'])(?! ?\d)|(?<=\d ?)#(?=$|[\s.,;:!?)"”'])(?! ?\d)|(?<=\d%?(?: {3})?)[-–](?=[$€£]?\d)|(?<=\d):(?=\d(?!\d))|(?<=[\p{L}\d])\.(?=\p{L}{2,})|(?![|~^<>+=])[\p{No}\p{Nl}\p{Sm}\p{Sc}]/gu; pattern.lastIndex = from
     for (let m = pattern.exec(text); m && m.index < to; m = pattern.exec(text)) {
       const start = m.index, end = start + m[0].length, name = !shouted && /^\p{Lu}/u.test(m[0]) && !/^(?:\p{Lu}{2,}s?|Deaf)$/u.test(m[0]) && /[^.!?:"“\s]["”)]?\s+["“(]?$|[^\s]-$|\b(?:Dr|Mr|Mrs|Ms|St|Mt|Prof|[A-Z])\.\s+$/.test(text.slice(0, start)) // a capital inside a sentence
-      const add = (k, more) => { const last = out.at(-1), also = short(m[0], k, text.slice(0, start), text.slice(end), last?.kind === 'number' && !text.slice(last.end, start).trim(), last && /^degrees?$/.test(last.key)); out.push({ kind: 'word', text: raw.slice(start, end), key: k, name, sound: soundOf(k), start, end, ...(also && { also }), ...more }) }
+      const add = (k, more) => { const last = out.at(-1), also = short(m[0], k, text.slice(0, start), text.slice(end), last?.kind === 'number' && /^[\s-]*$/.test(text.slice(last.end, start)), last && /^degrees?$/.test(last.key)); out.push({ kind: 'word', text: raw.slice(start, end), key: k, name, sound: soundOf(k), start, end, ...(also && { also }), ...more }) }
       if (start === raised) continue
       if (m[0] === '.') { if (there.has('dot') && !here.has('dot')) add('dot'); continue } // "deaf dot org"
       if (/^[#*]$/.test(m[0]) && !/\p{L}/u.test(text[start - 1] ?? '') && !/\d/.test(text[end] ?? '')) { // "Press # to continue"; a star that only opens a line of a list is not said
@@ -64,8 +64,8 @@ export function units(raw, facing = '') {
     }
   }
   const without = (t, some) => some.reduce((x, f) => x.slice(0, f.start) + ' '.repeat(f.end - f.start) + x.slice(f.end), t), place = (m) => ({ start: m.index, end: m.index + m[0].length })
-  const always = PAIRS.flatMap(([written, spoken, shown]) => ([text, facing].some((t) => (shown ? shown.test(t) : t.includes(written))) ? [...text.matchAll(spoken)].map((m) => ({ ...place(m), value: written })) : [])), spelled = [...without(text, always).matchAll(SPELLED)].map((m) => { const digits = m[0].toLowerCase().split(/[ -]/).map(digit).join(''); return { ...place(m), value: Number(digits), digits, spelled: digits } }) // "nine one one"
-  const dated = [...without(text, [...always, ...spelled]).matchAll(DATE)].filter((m) => { const said = new RegExp(`\\b${MONTHS[m[1] - 1].slice(0, 3)}[a-z]*\\.? (?:the )?[a-z\\d]`, 'i'); return said.test(facing) && !said.test(raw) }).map((m) => ({ ...place(m), date: m })) // "12/5" and "December 5th"
+  const always = PAIRS.flatMap(([written, spoken, shown]) => (!(written === '9/11' && /\bsept?(?:ember)?\.? (?:the )?(?:11|eleven)/i.test(facing)) && [text, facing].some((t) => (shown ? shown.test(t) : t.includes(written))) ? [...text.matchAll(spoken)].map((m) => ({ ...place(m), value: written })) : [])), spelled = [...without(text, always).matchAll(SPELLED)].map((m) => { const digits = m[0].toLowerCase().split(/[ -]/).map(digit).join(''); return { ...place(m), value: Number(digits), digits, spelled: digits } }) // "nine one one"
+  const dated = datesIn(without(text, [...always, ...spelled]), raw, facing) // "12/5" and "December 5th"
   const plain = without(text, [...always, ...spelled, ...dated]), parts = fractions(plain)
   const found = [...always, ...spelled, ...dated, ...numbers(without(plain, parts), facing), ...parts.map((f) => ({ ...f, value: f.whole ? f.value : `${f.top}/${f.low}`, part: !f.whole && !f.share && f.top < f.low && f.value, day: /\b(?:due|on|by|until|since|before|after)\s$/i.test(text.slice(0, f.start)) && /\//.test(f.text), told: /[a-z]/i.test(f.text) }))].sort((a, b) => a.start - b.start)
   for (let i = found.length - 1; i > 0; i--) { const [n, f] = [found[i - 1], found[i]]; if (f.part && Number.isInteger(n.value) && !n.unit && !n.ordinal && /^ and $/i.test(text.slice(n.end, f.start))) found.splice(i - 1, 2, { ...n, digits: undefined, value: n.value + f.part, end: f.end }) } // "three and a quarter"
@@ -73,7 +73,7 @@ export function units(raw, facing = '') {
     words(at, n.start); at = n.end
     if (n.date) {
       const [, month, day, year] = n.date, part = (value, from, size, more) => out.push({ text: raw.slice(from, from + size), key: String(value), sound: '', start: from, end: from + size, date: true, ...more }), days = n.start + month.length + 1
-      part(MONTHS[month - 1], n.start, month.length, { kind: 'word', sound: soundOf(MONTHS[month - 1]), also: [MONTHS[month - 1].slice(0, 3)] }); part(Number(day), days, day.length, { kind: 'number', value: Number(day), either: true, order: false, plural: false }); if (year) part(Number(year), n.end - 4, 4, { kind: 'number', value: Number(year), digits: year, order: false, plural: false })
+      part(MONTHS[month - 1], n.start, month.length, { kind: 'word', sound: soundOf(MONTHS[month - 1]), also: [MONTHS[month - 1].slice(0, 3)], ...(n.guess && { guess: true }) }); part(Number(day), days, day.length, { kind: 'number', value: Number(day), either: true, order: false, plural: false }); if (year) part(Number(year), n.end - 4, 4, { kind: 'number', value: Number(year), digits: year, order: false, plural: false })
       continue
     }
     out.push({ kind: 'number', text: raw.slice(n.start, n.end).replace(/[,.]+$/, ''), value: n.value, digits: n.digits, spelled: n.spelled, day: n.day, told: n.told, unit: n.unit, order: Boolean(n.ordinal), either: Boolean(n.roman) || AFTER_MONTH.test(text.slice(0, n.start)) || BEFORE_MONTH.test(text.slice(n.end)), plural: Boolean(n.plural), key: String(n.value), sound: '', start: n.start, end: n.end, clock: /^:\d\d(?!\d)/.test(text.slice(n.end)), time: text[n.end] === ':' || text[n.start - 1] === ':' })

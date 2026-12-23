@@ -31,7 +31,9 @@ const NOT_COUNTED = /\b(?:The|My|An|Her|His|Your|Our|Their|This|That|Some|No|Any
 /** "Chapter IV", "World War II", not "Take IV fluids". A single letter counts only after a word like "chapter". */
 const roman = (word, before, after = '') => (ROMAN[word] && !(/(?:^|[.!?:]\s+)[A-Z][a-z]+\s$/.test(before) && !COUNTED.test(before) && /^\s+(?!(?:is|was|has|had|and|or|ruled|came|died|will|of|in|to|by|from|at|on|starts?|began|ended)\b)[a-z]/.test(after)) && (COUNTED.test(before) || (word.length > 1 && /\b[A-Z][a-z]+\s$/.test(before) && !NOT_COUNTED.test(before))) ? ROMAN[word] : 0)
 
-function split(text) {
+/** "five K", "10 K": the letter was said, so "5K" is not five thousand there. */
+const SAID_K = /(?:\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred))[ -]k\b/i
+function split(text, facing) {
   // "2,500" is two thousand five hundred, "2,5" is two and a half.
   const out = [], pattern = /(?<figure>(?:(?:US|A|C)?[$€£¥₺₹])?(?:(?<![\d,.])\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|(?<![\d,.])\d{1,3},\d{1,2}(?![\d,])|\d+(?:\.\d+)?|(?<![\d.])\.\d+))(?<tail>%|st\b|nd\b|rd\b|th\b|'?s\b)?|(?<word>[A-Za-z]+(?:'[a-z]+)?)|(?<mark>%|[^\sA-Za-z0-9])/g
   let done = 0
@@ -43,7 +45,7 @@ function split(text) {
       const plain = /,\d{1,2}$/.test(g.figure) ? g.figure.replace(',', '.') : g.figure, digits = plain.replace(/[^\d.]/g, ''), sign = g.figure.match(/([A-Z]*)([$€£¥₺₹])/)
       let unit = sign ? OTHER_DOLLAR[sign[1]] ?? SIGN[sign[2]] : g.tail === '%' ? '%' : undefined, value = Number(digits), more, scaled = false
       if (sign && !g.tail && (more = text.slice(end).match(/^(?:([kmb])|mn|bn)(?![A-Za-z0-9])/i))) { value *= SHORT_SCALE[more[0][0].toLowerCase()]; end += more[0].length } // "$5M"
-      else if (!unit && !g.tail && (more = text.slice(end).match(/^[kKM](?![A-Za-z0-9])(?! (?:fun|run|race|walk|jog|swim|ride|course|route|video|tv|resolution|display|monitor|camera|footage)\b)/)) && !(/^[48]$/.test(digits) && /\bin $/i.test(text.slice(0, start)))) { value *= SHORT_SCALE[more[0].toLowerCase()]; end += 1; scaled = true } // "300K"
+      else if (!unit && !g.tail && (more = text.slice(end).match(/^[kKM](?![A-Za-z0-9])(?! (?:fun|run|race|walk|jog|swim|ride|course|route|video|tv|resolution|display|monitor|camera|footage)\b)/)) && !(more[0] !== 'M' && SAID_K.test(facing)) && !(/^[48]$/.test(digits) && /\bin $/i.test(text.slice(0, start)))) { value *= SHORT_SCALE[more[0].toLowerCase()]; end += 1; scaled = true } // "300K"
       else if (!unit && !g.tail && (more = text.slice(end).match(/^ ?([$€£¥₺₹¢])(?!\d)/))) { unit = SIGN[more[1]]; end += more[0].length } // "50€"
       done = end
       const minus = /[-−–‑]/.test(text[start - 1] ?? '') && /^$|[\s(]/.test(text[start - 2] ?? '') && !/\d {3}$/.test(text.slice(0, start - 1)) ? 1 : 0 // "9:00-5:00" comes here as "9   -5   "
@@ -58,8 +60,8 @@ function split(text) {
 
 /** @returns {{value:number, digits?:string, unit?:string, ordinal?:true, plural?:true, roman?:true, text:string, start:number, end:number}[]} */
 export function numbers(text, facing = '') {
-  const parts = split(text), out = [], shown = (pattern) => new Set([...facing.matchAll(pattern)].map((m) => m.slice(1).join(' '))) // figures of the other text that are said as two numbers
-  const clocks = shown(/(?<!\d)(\d{1,2}):(\d\d)(?!\d)/g), prices = shown(/\$(\d{1,2})\.(\d\d)(?!\d)/g), glued = shown(/(?<![\d:.,/-])(\d{1,2})(\d\d)(?![\d:]|[.,/-]\d)/g)
+  const parts = split(text, facing), out = [], shown = (pattern) => new Set([...facing.matchAll(pattern)].map((m) => m.slice(1).join(' '))) // figures of the other text that are said as two numbers
+  const clocks = shown(/(?<!\d)(\d{1,2}):(\d\d)(?!\d)/g), prices = shown(/\$(\d{1,2})\.(\d\d)(?!\d)/g), glued = shown(/(?<![\d:.,/-])(\d{1,2})(\d\d)(?:(?=\/\d{2,3}(?!\d))|(?![\d:]|[.,/-]\d))/g)
   const word = (i) => (parts[i]?.type === 'word' ? parts[i].word : undefined)
   const andAHalf = (i) => word(i) === 'and' && word(i + 1) === 'a' && word(i + 2) === 'half'
   // A hyphen is skipped only between two number words: "twenty-four".

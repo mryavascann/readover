@@ -27,11 +27,12 @@ const DAY = /^(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep
 const figure = (u) => u?.kind === 'number' || u?.key === 'one', ranges = (u) => figure(u) || (u?.kind === 'word' && (DAY.test(u.key) || HOUR.test(u.key)))
 const PHONE = /\b(?:call|text|phone|fax|tel|telephone|dial|ring|number|vp|videophone|hotline|voice|reach|contact|sms)\b/i
 /** A telephone number or a whole date: seven figures or more, however they are grouped. Two years are not, and neither is "500-1000 mg". */
+const PEOPLE = /^\s*(?!(?:today|tonight|tomorrow|now|for|or|to|and|at|if|when|before|after|by|from|with|in|on|is|was|during|until|anytime|instead|then|so|because)\b)\p{Ll}/u // "reach 500-1000 families"
 function many(text, from, to) { while (from > 0 && /[\d\-–./ ]/.test(text[from - 1])) from--; while (to < text.length && /[\d\-–./ ]/.test(text[to])) to++; const row = text.slice(from, to).trim().replace(/\.$/, ''); if (/^\d{1,2}([-/.])\d{1,2}\1\d{2,4}$/.test(row)) return true
   const groups = row.match(/\d+/g) ?? [], [p, q] = groups; if (/[,$€£%]/.test(row) || groups.join('').length < 7) return false
   if (groups.length !== 2) return true
   if (p.length > 4 || q.length > 4) return p.length < 5 && q.length > 5
-  return p.length !== q.length && (PHONE.test(text) || !(Number(q) > Number(p) && /0$/.test(p) && /0$/.test(q)))
+  return p.length !== q.length && ((PHONE.test(text) && !(Number(q) > Number(p) && /0$/.test(p) && /0$/.test(q) && PEOPLE.test(text.slice(to)))) || !(Number(q) > Number(p) && /0$/.test(p) && /0$/.test(q)))
 }
 const MIXED = /\b(?:mix|ratio|dilut\w*|bleach|soap|solution|vinegar|shampoo|concentrat\w*|strength)\b/i, COUNTED = /\b(?:scale|odds|score|won|lost|beat|parts?|slope|ramp|map|model)\b/i
 const LEADS = /\b(?:at|by|from|until|till|before|after|around|about|since|past|between|and|to|or|noon|o'clock|leaves|starts|ends|opens|closes|it is|it's|it was|time is|john|matthew|mark|luke|acts|romans|genesis|exodus|psalms?|proverbs|isaiah|corinthians|ephesians|hebrews|james|peter|revelation|verses?|chapter)\s+(?:about\s+|around\s+)?$/i
@@ -50,7 +51,7 @@ export function isTime(text, start, end, sure) {
  * @returns {{spokenA:number[], spokenB:number[], turned:object[]}} units that only name a sign the other text shows, and the places where a sign was lost or changed. `heavy`: another figure or time was said.
  */
 export function between(...texts) {
-  const pairs = texts.pop(), [a, b] = texts.map((t) => ({ ...t, text: t.text.replace(/(\d):00\b/g, '$1   ') })) // "5:00 p.m." and "5 PM"
+  const pairs = texts.pop(), [a, b] = texts.map((t) => ({ ...t, text: t.text.replace(/(\d):00(?![\d:])/g, '$1   ') })) // "5:00 p.m." and "5 PM"
   const zonesA = addresses(a.text), zonesB = addresses(b.text), out = { spokenA: [], spokenB: [], turned: [] }
   const steps = [{ a: [-1, -1], b: [-1, -1] }, ...pairs, { a: [a.units.length, a.units.length], b: [b.units.length, b.units.length] }]
   const look = (from, to, inner) => {
