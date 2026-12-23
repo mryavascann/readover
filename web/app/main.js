@@ -27,7 +27,7 @@ let player, shown = null, address = null, agreedTo = null
 const view = createView(studio, {
   own: openOwn, example: openExample,
   read: async (id) => { if (await consent()) await studio.read(id) },
-  voice: async (id) => { if ((!id && unapproved()) || await consent()) await studio.voiceAll(id) },
+  voice: async (id, name) => { if ((!id && unapproved()) || await consent()) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
   live: async () => { if (unapproved()) return studio.voiceAll(); if (await consent()) { player.pause(); await studio.runLive() } },
   again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || await consent()) await studio.again(id) },
   get: download,

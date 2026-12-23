@@ -86,6 +86,7 @@
   <section class="desk" aria-label="Lines">
     <div class="job" id="job" role="group" aria-label="Work that is running" tabindex="-1" hidden>
       <p id="job-text"></p>
+      <p class="job-warn" id="job-warn"></p>
       <button class="btn" id="stop" type="button">Stop</button>
     </div>
 
@@ -162,6 +163,7 @@
     <section class="finish" id="finish" aria-labelledby="finish-title" tabindex="-1" hidden>
       <h2 id="finish-title">Finish your video</h2>
       <p class="fine" id="finish-more"></p>
+      <button class="btn" id="go-open" type="button" hidden></button>
       <div class="two" id="two">
         <button class="btn choice" id="way-captions" type="button" aria-expanded="false" aria-controls="downloads">Captions only</button>
         <button class="btn choice" id="way-voice" type="button" aria-expanded="false" aria-controls="voices">Add an English voice</button>
@@ -195,7 +197,7 @@
 <noscript><p class="noscript">Readover opens your video inside this page, so it needs JavaScript.</p></noscript>
 
 <dialog id="notice" aria-labelledby="notice-title">
-  <h2 id="notice-title"></h2>
+  <h2 id="notice-title" tabindex="-1" autofocus></h2>
   <ul id="notice-list"></ul>
   <label class="tick"><input type="checkbox" id="notice-tick" aria-describedby="notice-miss"><span id="notice-words"></span></label>
   <p class="links"><a id="notice-eula" target="_blank" rel="noopener noreferrer">End User License Agreement</a><a id="notice-privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>

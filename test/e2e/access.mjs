@@ -1,6 +1,6 @@
 /** What a visitor meets who uses only the keyboard, a screen reader, large text or a small window. Fake answers, no credit. CHROME=<path> node test/e2e/access.mjs [folder for pictures] */
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { drive } from './drive.mjs'
 import { fakes } from './fakes.mjs'
@@ -11,9 +11,15 @@ const checks = [], check = async (name, work) => { try { await work(); checks.pu
 const ears = `addEventListener('DOMContentLoaded', () => { window.heard = []; for (const el of document.querySelectorAll('[role=status],[role=alert]')) new MutationObserver(() => el.textContent.trim() && heard.push([el.getAttribute('role'), el.textContent.trim(), Date.now()])).observe(el, { childList: true, characterData: true, subtree: true }) })`
 const heard = (p) => p.eval('window.heard'), focus = (p) => p.eval(`(() => { const e = document.activeElement; return e === document.body || !e ? 'nowhere' : e.id || e.className || e.tagName })()`)
 const press = async (p, name) => { const { backend } = await p.named('button', name); const { object } = await p.send('DOM.resolveNode', { backendNodeId: backend }); await p.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function () { this.focus() }' }); await p.key('Enter') }
+/** Is the ring around what has the focus visible against what is behind it? Returns the contrast, 3 or more is enough. */
+const ring = (p) => p.eval(`(() => {
+  const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = (v) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data] }, light = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0)
+  let e = document.activeElement; const n = e.id || e.className; while (getComputedStyle(e).outlineStyle === 'none' && e.parentElement) e = e.parentElement; const s = getComputedStyle(e); let back = parseFloat(s.outlineOffset) < 0 ? e : e.parentElement; while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement
+  const a = light(rgb(s.outlineColor)), b = light(rgb(back ? getComputedStyle(back).backgroundColor : 'white')); return [n, Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10]
+})()`)
 const agree = async (p) => { await p.wait(200); await p.eval(`document.querySelector('#notice-tick').click()`); await press(p, /^Agree and send/) }
 
-const f = await fakes(), p = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
+const { lines } = JSON.parse(await readFile(new URL('../../web/example/pencil.json', import.meta.url))), f = await fakes({ drafts: lines.map((l) => l.text) }), p = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
 try {
   await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`)
   await check('while an odd word is spoken, the words under the film say so', async () => {
@@ -29,7 +35,21 @@ try {
   })
   await check('Approve all, then the voice: the focus never falls off the page, and the wait is not silent', async () => {
     await press(p, /^Approve all/); await p.wait(100); assert.equal(await focus(p), 'finish'); await press(p, /^Add an English voice/); await p.eval('heard.length = 0'); await press(p, /^Make the voice/); await p.wait(1300); assert.equal(await focus(p), 'job'); assert.match(JSON.stringify(await heard(p)), /Making the voice, 4 lines/)
-    assert.ok(!(await p.eval(`document.querySelector('#downloads').checkVisibility()`)), 'nothing to download while it is still being checked'); await p.until(idle, 120); await p.wait(200); assert.equal(await focus(p), 'finish'); assert.ok(await p.eval(`document.querySelector('#get-film').checkVisibility()`))
+    assert.ok(!(await p.eval(`document.querySelector('#downloads').checkVisibility()`)), 'nothing to download while it is still being checked'); await p.eval('heard.length = 0'); await p.until(idle, 120); await p.wait(200)
+    assert.equal(await focus(p), 'line', 'taken to the line that needs a decision'); assert.match(await p.eval(`document.querySelector('#line').innerText`), /Different word[\s\S]*Gibel/); assert.ok(await p.eval(`document.querySelector('#get-film').checkVisibility()`)); assert.match(await p.eval(`document.querySelector('#go-open').innerText`), /^Go to 0:16$/)
+  })
+  await check('the end is said from what was found: the odd word comes first and is not cut short', async () => { await p.wait(1200); const all = (await heard(p)).map((h) => h[1]).join(' | '); assert.match(all, /The voice is ready\. 2 lines for you to decide\. 0:16: Different word\. “People” came out as “Gibel”/); assert.ok(!/No different word found/.test(all), all) })
+  await check('the ring around the focus can be seen on every stop, in the notice too', async () => {
+    await p.eval(`document.querySelector('#line').focus()`); const low = []; let n = 0; for (; n < 40; n++) { await p.key('Tab'); if ((await focus(p)) === 'nowhere') break; const at = await ring(p); if (at[1] < 3) low.push(at) } assert.ok(n > 12, `${n} stops`); assert.deepEqual(low, [])
+    await p.eval(`document.querySelector('#play').focus()`); for (let i = 0; i < 6; i++) { const at = await ring(p); if (at[1] < 3) low.push(at); await p.key('Tab') } assert.deepEqual(low, [])
+  })
+  await check('an arrow key on the other voice changes nothing yet; a button does', async () => {
+    const takes = () => p.eval(`document.querySelector('#list').innerText`), was = await takes(); await p.eval(`document.querySelector('[name=voice]:checked').focus()`); await p.key('ArrowDown'); await p.wait(200); assert.equal(await takes(), was); assert.equal(await p.eval(`document.activeElement.value`), 'default-male'); assert.match(await p.eval(`document.querySelector('#voice-all').innerText`), /^Voice 4 lines again$/)
+    await p.key('ArrowUp'); await p.wait(100); assert.equal(await p.eval(`document.querySelector('#voice-all').checkVisibility()`), false); assert.equal(await takes(), was)
+  })
+  await check('a kept voice is not called "no different word", and Enter pressed twice does not take it back', async () => {
+    await p.click('button', /^0:16 .+/); await press(p, /^Keep this voice/); await p.key('Enter'); await p.wait(100); assert.match(await p.eval(`document.querySelector('#line-long').innerText`), /You kept this voice/)
+    await p.click('button', /^0:00 .+/); await p.eval(`document.querySelector('#text').focus()`); await p.type('Yes. '); await press(p, /^Approve$/); await p.eval('heard.length = 0'); await p.click('button', /^0:00 .+/); await press(p, /^Voice this line/); await p.wait(300); await p.until(idle, 60); await p.wait(1200); assert.match((await heard(p)).map((h) => h[1]).join(' | '), /You kept 1 line that a check wrote differently/)
   })
   await check('the work strip stays in sight on a long page', async () => { await p.eval(`document.querySelector('#get-film').scrollIntoView({ block: 'end' })`); await p.eval(`new MutationObserver(() => { const j = document.querySelector('#job'); if (j.hidden || window.strip) return; const b = j.getBoundingClientRect(); window.strip = [b.top, b.bottom, innerHeight] }).observe(document.querySelector('#job'), { attributes: true })`); await press(p, /^Video with the voice/); await p.until('window.strip', 5); const r = await p.eval('window.strip'); assert.ok(r[0] >= 0 && r[1] <= r[2], `${r}`); assert.notEqual(await focus(p), 'nowhere'); await p.until(`!document.querySelector('#job').checkVisibility()`, 60); assert.equal(await focus(p), 'get-film') })
 } finally { await p.close() }
@@ -41,6 +61,11 @@ try {
     assert.equal(await focus(o), 'line'); const type = async (t) => { await o.eval(`document.querySelector('#text').focus()`); await o.type(t) }; await type('First part.'); await o.click('button', /^0:07/); await type('Second part.'); await o.click('button', /^0:00/); await o.eval(`document.querySelector('#marks').open = true`)
     await press(o, /^Join with next/); await o.wait(100); assert.equal(await o.eval(`document.querySelector('#text').value`), 'First part. Second part.'); await press(o, /^Undo/); await o.wait(100); assert.deepEqual(await o.eval(`[...document.querySelectorAll('#list .text')].slice(0, 2).map((e) => e.innerText)`), ['First part.', 'Second part.'])
     await o.eval(`document.querySelector('#marks').open = true`); await press(o, /^Remove/); await o.wait(100); assert.equal(await o.eval(`document.querySelectorAll('#list li').length`), 3); assert.match(await o.eval(`document.querySelector('#undo-text').innerText`), /removed/); await press(o, /^Undo/); await o.wait(100); assert.equal(await o.eval(`document.querySelectorAll('#list li').length`), 4); assert.notEqual(await focus(o), 'nowhere')
+  })
+  await check('Enter pressed twice on Remove takes away one sentence, and the focus is on Undo', async () => { await o.wait(700); await o.eval(`document.querySelector('#marks').open = true`); await press(o, /^Remove/); await o.wait(80); assert.equal(await focus(o), 'undo'); assert.equal(await o.eval(`document.querySelectorAll('#list li').length`), 3); await o.key('Enter'); await o.wait(100); assert.equal(await o.eval(`document.querySelectorAll('#list li').length`), 4) })
+  await check('a mark that two sentences share follows every arrow key and keeps the focus; Tab goes from left to right', async () => {
+    await o.click('button', /^0:07/); await o.eval(`document.querySelector('#marks').open = true`); await o.wait(100); const marks = () => o.eval(`[...document.querySelectorAll('.edge')].map((e) => [e.getAttribute('aria-label'), Number(e.getAttribute('aria-valuenow'))])`); const all = await marks(), i = all.findIndex(([n]) => / and /.test(n)); assert.ok(i > 0, JSON.stringify(all))
+    await o.eval(`document.querySelectorAll('.edge')[${i}].focus()`); await o.key('ArrowRight', 4); await o.wait(100); const after = await marks(); assert.equal(after[i][0], all[i][0]); assert.ok(Math.abs(after[i][1] - all[i][1] - 0.4) < 0.01, `${all[i][1]} ${after[i][1]}`); assert.equal(await o.eval(`document.activeElement.getAttribute('aria-label')`), all[i][0]); assert.deepEqual(after.map((m) => m[1]), after.map((m) => m[1]).sort((a, b) => a - b))
   })
 } finally { await o.close() }
 
@@ -58,6 +83,32 @@ try {
     }
   })
 } finally { await q.close() }
+
+const h = await fakes({ two: false, readSeconds: 1 }), t = await drive({ width: 390, height: 664, handlers: h.handlers, inject: `${h.inject ?? ''};${ears}` })
+try {
+  await t.go(); await t.until(`/Gibel/.test(document.body.innerText)`); const seen = (id) => t.eval(`(() => { const r = document.querySelector('${id}').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight })()`)
+  await check('the notice opens at its heading', async () => { await press(t, /^Run it live/); await t.wait(200); assert.equal(await focus(t), 'notice-title'); await t.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 256, deviceScaleFactor: 1, mobile: false }); await t.wait(150); assert.ok(await seen('#notice-title')); await t.key('Escape'); await t.wait(150) })
+  await check('run it live in a small window: the running work and its Stop button are in sight, and the focus stays there from the voice to the reading', async () => {
+    for (const [width, height] of [[320, 256], [390, 664]]) {
+      await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await t.go(); await t.until(`/Gibel/.test(document.body.innerText)`); await press(t, /^Run it live/); await agree(t); await t.until(`/^Step 1 of 2\\. Making the voice/.test(document.querySelector('#job-text').innerText)`, 5); await t.wait(1000); assert.ok(await seen('#stop'), `${width}x${height}`)
+      await t.eval(`document.querySelector('#stop').focus()`); await t.until(`/^Step 2 of 2/.test(document.querySelector('#job-text').innerText)`, 60); await t.wait(100); assert.equal(await focus(t), 'stop'); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility() && /second check did not run/i.test(document.querySelector('${height < 300 ? '#job-warn' : '#alarm-text'}').innerText)`), 'the warning is still there while the signing is read'); await t.until(idle, 60); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility()`))
+    }
+  })
+  await check('one check only: the end does not say that nothing was found', async () => { const all = (await heard(t)).map((x) => x[1]).join(' | '); assert.match(all, /4 lines had only one check/); assert.ok(!/No different word found/.test(all), all) })
+} finally { await t.close() }
+
+const j = await fakes({ two: false }), u = await drive({ handlers: j.handlers, inject: j.inject })
+try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run it live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^0:16 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /Only one check ran[\s\S]*One check wrote “Gi” for “People”/); await u.click('button', /^Play 0:16/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
+
+const w = await drive({ handlers: f.handlers })
+try {
+  await check('with wider letters and lines, no word on the timeline is cut in half', async () => {
+    for (const [width, height] of [[390, 844], [1366, 768]]) {
+      await w.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await w.go(); await w.until(`document.querySelectorAll('.gap').length > 0`, 30); await w.eval(`(() => { const s = document.createElement('style'); s.textContent = '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important }'; document.head.append(s) })()`); await w.wait(400); if (pictures) await w.shot(`${pictures}/spacing-${width}.png`)
+      assert.deepEqual(await w.eval(`[...document.querySelectorAll('.gap, .seg:not(.mute)')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.innerText)`), [], `${width}`)
+    }
+  })
+} finally { await w.close() }
 
 const m = await drive({ width: 390, height: 844, mobile: true, scale: 2, handlers: f.handlers })
 try {

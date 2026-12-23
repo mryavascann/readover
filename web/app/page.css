@@ -24,7 +24,7 @@ h2 { font-size: 1.5rem; line-height: 1.1; font-weight: 750; font-stretch: 76%; l
 a { color: inherit; text-underline-offset: .2em }
 .vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 :focus { outline: none }
-:focus-visible { outline: 3px solid currentColor; outline-offset: 3px }
+:focus-visible { outline: 3px solid var(--c2); outline-offset: 3px } /* on paper; on petrol it is white, see below */
 .fine { font-size: .9375rem; line-height: 1.4; color: var(--soft) }
 
 .btn { min-height: 2.75rem; padding: .5rem 1rem; border: 1.5px solid currentColor; border-radius: 4px; background: transparent; color: inherit; font: 650 1rem/1.15 Archivo, 'Segoe UI', system-ui, sans-serif; font-stretch: 92%; cursor: pointer; transition: background-color .12s, color .12s }
@@ -84,6 +84,8 @@ a { color: inherit; text-underline-offset: .2em }
 .seg.on { background: var(--c1); border-color: var(--c1); color: var(--c2) }
 .seg.bare { padding: 0 .25rem }
 .seg.bare .icon { display: none }
+.seg.tight { padding: 0; font-size: .75rem; font-stretch: 70% }
+.seg.mute .at { visibility: hidden }
 .icon { display: inline-flex; flex: none }
 .icon:empty { display: none }
 .icon svg { width: 1.375rem; height: .875rem; fill: currentColor }
@@ -96,12 +98,12 @@ a { color: inherit; text-underline-offset: .2em }
 #voice { height: var(--lane-b); background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat }
 .cuts i { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in oklab, var(--c1) 38%, var(--c2)) }
 .scrub { position: absolute; inset: 0; cursor: ew-resize; touch-action: pan-y }
-.scrub:focus-visible { outline-offset: 0 }
+.scrub:focus-visible { outline-offset: -3px }
 .gaps li { position: absolute; bottom: 0; height: var(--lane-b); transition: left .25s, width .25s }
 .gap { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .1875rem; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--c3); border-inline-color: var(--c2); border-radius: 0; background: var(--c3); background-clip: padding-box; color: var(--c2); font: 650 .9375rem/1 Archivo, 'Segoe UI', sans-serif; font-stretch: 78%; white-space: nowrap; cursor: pointer }
 .gap b { font-size: 1.625rem; line-height: .9; font-weight: 850; font-stretch: 70% }
 .gap:hover { background: color-mix(in oklab, var(--c3) 82%, white) }
-.gap:focus-visible { outline-color: var(--c1); outline-offset: -5px; outline: 3px solid var(--c2) }
+.gap:focus-visible { outline-offset: -5px }
 .gap.thin { font-size: .8125rem; font-stretch: 66% }
 .gap.thin b { font-size: 1.0625rem; font-stretch: 62% }
 .gap.tiny .said-for { display: none }
@@ -133,7 +135,7 @@ a { color: inherit; text-underline-offset: .2em }
 .desk > [hidden] + * { margin-top: 0 }
 /* what is running, always in sight */
 .job { position: sticky; top: var(--alarm, 0px); z-index: 3; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding: .625rem .625rem .625rem 1rem; background: var(--c2); color: var(--c1); border-radius: 4px }
-.job p { flex: 1 1 14rem; font-weight: 600; font-variant-numeric: tabular-nums }
+.job-warn { display: none } .job p { flex: 1 1 14rem; font-weight: 600; font-variant-numeric: tabular-nums }
 .job + .intro:not([hidden]), .job:not([hidden]) ~ .line { margin-top: 1.25rem }
 .intro { display: grid; justify-items: start; gap: .875rem }
 .intro h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); font-weight: 820; font-stretch: 70%; line-height: 1 }
@@ -195,6 +197,7 @@ details[open] { padding-bottom: 1rem }
 
 .finish { padding-top: 1.5rem; border-top: 3px solid var(--c2) }
 .finish > * + * { margin-top: .875rem }
+#finish-more:not(.fine) { font-weight: 600 }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem }
 .choice { min-height: 4.5rem; font-size: 1.1875rem }
 .choice[aria-expanded='true'] { background: var(--c2); color: var(--c1); border-color: var(--c2) }
@@ -208,7 +211,8 @@ input[type='radio'], input[type='checkbox'] { flex: none; width: 1.375rem; heigh
 
 .credits { display: grid; gap: .375rem; padding: 1.5rem 2rem 2rem; background: var(--c2); color: color-mix(in oklab, var(--c1) 88%, var(--c2)); font-size: .9375rem }
 .credits p { max-width: 62rem }
-.credits :focus-visible, .top :focus-visible, .bay :focus-visible { outline-color: white }
+.credits :focus-visible, .top :focus-visible, .bay :focus-visible, .job :focus-visible, .skip:focus-visible { outline-color: white }
+.bay .gap:focus-visible { outline-color: var(--c2) }
 .drophint { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: color-mix(in oklab, var(--c2) 92%, transparent); color: var(--c1); border: 6px dashed var(--c1); pointer-events: none }
 .drophint p { font-size: 2.5rem; font-weight: 820; font-stretch: 70% }
 .noscript { padding: 1.5rem 2rem; font-weight: 600 }
@@ -253,7 +257,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: squ
   .desk { padding-top: .625rem }
   .line { gap: .5rem } .line > .row { margin-top: .25rem } .line h2 { font-size: 1.5rem } .line h2 .icon svg { width: 1.75rem; height: 1.125rem }
   .mine, .said { padding: .375rem .625rem .5rem } .mine label, .label { margin-bottom: .125rem }
-  .ghost, .field textarea, .words { font-size: 1.125rem; line-height: 1.32; font-stretch: 74% } .ghost { min-height: 1.32em }
+  .ghost, .field textarea, .words { font-size: 1.125rem; line-height: 1.32; font-stretch: 74% } .words.second { font-size: 1rem } .ghost { min-height: 1.32em }
   .row-line { grid-template-columns: 2.5rem minmax(0, 1fr); gap: .25rem .75rem; padding: .75rem .5rem } .row-line .state { grid-column: 2 }
   .row-line.timed .state { grid-column: auto }
   .two { grid-template-columns: 1fr } .choice { min-height: 3.5rem }
@@ -261,7 +265,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: squ
 }
 @media (max-width: 22.9rem) { .sign { display: none } .foot .total { flex: 1 0 100%; order: 3 } }
 /* very low windows, and 400% zoom: nothing may stick over the page */
-@media (max-height: 33rem) { .alarm, .job { position: static } }
+@media (max-height: 33rem) { .alarm, .job { position: static } .job-warn:not(:empty) { display: block } }
 /* short laptop screens */
 @media (min-width: 66.01rem) and (max-height: 48rem) {
   :root { --rest: 20rem; --lane-a: 2.5rem; --lane-b: 3.25rem }

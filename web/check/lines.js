@@ -18,6 +18,12 @@ export function moveEdge(lines, id, edge, by, seconds) {
   const to = edge === 'start' ? Math.min(l.end - SHORTEST, Math.max(lines[i - 1]?.end ?? 0, l.end - LONGEST, l.start + by)) : Math.max(l.start + SHORTEST, Math.min(lines[i + 1]?.start ?? seconds, l.start + LONGEST, l.end + by))
   return lines.map((x) => (x === l ? { ...l, [edge]: to } : x))
 }
+/** Moves a mark. When two sentences share it, both edges go together, and only as far as both can. `parts`: the edges, in the order of the film. */
+export function moveMark(lines, parts, by, seconds) {
+  const at = (all, p) => all.find((l) => l.id === p.id)?.[p.edge] ?? 0, step = (n) => (n > 0 ? [...parts].reverse() : parts).reduce((all, p) => moveEdge(all, p.id, p.edge, n, seconds), lines)
+  const tried = step(by), least = parts.map((p) => at(tried, p) - at(lines, p)).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (parts.length < 2) return tried
+  const out = step(least), meet = at(out, parts[0]); return out.map((l) => { const p = parts.slice(1).find((k) => k.id === l.id); return p && Math.abs(l[p.edge] - meet) < 1e-6 ? { ...l, [p.edge]: meet } : l })
+}
 
 const ROW = 42, EASY = 17, FASTEST = 20 // letters in a row; letters a second that are easy to read; more than this is hard
 /** Words in `n` groups of about the same length. */

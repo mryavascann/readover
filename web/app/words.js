@@ -4,10 +4,10 @@ export const TAGLINE = 'Read what your ASL video’s English voice really said, 
 
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },
-  small: { short: 'Small difference', long: 'Look at it before you keep it.' },
+  small: { short: 'Small difference', long: 'A small word, an ending or a spelling. Leave it, or try again.' },
   'two-ways': { short: 'The checks disagree', long: 'Read both. Then try again, or keep this voice.' },
   different: { short: 'Different word', long: 'Neither check wrote what was approved.' },
-  'one-check': { short: 'Only one check ran', long: 'The second check could not run, so this line is not cleared.' },
+  'one-check': { short: 'Only one check ran', long: 'The second check could not run, so this line is not cleared. Try again, or keep this voice.' },
   unchecked: { short: 'Not checked', long: 'Neither check could run on this line.' },
 }
 
@@ -49,10 +49,18 @@ export const NOTICE = {
   title: 'Before anything is sent',
   film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. Each piece is deleted there after reading.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
   example: ['The four approved English lines go to Sign-Speak to be voiced and checked.', 'The example film goes there in short pieces, to be read again. Your own video is not part of this.'],
-  both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone.'],
+  both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone. To limit use, the site keeps your IP address and a counter in memory for up to a day.'],
   tick: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy. Everyone in the video agreed to this, and nobody in it is under 13.',
   tickExample: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy.',
   eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
+}
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** How the voicing ended, from what the checks really found. It never sounds better than the lines themselves. */
+export function outcome(lines, stopped = false) {
+  const all = lines.filter((l) => l.text.trim()), voiced = all.filter((l) => l.placed), of = (...kinds) => voiced.filter((l) => kinds.includes(l.take.verdict)); if (!voiced.length) return `${stopped ? 'Stopped. ' : ''}No voice was made.`
+  const differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length, kept = differ.length - open, single = of('one-check').length, none = of('unchecked').length
+  const found = [open && `${count(open, 'line')} for you to decide.`, kept && `You kept ${count(kept, 'line')} that a check wrote differently.`, single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`].filter(Boolean)
+  return [stopped && 'Stopped.', voiced.length < all.length ? `${voiced.length} of ${count(all.length, 'line')} have a voice.` : 'The voice is ready.', ...(found.length ? found : ['No different word found.'])].filter(Boolean).join(' ')
 }
 export const seconds = (s) => `${s.toFixed(1)} seconds`
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
