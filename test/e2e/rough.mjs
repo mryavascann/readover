@@ -97,7 +97,7 @@ await using(await page({}, { width: 1366, height: 768 }), async (p) => {
 const cut = `{ const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!String(u).includes('pencil.json')) return r; const d = await r.json(); d.lines[3].take.live = 'One can only wonder what the keyboard will become.'; return Response.json(d) } }`
 await using(await page({ inject: cut }), async (p) => {
   await check('when one check stops short, every word it did not write is marked in the approved English, and said', async () => {
-    await p.click('button', /^0:25 .+/); const marks = await p.eval(`[...document.querySelectorAll('#ghost mark')].map((m) => m.textContent).join(' ')`); assert.match(marks, /something newer comes along/); assert.match(await words(p, '#line'), /One check did not write “when something newer comes along”/); assert.match(await words(p, '#finish'), /2 lines still need your decision/)
+    await p.click('button', /^0:25 .+/); const marks = await p.eval(`[...document.querySelectorAll('#ghost mark')].map((m) => m.textContent).join(' ')`); assert.match(marks, /something newer comes along/); assert.match(await words(p, '#line'), /The other check did not write “when something newer comes along”/); assert.match(await words(p, '#finish'), /2 lines still need your decision/)
   })
 })
 

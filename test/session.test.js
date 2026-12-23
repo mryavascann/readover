@@ -25,7 +25,7 @@ test('returns a one-time secret and never the key', async () => {
 })
 test('the ticket can only listen, and is given no hint', async () => {
   const r = rig(); await r.call({ session: { modalities: ['slr'], slr: { model: 'expensive' } }, hint: 'People now write' })
-  const b = JSON.parse(minted(r)[0].init.body); assert.deepEqual(b.session, { modalities: ['asr'], asr: { model: 'asr.1' } }); assert.equal(b.expires_after_seconds, 600, 'the page hangs up with this ticket after listening, so it must outlive the listening')
+  const b = JSON.parse(minted(r)[0].init.body); assert.deepEqual(b.session, { modalities: ['asr'], asr: { model: 'asr.1' } }); assert.ok(b.expires_after_seconds <= 60)
 })
 test('other sites and other methods are refused', async () => {
   const r = rig(); assert.equal((await r.call({}, { origin: 'https://evil.example' })).status, 403); assert.equal((await r.call({}, {}, 'GET')).status, 405); assert.equal(minted(r).length, 0)

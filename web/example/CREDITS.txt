@@ -6,5 +6,6 @@ pencil.mp4
   The English sentences come from the same dataset (FLORES-200, from Wikibooks).
 line-*.mp3
   Synthetic English voice made with the Sign-Speak API on 23 December 2026. It is not the signer's voice.
-  Both checks of each line were recorded the same day. The live check of line 4 was recorded again from the same sound file with commit 73e5635: before that, this page stopped sending sound too early, and the end of the last line was missing.
+  Both checks of each line were recorded the same day. The live check was then run once more on the same four sound files, with commit 73e5635: before that, this page sent nothing after the last sound, and the service could not finish the last line.
+  Line 4 shows the second result. Lines 1 to 3 keep the first one. The second time, lines 1 and 2 came out the same, and line 3 came out with "People". Live speech-to-text can write the same sound differently from one run to the next.
 pencil.mp4, any film exported from it, and the sentences stay under CC BY-SA 4.0.

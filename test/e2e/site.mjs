@@ -23,6 +23,10 @@ try {
     assert.ok(at.word <= at.h && at.quiet <= at.h, JSON.stringify(at))
   })
   await check('the page says nothing about the speed of the service; the list says the main word, the opened line all of them', async () => { assert.doesNotMatch(await text(p), /words a minute|fast voice/i); const row = await p.eval(`[...document.querySelectorAll('.row-line')].find((b) => /^0:16/.test(b.innerText)).innerText`), long = await p.eval(`document.querySelector('#line-long').innerText`); assert.match(row, /“People” came out as “Gibel”/); assert.doesNotMatch(row, /happened|sharpen”/); assert.match(long, /happened.*sharpen”/) })
+  await check('the example: one line to decide, the other three with no difference', async () => {
+    const rows = await p.eval(`[...document.querySelectorAll('.row-line')].map((b) => b.innerText)`); assert.deepEqual(rows.map((r) => r.match(/No difference found|Different word|Small difference|The checks disagree/)?.[0]), ['No difference found', 'No difference found', 'Different word', 'No difference found'])
+    assert.match(await p.eval(`document.querySelector('#finish').innerText`), /1 line still needs your decision/)
+  })
   await check('opening the page sends nothing anywhere, plays nothing, logs no error', async () => { assert.ok(quietly(p), JSON.stringify([seen, p.requests.map((r) => r.url)])); assert.equal(await p.eval(`[...document.querySelectorAll('video,audio')].some((v) => !v.paused || v.autoplay)`), false); assert.deepEqual(p.logs, []) })
   await check('every control has a name, every picture an alternative, one main heading', async () => {
     const { nodes } = await p.send('Accessibility.getFullAXTree'), bad = nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'checkbox', 'radio', 'slider', 'combobox', 'image'].includes(n.role?.value) && !n.name?.value?.trim()); assert.deepEqual(bad.map((n) => n.role.value), [])
