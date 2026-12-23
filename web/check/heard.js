@@ -268,6 +268,12 @@ function compareFlat(approved, readings) {
   const other = order.length > 1 && order.some(odd) ? order[1] : null
   const split = other ? order.flatMap((r, check) => { if (!r.text) return []; const changed = A.flatMap((u, i) => (alone(r, i) && !(i && A[i - 1].start === u.start && alone(r, i - 1)) ? [{ text: u.text, start: u.start, end: u.end, instead: wrote(inPlace(r, i)), ...(at(r, i).over && { ...at(r, i).over, text: approved.slice(at(r, i).over.start, at(r, i).over.end) }), check }] : [])); return [...changed, ...(addedByAll ? [] : extra(r).filter((w) => !told([w], [...changed, ...different])).map((w) => ({ ...end, instead: w.text, check })))] }) : []
   const beside = order.length > 1 && order[0].text && (other || !order[1].text || [...different, ...small].some((d) => d.second != null) || small.some((d) => d.check != null)) ? order[1].text : null
+  // "when" that came out as "would": the little word is gone and the new one matters. That is one change, told in its own place, not a word that was added.
+  for (const list of [different, split]) list.forEach((d, i) => {
+    const k = d.text ? -1 : small.findIndex((x) => x.text && !x.form && x.check === d.check && x.instead === d.instead && x.second === d.second); if (k < 0) return
+    const { by, form, ...swap } = small.splice(k, 1)[0]; list[i] = swap
+  })
+  different.sort((a, b) => a.start - b.start)
   return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, other: other?.text ?? null, beside, besideMarks: beside == null ? [] : wrongIn(order[1]), split }
 }
 

@@ -23,7 +23,7 @@ test('how the voicing ended is said from what the checks found', () => {
   assert.equal(words.outcome([l('one-check')], true), 'Stopped. The voice is ready. 1 line had only one check.')
 })
 test('the notice says what this site keeps', () => { const all = words.NOTICE.both.join(' '); assert.match(all, /does not store your video or your text/); assert.match(all, /IP address/) })
-import { compare } from '../web/check/heard.js'
+import { compare, verdict } from '../web/check/heard.js'
 const said = (a, ...r) => words.differs(compare(a, r), a)
 test('what differs is said word by word, big or small, and never as an empty quote', () => {
   const a = 'We signed the lease on Monday.'
@@ -99,4 +99,18 @@ test('the example speaks about its signer, never as if the visitor signed it', (
 })
 test('running the example and trying one sentence again are told apart by their own words', () => {
   assert.match(words.LIVE, /example/i); assert.match(words.AGAIN_MORE, /this sentence/); assert.doesNotMatch(words.AGAIN_MORE, /better|fix/i)
+})
+/* In a real run "when it came out" came back as "would it came out". The small word was told as changed and the new word as added, and the large line said that nothing had been approved there. */
+test('a word that came instead of a little word is told once, as that change', () => {
+  const a = 'It was a good friend to many people when it came out.', b = a.replace('when', 'would')
+  const one = compare(a, [b, a]); assert.equal(verdict(one), 'two-ways'); assert.equal(words.differs(one, a, '', true), 'The other check wrote “would” for “when”.'); assert.deepEqual(words.headline(one, a), { was: 'when', came: [{ text: 'would', by: 'One of the two checks' }] })
+  const all = compare(a, [b, b]); assert.equal(verdict(all), 'different'); assert.equal(words.differs(all, a), '“when” came out as “would”.'); assert.deepEqual(words.headline(all, a), { was: 'when', came: [{ text: 'would', by: 'Both speech-to-text checks' }] })
+  const lone = compare(a, [b]); assert.equal(words.differs(lone, a), 'The check wrote “would” for “when”.')
+  for (const r of [one, all, lone]) assert.equal(r.small.length, 0)
+  const two = b.replace('came', 'gave'); assert.equal(words.headline(compare(a, [two, two]), a).was, 'when') // the first change in the line is the one written large
+})
+test('a word that was added beside the approved ones is still told as added', () => {
+  const a = 'It was a good friend to many people when it came out.', b = a.replace('when', 'would when')
+  const one = compare(a, [b, a]); assert.equal(verdict(one), 'two-ways'); assert.equal(words.differs(one, a, '', true), 'The other check added “would”.'); assert.equal(words.headline(one, a).was, '')
+  const mixed = compare(a, [b, a.replace('when', 'would')]); assert.equal(verdict(mixed), 'different'); assert.match(words.differs(mixed, a), /“would” was added/)
 })
