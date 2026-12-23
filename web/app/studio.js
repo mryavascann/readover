@@ -5,7 +5,7 @@
 import { signingSpans } from '../check/cuts.js'
 import { voiceLines, tryAgain, report } from '../check/takes.js'
 import { compare, verdict } from '../check/heard.js'
-import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake } from '../check/timing.js'
+import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake, wordCount } from '../check/timing.js'
 import { cutAt, joinNext, moveEdge, toVtt, toSrt, LONGEST } from '../check/lines.js'
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
@@ -25,6 +25,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     state = { ...state, ...change }
     const { lines, signing } = state, placed = layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(l.take.sound, l.end - l.start, l.wide) : null)), signing)
     state.lines = lines.map((l, i) => ({ ...l, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late, pace: placed[i].pace } : null }))
+    const spoken = state.lines.filter((l) => l.placed?.pace), minutes = spoken.reduce((n, l) => n + wordCount(l.text) / l.placed.pace, 0); state.pace = minutes ? Math.round(spoken.reduce((n, l) => n + wordCount(l.text), 0) / minutes) : 0
     state.quiet = totalQuiet(placed); state.open = state.lines.filter((l) => l.placed && l.take.verdict === 'different' && !l.kept).length; if (state.phase !== 'opening') settled = state
     for (const w of watchers) w(state)
   }
@@ -77,6 +78,9 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     join(id) { const lines = joinNext(state.lines, id); if (lines !== state.lines) set({ lines: lines.map((l) => ('read' in l ? l : line(l))) }) },
     move(id, edge, by) { set({ lines: moveEdge(state.lines, id, edge, by, state.seconds) }) },
     remove(id) { set({ lines: state.lines.filter((l) => l.id !== id) }) },
+
+    /** Straight to writing the English, without having anything read. Nothing is sent. */
+    write() { if (state.phase === 'marking') set({ phase: 'editing', problem: null }) },
 
     /** Reads every part that has no draft and no typed words yet, or just one part again. A late draft never replaces what was typed or cut meanwhile. */
     read: (id) => job('reading', async (signal) => {

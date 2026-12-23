@@ -91,7 +91,10 @@
       <h2 id="intro-title"></h2>
       <p id="intro-text"></p>
       <progress id="intro-bar" max="1" value="0" aria-label="Opening your video" hidden></progress>
-      <button class="btn solid" id="read-all" type="button" hidden>Read my signing</button>
+      <div class="row" id="intro-ways" hidden>
+        <button class="btn solid" id="read-all" type="button">Read my signing</button>
+        <button class="btn" id="write" type="button">Write the English myself</button>
+      </div>
     </div>
 
     <section class="line" id="line" aria-labelledby="line-title" tabindex="-1" hidden>
@@ -147,6 +150,7 @@
         <button class="btn" id="approve-all" type="button" hidden>Approve all</button>
       </div>
       <ol class="list" id="list"></ol>
+      <p class="fine" id="pace" hidden></p>
       <p class="limits" id="limits"></p>
     </section>
 

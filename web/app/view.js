@@ -198,7 +198,6 @@ export function createView(studio, act) {
 
     const notes = (l.placed?.quiet ?? []).map((q) => ({ text: `Quiet for ${seconds(long(q))} from ${clock(q.start)}, while the signing goes on.` }))
     if (l.placed?.late > 1) notes.push({ text: `The voice starts ${seconds(l.placed.late)} after the signing.` })
-    if (l.placed?.pace > FAST) notes.push({ small: true, text: `The voice is fast here: ${l.placed.pace} words a minute.` })
     fill($('hush-list'), JSON.stringify(notes), () => notes.map((n) => make('li', n.small ? 'fine' : '', n.text)))
     const can = t && (l.wide || (l.placed?.quiet.length > 0 && studio.canSpread(l.id))); show($('spread'), can); show($('spread-more'), can); $('spread').setAttribute('aria-pressed', String(Boolean(l.wide))); put($('spread'), l.wide ? 'Voice is spread. Undo' : 'Spread the voice'); show($('hush'), notes.length || can)
 
@@ -231,7 +230,7 @@ export function createView(studio, act) {
     const rest = s.lines.filter((l) => l.read === 'no').length
     put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}` : s.source === 'example' ? 'The example, run live' : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
     show($('live'), s.source === 'example' && s.recorded && !s.busy); show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
-    show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
+    show($('pace'), s.pace > FAST); if (s.pace > FAST) put($('pace'), `This voice speaks ${s.pace} words a minute. The ASSETS 2026 guide for video talks asks for under ${FAST}.`); show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
   }
 
   // ---------- above and below the lines ----------
@@ -252,7 +251,7 @@ export function createView(studio, act) {
     // before there are lines
     const intro = { opening: ['Opening your video', 'Readover looks for where your signing starts and stops. It does this inside the page, and nothing is sent.'], marking: ['Mark your sentences', `${count(s.lines.length, 'stretch', 'stretches')} of signing found. Each one should hold one sentence. Move the marks, split or join. You know best where a sentence ends.`], empty: ['Start with a video', 'Open one of yours, or go back to the recorded example. Your video stays in this page until you agree to have it read.'] }[loading && s.phase === 'empty' ? '' : s.phase]
     show($('intro'), intro); if (intro) { put($('intro-title'), intro[0]); put($('intro-text'), intro[1]) }
-    show($('intro-bar'), s.phase === 'opening'); $('intro-bar').value = s.progress; show($('read-all'), s.phase === 'marking')
+    show($('intro-bar'), s.phase === 'opening'); $('intro-bar').value = s.progress; show($('intro-ways'), s.phase === 'marking')
 
     // the way out
     const done = s.phase === 'editing' && s.lines.length > 0, approved = s.lines.filter((l) => l.approved).length, all = done && !missing && voiced > 0
@@ -324,7 +323,7 @@ export function createView(studio, act) {
   on('example', () => act.example()); on('play', () => (now.playing ? act.pause() : act.play())); video.addEventListener('click', () => (now.playing ? act.pause() : act.play()))
   on('voice-on', () => { act.setVoice(!act.voiceOn()); drawAround(); time(now.t, now.playing) })
   on('alarm-close', () => { const back = $('line').hidden ? $('own') : $('line'); hush(); back.focus({ preventScroll: true }) })
-  on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live())
+  on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live())
   on('line-play', () => { const l = line(); act.play(l.start, l.end) })
   on('text', (e) => { const flat = e.target.value.replace(/\s*\n+\s*/g, ' '); if (flat !== e.target.value) { const at = e.target.selectionStart; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
   on('approve', () => { const l = line(); if (l.approved) return studio.approve(l.id, false); studio.approve(l.id); if (state.source === 'own') { const next = toApprove(); say(next ? `Approved. Next, ${clock(next.start)}.` : 'Approved. Every line is approved.') } })

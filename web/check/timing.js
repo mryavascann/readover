@@ -3,7 +3,7 @@ export const QUIET = 2      // seconds of silence, while the signing goes on, be
 export const FAST = 180     // words per minute; above this a listener struggles to follow
 const GAP = 0.15            // breath between two lines
 const round = (x) => Math.round(x * 1000) / 1000
-const wordCount = (text) => text.match(/[\p{L}\p{N}][\p{L}\p{N}.,'’-]*/gu)?.length ?? 0
+export const wordCount = (text) => text.match(/[\p{L}\p{N}][\p{L}\p{N}.,'’-]*/gu)?.length ?? 0
 
 /** The parts of [from, to] that fall inside `spans`. */
 const inside = (from, to, spans) => spans.map((s) => ({ start: Math.max(from, s.start), end: Math.min(to, s.end) })).filter((s) => s.end > s.start)

@@ -186,7 +186,7 @@ details[open] { padding-bottom: 1rem }
 .row-line .more:empty { display: none }
 .row-line.timed { grid-template-columns: minmax(0, 1fr) auto } .row-line.timed .text { display: none }
 .list li:last-child .row-line { border-bottom: 1px solid var(--hair) }
-.limits { margin-top: .875rem; font-weight: 600 }
+.limits { margin-top: .875rem; font-weight: 600 } #pace { margin-top: .875rem }
 
 .finish { padding-top: 1.5rem; border-top: 3px solid var(--c2) }
 .finish > * + * { margin-top: .875rem }

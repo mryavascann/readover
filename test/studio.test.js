@@ -114,3 +114,11 @@ test('when the live run is refused, the reason is said once and the recording co
 })
 test('when nothing could be read for one and the same reason, that reason is also said for the whole film', async () => { const r = await drafted({ read: async () => { throw code('daily_limit') } }); assert.equal(r.s.problem, 'daily_limit'); assert.deepEqual(r.s.lines.map((l) => l.read), ['failed', 'failed']) })
 test('stopping a live run is not reported as a failure', async () => { const r = rig({ no: 'stopped' }); await r.studio.openExample(recording(), { blob: {}, sound: async () => ({ buffer: sound('') }) }); r.studio.agree(); await r.studio.runLive(); assert.equal(r.s.problem, null); assert.equal(r.line(0).code, null); assert.equal(r.s.recorded, '23 December 2026') })
+test('someone who would rather write the English can skip the reading, and nothing is sent', async () => {
+  const r = await open(); r.studio.write(); assert.equal(r.s.phase, 'editing'); assert.equal(r.calls.read, 0); assert.deepEqual(r.s.lines.map((l) => l.read), ['no', 'no'])
+  r.studio.setText(r.line(0).id, 'Typed by me.'); r.studio.approveAll(); assert.deepEqual(r.s.lines.map((l) => l.approved), [true, false])
+  r.studio.agree(); await r.studio.read(); assert.equal(r.calls.read, 1); assert.equal(r.line(0).text, 'Typed by me.')
+})
+test('the speed of the voice is said once for the whole film', async () => {
+  const r = await drafted(); assert.equal(r.s.pace, 0); r.studio.approveAll(); await r.studio.voiceAll(); const [a, b] = r.s.lines.map((l) => l.placed.pace); assert.ok(r.s.pace >= Math.min(a, b) && r.s.pace <= Math.max(a, b), `${r.s.pace} between ${a} and ${b}`)
+})

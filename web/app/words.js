@@ -36,7 +36,8 @@ export const PROBLEM = {
   network: 'The connection dropped. Check your network and try again.',
   unavailable: 'Sign-Speak did not answer. Try again in a moment.',
 }
-export const problem = (code) => PROBLEM[code] ?? PROBLEM.unavailable
+const UNKNOWN = 'That did not work. Try again. Your lines are still here.'
+export const problem = (code) => PROBLEM[code] ?? UNKNOWN
 export const EMPTY = 'Sign-Speak found no signing in this part. Type the English, or change where the sentence starts and ends.'
 export const NONE_BETTER = 'No new take passed both checks. Change the wording, or keep this one.'
 export const LIMITS = 'This checks words and timing. It cannot judge tone, and two checks can miss the same mistake.'
