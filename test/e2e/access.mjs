@@ -73,7 +73,7 @@ const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers
 try {
   await q.go(`${q.site}#example`); await q.until(`/Gibel/.test(document.body.innerText)`)
   await check('a refusal is said at once, whole, as an alert, with the hour on the visitor’s own clock', async () => {
-    await q.eval('heard.length = 0'); await press(q, /^Run the whole example live/); await agree(q); await q.until(`document.querySelector('#alarm').checkVisibility()`, 30); await q.wait(300); const all = await heard(q); assert.ok(all.some(([role, t]) => role === 'alert' && /used up/.test(t) && /recorded example still work/.test(t)), JSON.stringify(all)); assert.match(await q.eval(`document.querySelector('#alarm-text').innerText`), /opens again at \d+:\d\d/)
+    await q.eval('heard.length = 0'); await press(q, /^Redo the whole example live/); await agree(q); await q.until(`document.querySelector('#alarm').checkVisibility()`, 30); await q.wait(300); const all = await heard(q); assert.ok(all.some(([role, t]) => role === 'alert' && /used up/.test(t) && /recorded example still work/.test(t)), JSON.stringify(all)); assert.match(await q.eval(`document.querySelector('#alarm-text').innerText`), /opens again at \d+:\d\d/)
   })
   await check('the message never covers what has the focus: laptop, phone, 400% zoom', async () => {
     for (const [width, height] of [[1440, 900], [390, 844], [320, 256]]) {
@@ -87,10 +87,10 @@ try {
 const h = await fakes({ two: false, readSeconds: 1 }), t = await drive({ width: 390, height: 664, handlers: h.handlers, inject: `${h.inject ?? ''};${ears}` })
 try {
   await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); const seen = (id) => t.eval(`(() => { const r = document.querySelector('${id}').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight })()`)
-  await check('the notice opens at its heading', async () => { await press(t, /^Run the whole example live/); await t.wait(200); assert.equal(await focus(t), 'notice-title'); await t.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 256, deviceScaleFactor: 1, mobile: false }); await t.wait(150); assert.ok(await seen('#notice-title')); await t.key('Escape'); await t.wait(150) })
+  await check('the notice opens at its heading', async () => { await press(t, /^Redo the whole example live/); await t.wait(200); assert.equal(await focus(t), 'notice-title'); await t.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 256, deviceScaleFactor: 1, mobile: false }); await t.wait(150); assert.ok(await seen('#notice-title')); await t.key('Escape'); await t.wait(150) })
   await check('run it live in a small window: the running work and its Stop button are in sight, and the focus stays there from the voice to the reading', async () => {
     for (const [width, height] of [[320, 256], [390, 664]]) {
-      await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); await press(t, /^Run the whole example live/); await agree(t); await t.until(`/^Step 1 of 2\\. Making the voice/.test(document.querySelector('#job-text').innerText)`, 5); await t.wait(1000); assert.ok(await seen('#stop'), `${width}x${height}`)
+      await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); await press(t, /^Redo the whole example live/); await agree(t); await t.until(`/^Step 1 of 2\\. Making the voice/.test(document.querySelector('#job-text').innerText)`, 5); await t.wait(1000); assert.ok(await seen('#stop'), `${width}x${height}`)
       await t.eval(`document.querySelector('#stop').focus()`); await t.until(`/^Step 2 of 2/.test(document.querySelector('#job-text').innerText)`, 60); await t.wait(100); assert.equal(await focus(t), 'stop'); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility() && /second check did not run/i.test(document.querySelector('${height < 300 ? '#job-warn' : '#alarm-text'}').innerText)`), 'the warning is still there while the signing is read'); await t.until(idle, 60); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility()`))
     }
   })
@@ -98,7 +98,7 @@ try {
 } finally { await t.close() }
 
 const j = await fakes({ two: false }), u = await drive({ handlers: j.handlers, inject: j.inject })
-try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(`${u.site}#example`); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run the whole example live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^0:16 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /Only one check ran[\s\S]*The check wrote “Gi” for “People”/); await u.click('button', /^Play 0:16/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
+try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(`${u.site}#example`); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Redo the whole example live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^0:16 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /Only one check ran[\s\S]*The check wrote “Gi” for “People”/); await u.click('button', /^Play 0:16/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
 
 const w = await drive({ handlers: f.handlers })
 try {

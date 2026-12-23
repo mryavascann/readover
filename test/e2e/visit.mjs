@@ -37,7 +37,7 @@ const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers
 try {
   await q.go(`${q.site}#example`); await q.until(`/Gibel/.test(document.body.innerText)`)
   await check('live use is used up: the page says why, and the recorded example is still all there', async () => {
-    await q.click('button', /^Run the whole example live/); await agree(q); await q.until(`/opens again at \\d/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal((await q.eval(`[...document.querySelectorAll('body *')].filter((e) => !e.children.length && e.checkVisibility() && !e.matches('.vh') && /opens again at \\d/.test(e.textContent)).length`)), 1, 'shown once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
+    await q.click('button', /^Redo the whole example live/); await agree(q); await q.until(`/opens again at \\d/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal((await q.eval(`[...document.querySelectorAll('body *')].filter((e) => !e.children.length && e.checkVisibility() && !e.matches('.vh') && /opens again at \\d/.test(e.textContent)).length`)), 1, 'shown once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
   })
 } finally { await q.close(); await rm(down, { recursive: true, force: true }) }
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

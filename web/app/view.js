@@ -232,7 +232,7 @@ export function createView(studio, act) {
   /** The one change in large: the word that was approved, and what came out. Without one, where the line stands is written large. */
   function drawOdd(l, r, mark) {
     const h = !mark && r && l.placed ? words.headline(r, l.text) : null, el = $('odd'); $('line').classList.toggle('told', Boolean(h)); show(el, h)
-    fill(el, JSON.stringify(h), () => { if (!h) return []; const box = make('span', 'cames'); h.came.forEach((c, i) => { if (i) box.append(make('i', '', 'or')); const one = make('span', 'came'); one.append(c.text ? make('b', '', c.text) : make('span', 'lost', 'not written'), make('small', '', c.by)); box.append(one) }); return [...(h.was ? [make('span', 'was', h.was)] : []), box] })
+    fill(el, JSON.stringify([h, state.source]), () => { if (!h) return []; const box = make('span', 'cames'), was = make('span', 'was'); was.append(make('span', '', h.was), make('small', '', words.wasIn(state.source))); h.came.forEach((c, i) => { if (i) box.append(make('i', '', 'or')); const one = make('span', 'came'); one.append(c.text ? make('b', '', c.text) : make('span', 'lost', 'not written'), make('small', '', c.by)); box.append(one) }); return [...(h.was ? [was] : []), box] })
     size()
   }
   const size = () => { if (!$('line').clientWidth) return; if ($('odd').hidden) { if ($('line').dataset.mode !== 'mark') large($('line-short'), 2) } else large($('odd')); if (!$('hush-long').hidden) large($('hush-long')) }
@@ -251,7 +251,7 @@ export function createView(studio, act) {
     show($('pair'), !mark); show($('said-box'), t && r.checks)
     const text = $('text'); if (text.value !== l.text) text.value = l.text; text.spellcheck = !t // the marks under a checked line are ours alone
     text.placeholder = 'Type the English for this part.'
-    put($('mine-label'), l.approved ? (s.source === 'example' ? 'Approved English' : 'You approved') : l.text && l.text === l.draft ? 'Draft by Sign-Speak’s IRIS 5' : 'Your English')
+    put($('mine-label'), l.approved ? words.wasIn(s.source) : l.text && l.text === l.draft ? 'Draft by Sign-Speak’s IRIS 5' : 'Your English')
     fill($('ghost'), JSON.stringify([l.text, r?.different, r?.small, r?.split]), () => { const i = document.createElement('i'); marked(i, `${l.text || text.placeholder} `, [...(r ? changes(r, l.text) : []), ...[...(r?.small ?? []), ...(r ? changes({ different: r.split }, l.text) : [])].map((m) => ({ ...m, kind: 'faint' }))]); return i.childNodes })
     put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.beside != null ? 'One speech-to-text check wrote' : r?.empty ? 'Speech-to-text' : 'The voice said')
     if (t) fill($('said'), JSON.stringify([r.said, r.saidMarks]), () => { const i = document.createElement('i'); marked(i, heardIn(r), joined(r.saidMarks, r.said)); return i.childNodes })
@@ -314,10 +314,10 @@ export function createView(studio, act) {
     show($('empty'), !loading && s.phase === 'empty'); show(video, s.phase !== 'empty' || loading); show($('tracks'), s.moves.length); $('play').disabled = s.phase === 'empty' || s.phase === 'opening'
     if (s.phase === 'empty') { put($('cap'), ''); put($('now-text'), '') }
     if (s.phase === 'opening') { put($('cap'), s.name); put($('now-text'), ''); put($('time'), '') } show($('panel'), s.phase !== 'empty')
-    show($('example'), !loading && !s.busy && (own || !s.recorded || s.touched)); put($('example'), s.source === 'example' ? 'Start the example over' : 'Open the example'); $('own').disabled = $('example').disabled = Boolean(s.busy)
+    show($('to-example'), !loading && !s.busy && (own || !s.recorded || s.touched)); put($('to-example'), s.source === 'example' ? 'Start the example over' : 'Open the example'); $('own').disabled = $('to-example').disabled = Boolean(s.busy)
     show($('live'), s.source === 'example' && s.recorded && !s.busy); show($('taped'), s.recorded && !s.busy); put($('taped'), s.recorded ? words.exampleLabel(s.recorded) : '')
     const at = stepOf(s); show($('step'), at); put($('step'), at ? words.STEPS[at - 1] : ''); show($('credit-film'), !own); show($('last'), !loading && !own && s.phase === 'editing'); $('last-own').disabled = Boolean(s.busy); put($('signing-name'), words.laneName(s.source))
-    put($('voice-on'), `Voice: ${act.voiceOn() ? 'on' : 'off'}`); show($('voice-on'), voiced); put($('total'), [s.quiet ? `Quiet for ${seconds(s.quiet)} in all` : voiced ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
+    put($('voice-on'), `Sound: ${act.voiceOn() ? 'on' : 'off'}`); show($('voice-on'), voiced); put($('total'), [s.quiet ? `Quiet for ${seconds(s.quiet)} in all` : voiced ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
     put($('voice-name'), voiced ? 'The voice' : 'No voice yet')
 
     // what is happening right now
@@ -325,7 +325,7 @@ export function createView(studio, act) {
     if (s.busy || building) put($('job-text'), building ? 'Putting the voice into your video. Keep this page open.' : stopping ? 'Stopping. This can take a few seconds.' : `${s.step ? `Step ${s.step} of 2. ` : ''}${{ reading: 'Reading the signing', voicing: 'Making the voice and checking it twice', trying: 'Trying the voice of this line again' }[s.busy] ?? ''}. ${s.busy === 'trying' ? '' : `${count(left, 'line')} left. `}${clock((Date.now() - since) / 1000)} so far.`); show($('stop'), s.busy); put($('job-warn'), s.busy && s.trouble ? noSecond(s.trouble) : '')
 
     // before there are lines
-    const intro = { opening: ['Opening your video', 'Readover looks for where your signing starts and stops. It does this inside the page, and nothing is sent.'], marking: ['Mark your sentences', `${s.signing.length ? `${count(s.lines.length, 'part')} with signing found` : 'The whole video is one part for now'}. Each one should hold one sentence. Move the marks, join two, or press “End a sentence here”. You know best where a sentence ends.${s.hasSound ? ' The film’s own sound stays off here.' : ''}`], empty: ['Start with a video', 'Open one of yours, or go back to the recorded example. Your video stays in this page until you agree to have it read.'] }[loading && s.phase === 'empty' ? '' : s.phase] ?? (loading && s.phase === 'empty' ? ['Opening the recorded example…', ''] : null)
+    const intro = { opening: ['Opening your video', 'Readover looks for where your signing starts and stops. It does this inside the page, and nothing is sent.'], marking: ['Mark your sentences', `${s.signing.length ? `${count(s.lines.length, 'part')} with signing found` : 'The whole video is one part for now'}. Each one should hold one sentence. If a mark is wrong, move it, join two parts, or press “End a sentence here”.${s.hasSound ? ' The film’s own sound stays off here.' : ''}`], empty: ['Start with a video', 'Open one of yours, or go back to the recorded example. Your video stays in this page until you agree to have it read.'] }[loading && s.phase === 'empty' ? '' : s.phase] ?? (loading && s.phase === 'empty' ? ['Opening the recorded example…', ''] : null)
     show($('intro'), intro); if (intro) { put($('intro-title'), intro[0]); put($('intro-text'), intro[1]) }
     show($('intro-bar'), s.phase === 'opening'); $('intro-bar').value = s.progress; show($('intro-ways'), s.phase === 'marking')
 
@@ -441,7 +441,7 @@ export function createView(studio, act) {
   put($('tag'), words.TAGLINE); put($('voiceless'), words.VOICELESS); put($('limits'), words.LIMITS); put($('live'), words.LIVE)
   on('skip', (e) => { e.preventDefault(); const el = $('line').hidden ? $('page') : $('line'); if (el === $('page')) el.tabIndex = -1; el.focus({ preventScroll: true }); reveal(el) })
   for (const id of ['own', 'choose', 'cover-own', 'last-own']) on(id, () => $('file').click()); on('file', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act.own(f) }, 'change')
-  on('example', () => act.example()); on('play', () => (now.playing ? act.pause() : play())); video.addEventListener('click', () => (now.playing ? act.pause() : play()))
+  on('to-example', () => act.example()); on('play', () => (now.playing ? act.pause() : play())); video.addEventListener('click', () => (now.playing ? act.pause() : play()))
   on('voice-on', () => { act.setVoice(!act.voiceOn()); drawAround(); time(now.t, now.playing) })
   on('alarm-close', () => { const back = $('line').hidden ? $('own') : $('line'), far = !sticks($('alarm')); hush(); back.focus({ preventScroll: true }); if (far) reveal(back) })
   on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live(chosen ?? undefined))

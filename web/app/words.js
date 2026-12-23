@@ -5,17 +5,19 @@ import { tell, byBoth } from '../check/tell.js'
 export const NAME = 'Readover'
 export const TAGLINE = 'Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.'
 
-/** Under the promise: a film without a voice is welcome too. */
-export const VOICELESS = 'No voice yet? Readover makes one.'
+/** Under the promise: whose voice it is. */
+export const VOICELESS = 'Readover makes the voice from English you approve, then writes down what it said.'
 /** What the example is. The film is older; the voice and its checks were made on that day. */
 export const exampleLabel = (when) => `Example film. Voice checked ${when}.`
+/** What the approved words are called, beside the large one and over the whole sentence. */
+export const wasIn = (source) => (source === 'own' ? 'You approved' : 'Approved English')
 export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The signing')
 /** Two presses that both make a new voice: one for the whole example, one for the sentence that is open. */
-export const LIVE = 'Run the whole example live'
-export const AGAIN_MORE = 'A new voice for this sentence, and new checks.'
+export const LIVE = 'Redo the whole example live'
+export const AGAIN_MORE = 'Try again voices and checks this sentence again.'
 
 /** Your own film: what is left to do, one short line for every step. */
-export const STEPS = ['1 of 4 · Mark the sentences', '2 of 4 · Approve the English', '3 of 4 · Add a voice, or take the captions', '4 of 4 · Download']
+export const STEPS = ['1 of 4 · Mark the sentences', '2 of 4 · Approve the English', '3 of 4 · Add a voice, or take the captions', '4 of 4 · Check the voice, then download']
 
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },

@@ -35,12 +35,12 @@ export const colours = (forced) => { const css = getComputedStyle(document.docum
 
 const STRANDS = 7, TURN = (2 * Math.PI) / 9
 /**
- * The large lines. `rise(x)`: how high at that place, 0 is straight; `hot(x)`: in the second colour there?
+ * The large lines. `rise(x)`: how high at that place, 0 is straight; `hot(x)`: in the second colour there, once it lies flat?
  * @param {{ ink: string, hot: string }} hue
  */
 export function strands(g, w, { y, gap, high, most, wave, thick, t = 0, rise, hot, hue }) {
   const paint = g.createLinearGradient(0, 0, w, 0); let was = null
-  for (let x = 0; x <= w; x += 4) { const q = Boolean(hot(x)); if (q === was) continue; if (was !== null) paint.addColorStop(x / w, was ? hue.hot : hue.ink); paint.addColorStop(Math.min(1, (x + (was === null ? 0 : 36)) / w), q ? hue.hot : hue.ink); was = q }
+  for (let x = 0; x <= w; x += 4) { const q = Boolean(hot(x)) && rise(x) < 0.1; if (q === was) continue; if (was !== null) paint.addColorStop(x / w, was ? hue.hot : hue.ink); paint.addColorStop(Math.min(1, (x + (was === null ? 0 : 36)) / w), q ? hue.hot : hue.ink); was = q }
   g.strokeStyle = paint; g.lineJoin = 'round'
   const heights = []; for (let x = -3; x <= w + 3; x += 3) heights.push(rise(x))
   for (let i = 0; i < STRANDS; i++) {

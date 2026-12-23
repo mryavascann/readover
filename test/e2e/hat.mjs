@@ -27,7 +27,7 @@ const f = await fakes({ drafts: lines.map((l) => l.text) }), p = await drive({ w
 try {
   await p.go(); await p.wait(900)
   await check('the first screen says what happened, what this is and for whom, and has one filled button', async () => {
-    assert.equal(await view(p), 'first'); const t = await text(p); for (const re of [/The voice stopped\./, /The signing went on\./, /For ASL creators/, /Read what your ASL video’s English voice really said/, /No voice yet\? Readover makes one\./, /Example film\. Voice checked 23 December 2026\./]) assert.match(t, re)
+    assert.equal(await view(p), 'first'); const t = await text(p); for (const re of [/The voice stopped\./, /The signing went on\./, /For ASL creators/, /Read what your ASL video’s English voice really said/, /Readover makes the voice from English you approve, then writes down what it said\./, /Example film\. Voice checked 23 December 2026\./]) assert.match(t, re)
     assert.equal(await p.eval(`[...document.querySelectorAll('h1')].filter((e) => e.checkVisibility() || e.children.length && [...e.children].some((c) => c.checkVisibility())).length`), 1); assert.deepEqual(await filled(p), ['Use my own video']); assert.ok(await p.eval('document.documentElement.scrollHeight <= innerHeight + 1'), 'it fits the window')
     if (pictures) await p.shot(`${pictures}/1-first.png`)
   })
@@ -40,12 +40,13 @@ try {
     await p.eval('history.back()'); await p.until(`document.body.dataset.view === 'first'`, 5); await p.wait(400); assert.equal((await running(p)).length, 1); await p.eval('history.forward()'); await p.until(`document.body.dataset.view === 'work'`, 5); await p.wait(200); assert.deepEqual(await running(p), [])
   })
   await check('beside the film: the two readings are told apart, and who wrote each is said', async () => {
+    assert.match(await p.eval(`document.querySelector('#odd').innerText`), /^People\s+Approved English\s+Gibel\s+One speech-to-text check\s+or\s+Gi\s+The other check$/)
     const t = await p.eval(`document.querySelector('#line').innerText`); assert.match(t, /People[\s\S]*Gibel[\s\S]*\bor\b[\s\S]*Gi\b/); assert.match(t, /One speech-to-text check/); assert.match(t, /The other check/); assert.match(t, /“People” came out as “Gibel” or “Gi”\./)
     const word = await place(p, '/^\\s*Gibel\\s*$/'), quiet = await place(p, '/4\\.2 seconds/'), at = await box(p, '#film'); assert.ok(word.right <= at.left + 1 && quiet.left >= at.right - 1, 'on both sides of the film'); assert.ok(word.size > 40 && quiet.size > 40); assert.ok(word.bottom < word.h && quiet.bottom < quiet.h); assert.equal((await filled(p)).length, 1, JSON.stringify(await filled(p)))
     if (pictures) await p.shot(`${pictures}/2-example.png`)
   })
   await check('the example is never spoken of as the visitor’s own work', async () => {
-    const t = await text(p); for (const re of [/Your signing/, /You approved/, /needs? your decision/, /your video/i]) assert.doesNotMatch(t, re); assert.match(t, /The signing/); assert.match(t, /Run the whole example live/); assert.match(t, /A new voice for this sentence, and new checks\./)
+    const t = await text(p); for (const re of [/Your signing/, /You approved/, /needs? your decision/, /your video/i]) assert.doesNotMatch(t, re); assert.match(t, /The signing/); assert.match(t, /Redo the whole example live/); assert.match(t, /Try again voices and checks this sentence again\./)
   })
   await check('the end of the page still leads to the visitor’s own film', async () => { await p.eval(`scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })`); await p.wait(200); assert.ok((await p.eval(`[...document.querySelectorAll('main button, main a, footer button, footer a, main label')].filter((e) => /^Use my own video/.test(e.innerText.trim()) && e.checkVisibility() && e.getBoundingClientRect().top > 0 && e.getBoundingClientRect().bottom < innerHeight).length`)) >= 1) })
   await check('every sentence of the example has its own words in large, and none is cut', async () => {
@@ -71,6 +72,7 @@ try {
 const m = await drive({ width: 390, height: 844, mobile: true, scale: 2, handlers: f.handlers, inject: f.inject })
 try {
   await m.go(); await m.wait(700)
+  await check('opened at #example, the keyboard starts at the top of the page, not past its first links', async () => { await m.go('about:blank'); await m.go(`${m.site}#example`); await m.until(`/Gibel/.test(document.querySelector('#line').innerText)`); const order = []; for (let i = 0; i < 4; i++) { await m.key('Tab'); order.push((await m.focused())?.name) } assert.deepEqual(order, ['Skip to the open line', 'Readover', 'Redo the whole example live', 'Use my own video']); await m.go('about:blank'); await m.go() })
   await check('phone: the first screen has its promise and its button without scrolling', async () => { const go = await place(m, '/^\\s*Use my own video\\s*$/'), say = await place(m, '/The signing went on/'); assert.ok(go && go.bottom <= go.h && say.bottom <= say.h); assert.deepEqual(await covered(m), []); if (pictures) await m.shot(`${pictures}/6-phone-first.png`) })
   await m.go(`${m.site}#example`); await m.eval('location.reload()'); await m.wait(1500); await m.until(`/Gibel/.test(document.body.innerText)`)
   await check('phone: what came out and where it went quiet stand below each other, the word in sight at once, nothing half covered', async () => {

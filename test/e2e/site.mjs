@@ -34,7 +34,7 @@ try {
   })
   await check('Try again on the example gives a line with no difference', async () => { await p.click('button', /^Try again/); await p.until(`!/Gibel now write/.test([...document.querySelectorAll('main *')].filter((e) => e.children.length === 0 && e.checkVisibility()).map((e) => e.textContent).join(' ')) || /No difference found/.test(document.body.innerText)`); assert.ok(quietly(p)) })
   if (pictures) await p.shot(`${pictures}/1-example.png`, true)
-  await check('nothing is sent before the box is ticked', async () => { await p.click('button', /^Run the whole example live/); await p.wait(300); assert.equal(seen.length, 0); assert.match(await text(p), /Before anything is sent/); await p.key('Escape'); await p.wait(200); assert.equal(seen.length, 0); assert.match((await p.focused())?.name ?? '', /Run the whole example live/, 'focus goes back to the button') })
+  await check('nothing is sent before the box is ticked', async () => { await p.click('button', /^Redo the whole example live/); await p.wait(300); assert.equal(seen.length, 0); assert.match(await text(p), /Before anything is sent/); await p.key('Escape'); await p.wait(200); assert.equal(seen.length, 0); assert.match((await p.focused())?.name ?? '', /Redo the whole example live/, 'focus goes back to the button') })
   await check('own video: marks, notice, drafts one by one, one that could not be read', async () => {
     await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60); if (pictures) await p.shot(`${pictures}/2-marking.png`, true)
     await p.click('button', /^Read my signing/); await p.wait(200); assert.equal(seen.length, 0); if (pictures) await p.shot(`${pictures}/3-notice.png`)
