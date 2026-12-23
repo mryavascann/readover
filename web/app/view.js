@@ -250,7 +250,7 @@ export function createView(studio, act) {
     for (const [id, r] of rows) if (!keep.has(id)) { r.li.remove(); rows.delete(id) }
     const rest = unread(s.lines).length
     put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? `The example, ${s.lines.some((l) => l.readNow) ? 'voiced and read live' : 'voiced live'}` : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
-    show($('live'), s.source === 'example' && s.recorded && !s.busy); show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
+    show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
     show($('pace'), s.pace > FAST); if (s.pace > FAST) put($('pace'), `This voice speaks ${s.pace} words a minute, and that cannot be changed here. ASSETS, a conference on accessible computing, asks speakers to stay under ${FAST}.`); show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
   }
 
@@ -262,6 +262,7 @@ export function createView(studio, act) {
     if (s.phase === 'empty') { put($('cap'), loading ? 'Opening the recorded example…' : 'No video is open.'); put($('now-text'), '') }
     if (s.phase === 'opening') { put($('cap'), s.name); put($('now-text'), '') }
     show($('example'), !loading && !s.busy && (own || !s.recorded || s.lines.some((l) => !l.take?.taped || l.take.approved !== l.text))); put($('example'), s.source === 'example' ? 'Start the example over' : 'Open the example'); $('own').disabled = $('example').disabled = Boolean(s.busy)
+    show($('live'), s.source === 'example' && s.recorded && !s.busy); show($('taped'), s.recorded && !s.busy); put($('taped'), s.recorded ? `This is a recording from ${s.recorded}` : '');
     put($('voice-on'), act.voiceOn() ? 'On' : 'Off'); $('voice-on').setAttribute('aria-label', `Voice: ${act.voiceOn() ? 'on' : 'off'}`); show($('voice-on'), voiced); put($('total'), s.quiet ? `Quiet for ${seconds(s.quiet)} in all` : voiced ? 'No long quiet part' : '')
     put($('voice-name'), voiced ? 'The voice' : 'No voice yet')
 

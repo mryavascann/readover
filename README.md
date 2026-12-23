@@ -4,7 +4,7 @@
 
 ![Readover with the example film open. The signer is still signing after the voice has stopped. Under it, the approved line starts with "People" and the voice's line starts with "Gibel".](docs/readover.png)
 
-**Try it:** [LIVE LINK]. An example is already open, so there is nothing to upload and you don't need to know ASL.
+**Try it:** [LIVE LINK]. An example is already open, so there is nothing to upload and you don't need to know ASL. Press **Run it live** and the same film goes through Sign-Speak now: a new voice, two new checks and a fresh IRIS 5 reading.
 **Watch:** [VIDEO LINK]
 
 You approved "People now write messages". The voice said "Gibel now write messages". That mistake exists only as sound. Readover puts it in writing, before you publish.
@@ -16,8 +16,8 @@ You approved "People now write messages". The voice said "Gibel now write messag
 3. **Choose captions only, or add an English voice.** Both are finished results.
 4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved.
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, spread the voice over the line, or leave it.
-6. **Try again** makes a new take in the same voice, checks it twice, and offers it only when no difference is found. **Keep it** keeps yours.
-7. **Download** the video with its voice, the captions (VTT and SRT), and the check sheet.
+6. **Try again** voices the line again in the same voice, checks that twice too, and only replaces yours when neither check wrote a different word. **Keep this voice** keeps the one you have.
+7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
 It says "No difference found", never "correct". It checks words and timing. It does not judge tone, and two checks can miss the same mistake.
 
@@ -54,17 +54,19 @@ For live use, put your own key in a file named `.env`:
 SIGN_SPEAK_API_KEY=your-key
 ```
 
-The tests that open a real browser need Chrome's path:
+Three more test files open a real browser: the page itself, one signer's whole visit, and a visit with only a keyboard, a screen reader's ear, large text or a small window. They need Chrome's path and Node 22:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
+CHROME="/path/to/chrome" node test/e2e/visit.mjs
+CHROME="/path/to/chrome" node test/e2e/access.mjs
 ```
 
 ## What is in here
 
 | Folder | What it does |
 |---|---|
-| `web/check/` | Comparing words, finding quiet parts, splitting sentences, writing captions |
+| `web/check/` | Comparing words ("illegal" is never taken for "legal"), finding quiet parts, splitting sentences, writing captions |
 | `web/media/` | Opening, cutting and voicing video in the browser |
 | `web/app/` | The page |
 | `server/`, `api/` | The three routes that hold the key, with limits per visitor and for the whole site |

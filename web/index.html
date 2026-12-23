@@ -28,6 +28,8 @@
   </h1>
   <p class="tag" id="tag">Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.</p>
   <div class="ways">
+    <p class="taped" id="taped" hidden></p>
+    <button class="btn" id="live" type="button" hidden>Run it live</button>
     <button class="btn" id="example" type="button" hidden>Open the example</button>
     <button class="btn solid" id="own" type="button">Use my own video</button>
     <input class="vh" id="file" type="file" accept="video/*" tabindex="-1" aria-hidden="true">
@@ -149,7 +151,6 @@
     <section class="all" id="all" aria-labelledby="all-title" hidden>
       <div class="all-top">
         <div><h2 id="all-title">All lines</h2><p class="fine" id="all-more"></p></div>
-        <button class="btn" id="live" type="button" hidden>Run it live</button>
         <button class="btn" id="read-rest" type="button" hidden></button>
         <button class="btn" id="approve-all" type="button" hidden>Approve all</button>
       </div>
