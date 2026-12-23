@@ -60,6 +60,7 @@ Three more test files open a real browser: the page itself, one signer's whole v
 CHROME="/path/to/chrome" node test/e2e/site.mjs
 CHROME="/path/to/chrome" node test/e2e/visit.mjs
 CHROME="/path/to/chrome" node test/e2e/access.mjs
+CHROME="/path/to/chrome" node test/e2e/rough.mjs
 ```
 
 ## What is in here
