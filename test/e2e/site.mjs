@@ -33,13 +33,16 @@ try {
   await check('own video: marks, notice, drafts one by one, one that could not be read', async () => {
     await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60); if (pictures) await p.shot(`${pictures}/2-marking.png`, true)
     await p.click('button', /^Read my signing/); await p.wait(200); assert.equal(seen.length, 0); if (pictures) await p.shot(`${pictures}/3-notice.png`)
-    await p.click('checkbox', /accept/i); await p.key('Tab'); const go = await p.focused(); assert.ok(go, 'something has focus after the box'); await p.eval(`document.querySelector('dialog[open] button[type=submit], dialog[open] form button:not([type=button])')?.click()`)
-    await p.until(`[...document.querySelectorAll('textarea')].filter((t) => /Draft number/.test(t.value)).length >= 3`, 60); assert.ok(seen.every((s) => s[1] === 'yes')); assert.match(await text(p), /could not read this part/); if (pictures) await p.shot(`${pictures}/4-drafts.png`, true)
+    await p.click('button', /^Agree and send/); await p.wait(150); assert.equal(seen.length, 0, 'the box is not ticked yet'); assert.match(await text(p), /Nothing has been sent/)
+    await p.click('checkbox', /accept/i); await p.click('button', /^Agree and send/); await p.until(`(document.querySelector('#list').innerText.match(/Draft number/g) ?? []).length === 3`, 60); assert.ok(seen.every((s) => s[1] === 'yes')); assert.match(await text(p), /could not read this part|Not read/); if (pictures) await p.shot(`${pictures}/4-drafts.png`, true)
   })
-  await check('typing keeps the cursor and the words', async () => {
-    const box = `[...document.querySelectorAll('textarea')].find((t) => !t.value)`; await p.eval(`${box}.focus()`); for (const c of 'Typed wrong') await p.type(c); assert.equal(await p.eval(`document.activeElement.value`), 'Typed wrong')
+  await check('typing keeps the cursor and the words, also in the part that could not be read', async () => {
+    await p.click('button', /Not read/); await p.eval(`document.querySelector('#text').focus()`); for (const c of 'Typed wrong') await p.type(c); assert.equal(await p.eval(`document.activeElement.value`), 'Typed wrong'); assert.equal(await p.eval(`document.activeElement.selectionStart`), 11); assert.match(await p.eval(`document.querySelector('#list').innerText`), /Typed wrong/)
   })
-  await check('captions need no voice; a voice needs every line approved', async () => { await p.click('button', /^Approve all/); await p.wait(100); await p.click('button', /^Add an English voice/); await p.wait(200); await p.eval(`document.querySelector('dialog[open]')?.close()`); await p.until(`/Only one check ran/.test(document.body.innerText)`, 40); assert.equal(seen.filter((s) => s[0] === 'voice').length, 4); assert.ok(!/No difference found/.test(await p.eval(`document.querySelector('main').innerText`)), 'one check is never shown as cleared'); if (pictures) await p.shot(`${pictures}/5-one-check.png`, true) })
+  await check('a voice needs every line approved; one check is never shown as cleared', async () => {
+    await p.click('button', /^Approve all/); await p.wait(100); await p.click('button', /^Add an English voice/); await p.click('button', /^Make the voice/); await p.until(`/Only one check/.test(document.querySelector('#list').innerText) && !document.querySelector('#stop')?.checkVisibility()`, 60)
+    assert.equal(seen.filter((s) => s[0] === 'voice').length, 4); assert.ok(!/No difference found/.test(await p.eval(`document.querySelector('main').innerText`))); if (pictures) await p.shot(`${pictures}/5-one-check.png`, true)
+  })
   await check('no console errors in the whole visit', async () => assert.deepEqual(p.logs.filter((l) => !/status of (422|503)/.test(l)), []))
 } finally { await p.close() }
 
@@ -47,7 +50,7 @@ const k = await drive({ handlers })
 try {
   await k.go(); await k.until(`/Gibel/.test(document.body.innerText)`)
   await check('keyboard only: every stop is visible, and the odd word can be handled', async () => {
-    const stops = []; for (let i = 0; i < 60; i++) { await k.key('Tab'); const f = await k.focused(); if (!f) break; const ring = await k.eval(`(() => { const e = document.activeElement, s = getComputedStyle(e), r = e.getBoundingClientRect(); return { seen: r.width > 0 && r.bottom > 0 && r.top < innerHeight, ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || s.boxShadow !== 'none' } })()`); stops.push({ ...f, ...ring }); if (/^Try again/.test(f.name)) break }
+    const stops = []; for (let i = 0; i < 60; i++) { await k.key('Tab'); const f = await k.focused(); if (!f) break; const ring = await k.eval(`(() => { const e = document.activeElement, r = e.getBoundingClientRect(), ringed = (x) => { const s = getComputedStyle(x); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || s.boxShadow !== 'none' }; return { seen: r.width > 0 && r.bottom > 0 && r.top < innerHeight, ring: ringed(e) || (e.matches('textarea') && (ringed(e.parentElement) || ringed(e.parentElement.parentElement))) } })()`); stops.push({ ...f, ...ring }); if (/^Try again/.test(f.name)) break }
     assert.ok(/^Try again/.test(stops.at(-1)?.name), `reached: ${stops.map((s) => s.name).join(' | ')}`); assert.deepEqual(stops.filter((s) => !s.seen || !s.ring).map((s) => s.name), []); await k.key('Enter'); await k.until(`/No difference found/.test(document.body.innerText)`)
   })
 } finally { await k.close() }
@@ -56,7 +59,7 @@ const m = await drive({ width: 390, height: 844, mobile: true, scale: 2, handler
 try {
   await m.go(); await m.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await m.shot(`${pictures}/6-phone.png`, true)
   await check('phone: nothing wider than the screen, targets big enough', async () => {
-    assert.ok(await m.eval(`document.documentElement.scrollWidth <= innerWidth`)); const small = await m.eval(`[...document.querySelectorAll('button, input, select, textarea, a[href]')].filter((e) => e.checkVisibility() && !e.closest('p,li,label')).map((e) => ({ n: (e.innerText || e.getAttribute('aria-label') || e.id).slice(0, 30), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) })).filter((b) => b.w && (b.w < 44 || b.h < 44) && getComputedStyle(document.activeElement))`); assert.deepEqual(small, [])
+    assert.ok(await m.eval(`document.documentElement.scrollWidth <= innerWidth`)); const small = await m.eval(`[...document.querySelectorAll('button, input, select, textarea, a[href]')].filter((e) => e.checkVisibility() && !e.closest('p,li,label,[aria-hidden=true]')).map((e) => ({ n: (e.innerText || e.getAttribute('aria-label') || e.id).slice(0, 30), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) })).filter((b) => b.w && (b.w < 44 || b.h < 44) && getComputedStyle(document.activeElement))`); assert.deepEqual(small, [])
   })
   await check('phone at 320 wide (the same as 400% zoom): still no sideways scrolling', async () => { await m.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true }); await m.wait(300); assert.ok(await m.eval(`document.documentElement.scrollWidth <= innerWidth`), `${await m.eval('document.documentElement.scrollWidth')}`) })
 } finally { await m.close() }

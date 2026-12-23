@@ -78,3 +78,7 @@ test('the same number of something else is a different thing', () => {
   assert.equal(verdict(compare('Pay 5 dollars.', ['Pay 5 euros.', 'Pay five euros.'])), 'different'); assert.equal(verdict(compare('It rose 5%.', ['It rose 5 dollars.', 'It rose $5.'])), 'different')
   assert.equal(verdict(compare('Pay $5.', ['Pay five dollars.', 'Pay 5 dollars.'])), 'none'); assert.equal(verdict(compare('It weighs 5 lbs.', ['It weighs five pounds.', 'It weighs 5 pounds.'])), 'none')
 })
+test('of two readings with the same words, the one spelled like the approved line is shown', () => {
+  const a = 'People now write, never close to a sharpener.', near = 'People now write never close to a sharpen', exact = 'People now write. Never close to a sharpener.'
+  assert.equal(compare(a, [near, exact]).said, exact); assert.equal(compare(a, [exact, near]).said, exact)
+})

@@ -69,7 +69,8 @@ function oneCheck(A, reading) {
   const as = A.map((u, i) => (by[i] && u.kind === 'word' && by[i].kind === 'word' && (u.key[0] !== by[i].key[0] || alike(u.key, by[i].key) < 0.8) ? by[i].text : null))
   // Words the voice put in on its own. Next to a missed word they are what was said instead of it, so they are not counted twice.
   const instead = new Set(near.flatMap((gap, i) => (gap && !heard[i] ? gap : [])))
-  return { text, heard, near, as, added: B.filter((u) => !used.has(u) && (NEGATIVE.test(u.key) || (matters(u) && !instead.has(u)))) }
+  const respelled = A.filter((u, i) => by[i] && by[i].key !== u.key).length
+  return { text, heard, near, as, respelled, added: B.filter((u) => !used.has(u) && (NEGATIVE.test(u.key) || (matters(u) && !instead.has(u)))) }
 }
 /** The words in `gap` that say `x`: the same letters if there are any, otherwise the closest sound. */
 function matches(gap, x, sound) {
@@ -95,7 +96,7 @@ export function compare(approved, readings) {
   const A = units(approved), R = readings.filter((t) => t?.trim()).map((t) => oneCheck(A, t))
   if (!R.length) return { checks: 0, different: [], small: [], said: '', saidMarks: [], other: null }
   const misses = (r) => A.filter((u, i) => matters(u) && !r.heard[i]).length + r.added.length
-  const order = [...R].sort((a, b) => misses(a) - misses(b)), best = order[0], different = []
+  const order = [...R].sort((a, b) => misses(a) - misses(b) || a.respelled - b.respelled), best = order[0], different = []
   A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) different.push({ text: u.text, start: u.start, end: u.end, kind: u.kind, instead: (best.near[i] ?? []).map((w) => w.text).join(' ') }) })
   const lost = (i) => R.every((r) => !r.heard[i]), extra = (r) => r.added.filter((w) => !(NEGATIVE.test(w.key) && different.some((d) => NEGATIVE.test(d.text.toLowerCase()))))
   const addedByAll = R.every((r) => extra(r).length)
