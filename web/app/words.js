@@ -1,0 +1,55 @@
+/** Every sentence the page can say. Kept in one place so none of them promises more than the checks can do. */
+export const NAME = 'Readover'
+export const TAGLINE = 'Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.'
+
+export const VERDICT = {
+  none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote the English you approved.' },
+  small: { short: 'Small difference', long: 'Every important word matches. A little word or a spelling differs.' },
+  'two-ways': { short: 'The checks disagree', long: 'One check wrote the English you approved. The other wrote something else.' },
+  different: { short: 'Different word', long: 'Neither check wrote this word.' },
+  'one-check': { short: 'Only one check ran', long: 'The second check could not run, so this line is not cleared.' },
+  unchecked: { short: 'Not checked', long: 'Neither check could run on this line.' },
+}
+
+/** What to say when something did not work: what happened, then what to do. */
+export const PROBLEM = {
+  not_agreed: 'Please read and accept the notice first. Nothing has been sent.',
+  not_approved: 'Approve every line first. Only English you approved is given a voice.',
+  not_a_video: 'This file has no picture we can open. Try an MP4, MOV or WebM video.',
+  cannot_open: 'This browser cannot open that video format. Try an MP4, or use Chrome or Edge.',
+  old_browser: 'This browser cannot edit video. Try a current version of Chrome, Edge or Safari.',
+  film_too_long: 'This video is longer than 2 minutes. Try a shorter part.',
+  film_too_big: 'This file is larger than 500 MB. Export a smaller copy and try again.',
+  no_signing_found: 'We could not tell where your signing starts and stops. Mark your sentences on the timeline.',
+  no_sound_encoder: 'This browser cannot put a voice inside a video. You can still download the voice and the captions.',
+  unreadable: 'Sign-Speak could not read this part. Watch it, then type the English or read it again.',
+  unsupported_media: 'Sign-Speak could not open this part. Type the English, or try another recording.',
+  too_slow: 'Reading this part took too long. Read it again, or type the English.',
+  too_large: 'This part is too large to send. End the sentence earlier.',
+  too_long: 'This part is too long to read in one go. End the sentence earlier.',
+  rate_limited: 'You have used a lot in a short time. Please wait a few minutes.',
+  daily_limit: 'The shared limit for this site is used up for now. The recorded example still works.',
+  out_of_credit: 'The shared credit for this site is used up. The recorded example still works.',
+  closed: 'Live use is switched off right now. The recorded example still works.',
+  busy: 'Sign-Speak is busy. Try again in a moment.',
+  no_second_check: 'The second check could not connect. Lines with one check are not cleared.',
+  network: 'The connection dropped. Check your network and try again.',
+  unavailable: 'Sign-Speak did not answer. Try again in a moment.',
+}
+export const problem = (code) => PROBLEM[code] ?? PROBLEM.unavailable
+export const EMPTY = 'Sign-Speak found no signing in this part. Type the English, or change where the sentence starts and ends.'
+export const NONE_BETTER = 'No new take passed both checks. Change the wording, or keep this one.'
+export const LIMITS = 'This checks words and timing. It cannot judge tone, and two checks can miss the same mistake.'
+
+/** The notice before anything leaves the page. */
+export const NOTICE = {
+  title: 'Before anything is sent',
+  film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. Each piece is deleted there after reading.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
+  example: ['The four approved English lines go to Sign-Speak to be voiced and checked. No video is sent.'],
+  both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone.'],
+  tick: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy. Everyone in the video agreed to this, and nobody in it is under 13.',
+  tickExample: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy.',
+  eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
+}
+export const seconds = (s) => `${s.toFixed(1)} s`
+export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`

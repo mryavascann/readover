@@ -1,0 +1,33 @@
+/** Plays the film with the voice laid under it. Nothing plays until someone presses play. */
+export function createPlayer(video, studio, onTime = () => {}) {
+  let audio, node = null, voiceOn = true, stopAt = null, made = null, key = '', frame = 0
+  const signature = (s) => s.lines.map((l) => l.placed?.voice?.parts.map((p) => `${p.at}:${p.from}:${p.to}`).join() + (l.take?.recorded ?? '')).join('|')
+
+  /** The whole voice as one sound, rebuilt only when a line or its place changed. */
+  async function voice() {
+    const now = signature(studio.state); if (now !== key) { key = now; made = studio.state.lines.some((l) => l.placed?.voice) ? await studio.sound() : null }
+    return made
+  }
+  const silence = () => { try { node?.stop() } catch {} node = null }
+  async function sing() {
+    silence(); if (!voiceOn || video.paused) return
+    const buffer = await voice(); if (!buffer || video.paused || !voiceOn) return
+    audio ??= new AudioContext(); await audio.resume(); silence()
+    if (video.currentTime >= buffer.duration) return
+    node = audio.createBufferSource(); node.buffer = buffer; node.connect(audio.destination); node.start(0, video.currentTime)
+  }
+  const tick = () => { onTime(video.currentTime, !video.paused); if (stopAt !== null && video.currentTime >= stopAt) { stopAt = null; video.pause() } if (!video.paused) frame = requestAnimationFrame(tick) }
+  video.muted = true // the film's own sound is never part of this
+  for (const e of ['playing', 'seeked']) video.addEventListener(e, sing)
+  for (const e of ['pause', 'seeking', 'waiting', 'ended']) video.addEventListener(e, silence)
+  for (const e of ['play', 'seeked', 'pause', 'loadeddata']) video.addEventListener(e, () => { cancelAnimationFrame(frame); tick() })
+  return {
+    /** Plays from the current place, or just one stretch. */
+    async play(from, to = null) { await voice().catch(() => null); if (from !== undefined) video.currentTime = from; stopAt = to; return video.play().catch(() => {}) },
+    pause() { stopAt = null; video.pause() },
+    seek(t) { stopAt = null; video.currentTime = Math.max(0, Math.min(t, video.duration || t)) },
+    get voiceOn() { return voiceOn },
+    setVoice(on) { voiceOn = on; if (on) sing(); else silence() },
+    get playing() { return !video.paused },
+  }
+}

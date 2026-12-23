@@ -8,7 +8,7 @@ test('serves the site with its security headers, ranges, and nothing outside it'
   const s = await createDevServer({ handler: async () => Response.json({ ok: 1 }) }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); const { port } = s.address(), f = new URL('../web/_t.txt', import.meta.url)
   await writeFile(f, '0123456789')
   try {
-    const a = await get(port, '/_t.txt'); assert.equal(a.status, 200); assert.match(a.headers['content-security-policy'], /frame-ancestors 'none'/); assert.match(a.headers['permissions-policy'], /camera=\(self\)/)
+    const a = await get(port, '/_t.txt'); assert.equal(a.status, 200); assert.match(a.headers['content-security-policy'], /frame-ancestors 'none'/); assert.match(a.headers['permissions-policy'], /camera=\(\)/)
     const b = await get(port, '/_t.txt', { range: 'bytes=2-4' }); assert.equal(b.status, 206); assert.equal(b.body, '234')
     for (const p of ['/../package.json', '/%2e%2e/package.json', '/..%5cpackage.json', '/none']) assert.equal((await get(port, p)).status, 404, p)
     assert.equal((await get(port, '/api/session')).body, '{"ok":1}')
