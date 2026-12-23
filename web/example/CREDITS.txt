@@ -8,5 +8,5 @@ line-*.mp3
   Synthetic English voice made with the Sign-Speak API on 23 December 2026. It is not the signer's voice.
   Both checks of each line were recorded the same day. The live check was then recorded once more on the same four sound files, with commit 73e5635: before that, this page sent nothing after the last sound, and the service could not finish the last line.
   Line 4 shows that later recording. Lines 1 to 3 keep the first one.
-  Live speech-to-text can write the same sound differently from one run to the next. The example shows the first recording of line 3, "Gibel". In six later runs it came out as "Gipel" three times, heard on its own, and as "People" three times, heard together with the other lines.
+  Live speech-to-text can write the same sound differently from one run to the next. The example shows the first recording of line 3, "Gibel". In the six later runs that were written down it came out as "Gipel" three times, heard on its own, and as "People" three times, heard together with the other lines.
 pencil.mp4, any film exported from it, and the sentences stay under CC BY-SA 4.0.
