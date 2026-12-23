@@ -98,7 +98,7 @@ try {
 } finally { await t.close() }
 
 const j = await fakes({ two: false }), u = await drive({ handlers: j.handlers, inject: j.inject })
-try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run it live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^0:16 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /Only one check ran[\s\S]*One check wrote “Gi” for “People”/); await u.click('button', /^Play 0:16/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
+try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run it live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^0:16 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /Only one check ran[\s\S]*The check wrote “Gi” for “People”/); await u.click('button', /^Play 0:16/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
 
 const w = await drive({ handlers: f.handlers })
 try {
