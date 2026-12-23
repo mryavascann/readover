@@ -28,10 +28,26 @@ const said = (a, ...r) => words.differs(compare(a, r), a)
 test('what differs is said word by word, big or small, and never as an empty quote', () => {
   const a = 'We signed the lease on Monday.'
   assert.equal(said(a, 'We signed the least on Monday.', 'We signed the least on Monday.'), '“lease” came out as “least”.')
-  const ends = said(a, 'signed the lease on Monday.', 'We signed the lease on.'); assert.ok(!/“”/.test(ends), ends); assert.match(ends, /One check did not write “Monday”/)
+  const ends = said(a, 'signed the lease on Monday.', 'We signed the lease on.'); assert.ok(!/“”/.test(ends), ends); assert.match(ends, /The other check did not write “Monday”/)
   for (const [x, y] of [['We signed', 'signed the lease on Monday.'], ['We signed the lease', 'the lease on Monday.'], ['', a], ['on Monday.', 'We signed']]) for (const r of [[x, y], [y, x]]) assert.ok(!/“”|added “/.test(said(a, ...r)), said(a, ...r))
   assert.equal(said(a, a, ''), 'One check wrote nothing.'); assert.equal(said(a, '', ''), 'Neither check wrote anything.')
   assert.match(said('People love the sharpener.', 'Gibel love the sharpen.', 'Gibel love the sharpener.'), /“People” came out as “Gibel”.*One check wrote “sharpen” for “sharpener”/)
+})
+test('what one check missed in two places is one sentence, and the other check is called the other', () => {
+  const a = 'One can only wonder what it will become when something newer comes along.', b = 'One can only wonder what it will become.'
+  assert.equal(said(a, a, b), 'One check did not write “when something newer comes along”.')
+  assert.equal(said('Send the blue form to Anna before the meeting.', 'Send the form to Anna before the meeting.', 'Send the blue form before the meeting.'), 'One check did not write “blue”. The other check did not write “to Anna”.')
+  assert.equal(said('Bring water and bread for the children.', 'Bring water and bread for the children.', 'Bring and bread for the.'), 'One check did not write “water” or “children”.')
+  assert.equal(said('Bring water and bread for the children.', 'Bring water and bread for the children.', 'Bring wine and bread for the chickens.'), 'One check wrote “wine” for “water” and “chickens” for “children”.')
+})
+test('next to a box that shows one reading, the sentence below names the other check', () => {
+  const line = (text, ...read) => words.differs(compare(text, read), text, '', true), a = 'People like it, close to a sharpener.'
+  assert.equal(line(a, a, 'People like it, close to a sharpen.'), 'The other check wrote “sharpen” for “sharpener”.')
+  assert.equal(line('Send the blue form to Anna before the meeting.', 'Send the form to Anna before the meeting.', 'Send the blue form before the meeting.'), 'One check did not write “blue”. The other check did not write “to Anna”.')
+  assert.equal(line(a, a, ''), 'The other check wrote nothing.'); assert.equal(line(a, 'People like it, close to a sharpen.'), 'One check wrote “sharpen” for “sharpener”.')
+  assert.equal(line('We sold red cups and nine green lamps today.', 'We sold red cups and nine green lamps today.', 'We bought blue cups and five green doors today.'), 'The other check differs in 3 places.')
+  assert.equal(line('We sold red cups and nine green lamps today.', 'We sold red cups and nine green doors.', 'We bought blue cups and nine green lamps today.'), 'One check wrote “doors” for “lamps today”. The other check wrote “bought blue” for “sold red”.')
+  assert.equal(line('We sold red cups and nine green lamps today.', 'We sold red cups and nine green doors today.', 'We bought blue cups and five green lamps today.'), 'The checks differ in 3 places.')
 })
 test('the short form says what neither check wrote; the rest is told where the line is opened', () => {
   const brief = (a, ...r) => words.brief(compare(a, r), a), a = 'People love the sharpener.'

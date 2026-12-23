@@ -1,4 +1,4 @@
-import { changes } from '../check/heard.js'
+import { changes, ofOne, onlyOne } from '../check/heard.js'
 
 /** Every sentence the page can say. Kept in one place so none of them promises more than the checks can do. */
 export const NAME = 'Readover'
@@ -74,12 +74,12 @@ const cameOut = (d) => (!d.text ? `“${d.instead}” was added.` : d.instead ? 
 /** The same, when only one check wrote it that way. */
 const byOne = (d) => (!d.text ? `One check added “${d.instead}”.` : d.instead ? `One check wrote “${d.instead}” for “${d.text}”.` : `One check did not write “${d.text}”.`)
 /** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */
-export function differs(r, text, then = '') {
+export function differs(r, text, then = '', shown = false) {
   if (r.empty && r.empty === r.checks) return [r.checks > 1 ? 'Neither check wrote anything.' : 'The check wrote nothing.', then].filter(Boolean).join(' ')
-  const blank = r.empty ? ['One check wrote nothing.'] : [], alone = changes({ different: r.split }, text), minor = r.empty ? [] : r.small.map((d) => (d.by < 2 ? byOne(d) : cameOut(d)))
-  if (!r.different.length && alone.length > 2) return [`One check differs in ${alone.length + minor.length} places.`, then].filter(Boolean).join(' ')
-  const main = changes(r, text).map(r.checks > 1 ? cameOut : byOne), rest = [...blank, ...alone.map(byOne), ...minor], shown = Math.max(0, 3 - main.length), left = Math.max(0, main.length - 3) + Math.max(0, rest.length - shown)
-  return [...main.slice(0, 3), main.length ? then : '', ...rest.slice(0, shown), left ? `${count(left, 'more word')} ${left === 1 ? 'differs' : 'differ'}.` : '', main.length ? '' : then].filter(Boolean).join(' ')
+  const blank = r.empty ? [`${shown ? 'The other' : 'One'} check wrote nothing.`] : [], alone = r.empty ? changes({ different: r.split }, text) : ofOne(r, text), minor = r.empty ? [] : r.small.filter((d) => d.check == null).map((d) => (d.by < 2 ? byOne(d) : cameOut(d)))
+  if (!r.different.length && changes({ different: r.split }, text).length > 2) return [`${new Set(alone.map((d) => d.check)).size > 1 ? 'The checks differ' : shown && alone[0].check ? 'The other check differs' : 'One check differs'} in ${alone.length + minor.length} places.`, then].filter(Boolean).join(' ')
+  const main = changes(r, text).map(r.checks > 1 ? cameOut : byOne), room = Math.max(0, 3 - main.length), one = alone.slice(0, room), small = minor.slice(0, room - one.length), left = Math.max(0, main.length - 3) + alone.length - one.length + minor.length - small.length
+  return [...main.slice(0, 3), main.length ? then : '', ...blank, ...onlyOne(one, (w) => `“${w}”`, shown), ...small, left ? `${count(left, 'more word')} ${left === 1 ? 'differs' : 'differ'}.` : '', main.length ? '' : then].filter(Boolean).join(' ')
 }
 /** The same for the list and under the film: only what neither check wrote. The rest is told where the line is opened. */
 export function brief(r, text) {

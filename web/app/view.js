@@ -43,7 +43,7 @@ function standing(l, s) {
   if (l.busy === 'voicing') return { short: 'Making the voice', long: 'The first check runs right after it.' }
   if (l.busy === 'checking') return { short: 'One check done', long: 'The second check is running.' }
   if (l.busy === 'trying') return { short: 'Trying the voice again', long: l.tried.length ? `${count(l.tried.length, 'try', 'tries')} so far.` : 'Same English, same voice, said again.' }
-  if (l.take) { const v = words.VERDICT[l.take.verdict], at = l.take.result; return { bars: l.take.verdict, short: v.short, long: l.kept ? [differs(at, l.text), 'You kept this voice.'].filter(Boolean).join(' ') : differs(at, l.text, l.noneBetter ? words.noneBetter(l.take.verdict) : v.long) } }
+  if (l.take) { const v = words.VERDICT[l.take.verdict], at = l.take.result; return { bars: l.take.verdict, short: v.short, long: l.kept ? [differs(at, l.text, '', true), 'You kept this voice.'].filter(Boolean).join(' ') : differs(at, l.text, l.noneBetter ? words.noneBetter(l.take.verdict) : v.long, true) } }
   if (l.read === 'waiting') return { short: 'Waiting to be read', long: 'Other parts are being read first.' }
   if (l.read === 'reading') return { short: 'Being read', long: `Sign-Speak is reading this part. ${clock((Date.now() - l.since) / 1000)} so far.` }
   if (l.approved) return l.unsaid ? { short: 'No voice for this line', long: words.problem(l.unsaid) } : { short: 'Approved', long: 'Ready for captions, or for a voice.' }
@@ -202,9 +202,9 @@ export function createView(studio, act) {
     show($('pair'), !mark); show($('said-box'), t && r.checks)
     const text = $('text'); if (text.value !== l.text) text.value = l.text
     text.placeholder = 'Type the English for this part.'
-    put($('mine-label'), l.approved ? (s.source === 'example' && l.take?.taped ? 'Approved English' : 'You approved') : l.text && l.text === l.draft ? 'Sign-Speak’s draft' : 'Your English')
+    put($('mine-label'), l.approved ? (s.source === 'example' && l.take?.taped ? 'Approved English' : 'You approved') : l.text && l.text === l.draft ? 'Draft by Sign-Speak’s IRIS 5' : 'Your English')
     fill($('ghost'), JSON.stringify([l.text, r?.different, r?.small, r?.split]), () => { const i = document.createElement('i'); marked(i, `${l.text || text.placeholder} `, [...(r ? changes(r, l.text) : []), ...[...(r?.small ?? []), ...(r ? changes({ different: r.split }, l.text) : [])].map((m) => ({ ...m, kind: 'faint' }))]); return i.childNodes })
-    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.other != null ? 'One check wrote' : 'The voice said')
+    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.other != null || r?.small.some((d) => d.by < r.checks) ? 'One speech-to-text check wrote' : 'The voice said')
     if (t) fill($('said'), JSON.stringify([r.said, r.saidMarks]), () => { const i = document.createElement('i'); marked(i, heardIn(r), joined(r.saidMarks, r.said)); return i.childNodes })
 
     show($('approve'), !mark && !(t && l.approved) && !l.busy); $('approve').className = `btn${l.approved ? '' : ' solid'}`; put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
@@ -253,7 +253,7 @@ export function createView(studio, act) {
       if (box.children[i] !== row.li) box.insertBefore(row.li, box.children[i] ?? null)
     })
     const rest = unread(s.lines).length
-    put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? `The example, ${s.lines.some((l) => l.readNow) ? 'voiced and read live' : 'voiced live'}` : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
+    put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? `The example, ${s.lines.some((l) => l.readNow) ? 'voiced and read live' : 'voiced live'}, in the ${words.voiceName(s.voice)} voice` : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
     show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
     show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
   }
@@ -412,7 +412,7 @@ export function createView(studio, act) {
 
   let over = 0
   const holds = (e) => e.dataTransfer?.types.includes('Files')
-  addEventListener('dragenter', (e) => { if (holds(e)) { over++; put($('drop-text'), state.busy ? words.DROP.busy : words.DROP.free); show($('drophint'), true) } }); addEventListener('dragleave', (e) => { if (holds(e) && --over <= 0) { over = 0; show($('drophint'), false) } })
+  addEventListener('dragenter', (e) => { if (holds(e) && !document.querySelector('dialog[open]')) { over++; put($('drop-text'), state.busy ? words.DROP.busy : words.DROP.free); show($('drophint'), true) } }); addEventListener('dragleave', (e) => { if (holds(e) && --over <= 0) { over = 0; show($('drophint'), false) } })
   addEventListener('dragover', (e) => { if (holds(e)) e.preventDefault() }); addEventListener('drop', (e) => { if (!holds(e)) return; e.preventDefault(); over = 0; show($('drophint'), false); if (document.querySelector('dialog[open]')) return; // the answer is about the film that is open
     if (state.busy) return say(`${words.DROP.busy}.`, ACT); const f = e.dataTransfer.files[0]; if (f) act.own(f) })
 

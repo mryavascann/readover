@@ -234,10 +234,10 @@ function compareFlat(approved, readings) {
   A.forEach((u, i) => {
     if (lost(i) || renamed(i) || R.some((r) => alone(r, i))) return
     const by = R.filter((r) => at(r, i).level === 1 || at(r, i).note || at(r, i).cut); if (!by.length) return
-    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), ...(x.note?.spot && { ...x.note.spot, text: approved.slice(x.note.spot.start, x.note.spot.end) }), instead: x.note?.text ?? wrote(x.near), by: by.length, form: by.every((r) => at(r, i).cut || (at(r, i).note && at(r, i).note.how !== 'like')) }, last = small.at(-1); delete entry.kind
-    if (last && !x.note && last.instead === entry.instead && last.by === entry.by && !approved.slice(last.end, entry.start).trim()) Object.assign(last, { end: entry.end, text: approved.slice(last.start, entry.end) }); else if (last && last.start === entry.start && last.end === entry.end && last.by === entry.by && last.instead !== entry.instead) last.instead += ` ${entry.instead}`; else small.push(entry)
+    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), ...(x.note?.spot && { ...x.note.spot, text: approved.slice(x.note.spot.start, x.note.spot.end) }), instead: x.note?.text ?? wrote(x.near), by: by.length, ...(by.length < R.length && { check: order.indexOf(by[0]) }), form: by.every((r) => at(r, i).cut || (at(r, i).note && at(r, i).note.how !== 'like')) }, last = small.at(-1); delete entry.kind
+    if (last && !x.note && last.instead === entry.instead && last.by === entry.by && last.check === entry.check && !approved.slice(last.end, entry.start).trim()) Object.assign(last, { end: entry.end, text: approved.slice(last.start, entry.end) }); else if (last && last.start === entry.start && last.end === entry.end && last.by === entry.by && last.instead !== entry.instead) last.instead += ` ${entry.instead}`; else small.push(entry)
   })
-  for (const w of R.flatMap((r) => r.little)) if (!small.some((d) => !d.text && d.instead.toLowerCase() === w.text.toLowerCase())) small.push({ ...end, instead: w.text, form: false, by: R.filter((r) => r.little.some((x) => x.key === w.key)).length })
+  for (const w of R.flatMap((r) => r.little)) if (!small.some((d) => !d.text && d.instead.toLowerCase() === w.text.toLowerCase())) small.push({ ...end, instead: w.text, form: false, by: R.filter((r) => r.little.some((x) => x.key === w.key)).length, ...(R.length > 1 && !R.every((r) => r.little.some((x) => x.key === w.key)) && { check: order.findIndex((r) => r.little.some((x) => x.key === w.key)) }) })
   const other = order.length > 1 && order.some(odd) ? order[1] : null
   const split = other ? order.flatMap((r, check) => { if (!r.text) return []; const changed = A.flatMap((u, i) => (alone(r, i) && !(i && A[i - 1].start === u.start && alone(r, i - 1)) ? [{ text: u.text, start: u.start, end: u.end, instead: wrote(at(r, i).near), ...(at(r, i).over && { ...at(r, i).over, text: approved.slice(at(r, i).over.start, at(r, i).over.end) }), check }] : [])); return [...changed, ...(addedByAll ? [] : extra(r).filter((w) => !told([w], [...changed, ...different])).map((w) => ({ ...end, instead: w.text, check })))] }) : []
   return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, other: other?.text ?? null, otherMarks: other ? wrongIn(other) : [], split }
@@ -248,6 +248,18 @@ export function changes({ different }, text) {
   const out = []
   for (const d of different) { const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && d.start >= last.end && !/[\p{L}\d]/u.test(text.slice(last.end, d.start))) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
   return out
+}
+
+/** What only one of two checks wrote another way, big and small, in the order of the text. */
+export const ofOne = (r, text) => changes({ different: [...r.split, ...r.small.filter((d) => d.check != null)].sort((a, b) => a.check - b.check || a.start - b.start) }, text)
+/** The same in words: one sentence for each check, so that two places never read as two checks. `quote` puts the marks around a word. `shown`: the first check’s reading stands right above, so the second one is "the other". */
+export function onlyOne(alone, quote, shown = false) {
+  const and = (list, word = 'and') => (list.length > 1 ? `${list.slice(0, -1).join(', ')} ${word} ${list.at(-1)}` : list[0]), which = [...new Set(alone.map((d) => d.check))]
+  return which.map((check, n) => {
+    const of = alone.filter((d) => d.check === check), lost = of.filter((d) => d.text && !d.instead), other = of.filter((d) => d.text && d.instead), more = of.filter((d) => !d.text)
+    const parts = [lost.length && `did not write ${and(lost.map((d) => quote(d.text)), 'or')}`, other.length && `wrote ${and(other.map((d) => `${quote(d.instead)} for ${quote(d.text)}`))}`, more.length && `added ${and(more.map((d) => quote(d.instead)))}`].filter(Boolean)
+    return `${n || (shown && check) ? 'The other check' : 'One check'} ${and(parts)}.`
+  })
 }
 
 /** One word for the state of a line. "none" is only given when two separate checks both wrote every word that was approved. */

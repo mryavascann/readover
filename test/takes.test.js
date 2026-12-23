@@ -63,9 +63,15 @@ test('a new take in which even one check wrote another little word or another na
 test('the text file also says what only one check wrote, next to the words neither wrote', async () => {
   const { compare, verdict } = await import('../web/check/heard.js'), text = 'People now write, never having to come close to a sharpener.', recorded = 'Gibel now write. Never having to come close to a sharpener.', live = 'Gi now write, never happened to come close to a sharpen', result = compare(text, [recorded, live])
   const out = report([{ start: 0, end: 4, text, take: { approved: text, say: text, recorded, live, verdict: verdict(result), result }, quiet: [] }], { title: 'a', when: 'b' })
-  assert.match(out, /Different words\. "People" was heard as "Gibel"\. One check wrote "happened" for "having"\. One check wrote "sharpen" for "sharpener"\./)
+  assert.match(out, /Different words\. "People" was heard as "Gibel"\. One check wrote "happened" for "having" and "sharpen" for "sharpener"\./)
+})
+test('the text file tells a word that was not written from the word "nothing"', async () => {
+  const { compare, verdict } = await import('../web/check/heard.js'), of = (text, a, b) => { const result = compare(text, [a, b]); return report([{ start: 0, end: 3, text, take: { approved: text, say: text, recorded: a, live: b, result, verdict: verdict(result) }, quiet: [] }], { title: 'x', when: 'y' }) }
+  const gone = of('We do not agree.', 'We do agree.', 'We do agree.'); assert.match(gone, /Neither check wrote "not"\./); assert.doesNotMatch(gone, /"nothing"/)
+  assert.match(of('We want something.', 'We want nothing.', 'We want nothing.'), /"something" was heard as "nothing"\./)
+  const more = of('We agree.', 'We never agree.', 'We never agree.'); assert.match(more, /Both checks added "never"\./); assert.doesNotMatch(more, /"nothing"/)
 })
 test('the text file says neighbouring words as one change, and which voice was kept by choice', () => {
   const text = 'When something newer comes along, we change.', result = compare(text, [text, 'When we change.']), t = { approved: text, say: text, recorded: text, live: 'When we change.', result, verdict: verdict(result) }
-  const out = report([{ start: 0, end: 3, text, approved: true, kept: true, take: t }], { title: 'x', when: 'y' }); assert.match(out, /One check wrote "nothing" for "something newer comes along"/); assert.match(out, /kept by choice/)
+  const out = report([{ start: 0, end: 3, text, approved: true, kept: true, take: t }], { title: 'x', when: 'y' }); assert.match(out, /One check did not write "something newer comes along"/); assert.doesNotMatch(out, /"nothing"/); assert.match(out, /kept by choice/)
 })
