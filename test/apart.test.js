@@ -30,3 +30,20 @@ test('a check that wrote nothing never hides what the other wrote', () => {
 test('one check on its own is told in one sentence', () => {
   assert.equal(told('We signed the lease on Monday.', 'We sign the least on.', null).page, 'The check did not write “Monday” and wrote “sign” for “signed” and “least” for “lease”.')
 })
+test('a word is told with what stood in its own place, also when one check had the next word wrong too', () => {
+  const m = told('My friend Maria teaches math.', 'My friend Mario teaches math.', 'My friend Marie reaches math.'); assert.equal(m.page, '“Maria” came out as “Mario” or “Marie”. The other check wrote “reaches” for “teaches”.'); assert.match(m.file, /"Maria" came out as "Mario" or "Marie"\. One check wrote "reaches" for "teaches"\.$/)
+  const turned = told('My friend Maria teaches math.', 'My friend Marie reaches math.', 'My friend Mario teaches math.'); assert.equal(turned.page, m.page)
+  const long = told('My friend Maria teaches math.', 'My friend Mario teaches math.', 'My friend Marie she reaches math.'); assert.doesNotMatch(long.page, /for “teaches”.*Marie|Marie[^”]*reaches/)
+  assert.equal(told('Bring the old house key.', 'Bring the gold mouse key.', 'Bring the gold mouse key.').page, '“old house” came out as “gold mouse”.')
+})
+test('a name is told as each check wrote it, also when only one of them wrote another name', () => {
+  const s = told('Dr. Alvarez called.', 'Dr. Alvaro called.', 'Dr. Elvis called.'); assert.equal(s.v, 'two-ways'); assert.equal(s.page, 'One check wrote “Alvaro” for “Alvarez”. The other check wrote “Elvis” for “Alvarez”.')
+})
+test('a date that could be a part is told whole', () => {
+  assert.equal(told('The fair is 3/4.', 'The fair is March 4th.', 'The fair is March 4th.').page, '“3/4” came out as “March 4th”.')
+  assert.match(told('The fair is March 4th.', 'The fair is 3/4.', 'The fair is 3/4.').page, /^(“March 4th” came out as “3\/4”\.)?$/)
+})
+test('two checks that both wrote nothing leave one box', () => assert.deepEqual(told('Here you are.', '', '').boxes, ['', null]))
+test('words that were added in two places are told without the approved words between them', () => {
+  assert.equal(told('The box is red.', 'The old box is red now.', 'The old box is red now.').page, '“old … now” was added.'); assert.equal(told('The box is red.', 'The heavy old box is red.', 'The heavy old box is red.').page, '“heavy old” was added.')
+})

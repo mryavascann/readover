@@ -24,7 +24,7 @@ const undecided = (l) => ['different', 'two-ways'].includes(l?.take?.verdict) &&
 const DECIDE = ['different', 'two-ways', 'one-check'], KNOWN = ['waiting', 'reading', 'failed', 'empty']
 const LEAST = 12 // pixels for one second of film, so the shortest quiet part is still 24 wide; a longer film slides sideways inside its own box
 
-const heardIn = (r) => r.said || (r.checks ? 'The checks wrote nothing.' : 'No check ran.')
+const heardIn = (r) => r.said || (r.checks > 1 ? 'Both checks wrote nothing.' : r.checks ? 'It wrote nothing.' : 'No check ran.')
 /** Two bars, one for each check. A hole is a word that check did not write; an outline is a check that did not run. */
 const BARS = { none: ['full', 'full'], small: ['nick', 'nick'], 'two-ways': ['full', 'hole'], different: ['hole', 'hole'], 'one-check': ['full', 'out'], unchecked: ['out', 'out'] }
 function icon(kind) {

@@ -133,6 +133,18 @@ export function mend(text, approved = '') {
 }
 
 /** Lines up one reading with the approved words. `level`: 0 the word is there, 1 a little word is not, 2 a word that matters is not. `note`: it is there, but written another way. */
+/** Which of the words written in place of `missed` stands for which: "Maria teaches" and "Marie reaches". In order, and by sound. */
+function share(missed, gap) {
+  if (missed.length * gap.length > 200) return null
+  const done = new Map(), best = (m, g) => {
+    if (m === missed.length) return { score: g === gap.length ? 0 : -Infinity, parts: [] }
+    const id = m * 1000 + g; if (done.has(id)) return done.get(id)
+    let top = { score: -Infinity, parts: [] }
+    for (let size = 0; size <= gap.length - g; size++) { const rest = best(m + 1, g + size), like = size ? alike(missed[m].sound || missed[m].key, soundOf(joined(gap.slice(g, g + size)))) : 0, score = rest.score + like - 0.2 * Math.abs(size - 1); if (score > top.score) top = { score, parts: [gap.slice(g, g + size), ...rest.parts] } }
+    done.set(id, top); return top
+  }
+  return best(0, 0).parts
+}
 function oneCheck(approved, reading) {
   const text = mend(reading, approved), A = units(approved, text), B = units(text, approved); if (B.length) B.at(-1).last = true
   const place = align(A, B), how = place.map((p, i) => (p < 0 ? null : stand(A[i], B[p]))), there = how.map((h) => h && h !== 'cut'), used = new Set(place.map((p) => B[p]))
@@ -142,6 +154,8 @@ function oneCheck(approved, reading) {
     const w = B[place[i]], after = B[place[i] + 1]; if (note[i]?.how !== 'near' || w.key !== u.key) return
     if (w.owns && !u.owns && /^(?:is|has)$/.test(A[i + 1]?.key ?? '') && !there[i + 1]) { there[i + 1] = true; note[i] = null } else if (u.owns && !w.owns && /^(?:is|has)$/.test(after?.key ?? '') && !used.has(after)) { used.add(after); note[i] = null }
   })
+  // "3/4" and "March 4th", where it could be a part too: one thing, told whole
+  A.forEach((u, i) => { const w = B[place[i]], day = B[place[i + 1]]; if (note[i] && (u.guess || w.guess) && there[i + 1] && !note[i + 1] && place[i + 1] === place[i] + 1) note[i] = { ...note[i], to: i + 1, text: text.slice(w.start, day.end), end: day.end } })
   // "1/2 tablet" and "half a tablet"
   A.forEach((u, i) => { const w = B[place[i]], after = B[place[i] + 1]; if (!w || !there[i] || u.kind === w.kind || ![u.key, w.key].includes('half')) return; if (/^an?$/.test(A[i + 1]?.key ?? '')) there[i + 1] = true; if (/^an?$/.test(after?.key ?? '')) used.add(after) })
   for (let i = 0; i < A.length; i++) {
@@ -172,7 +186,7 @@ function oneCheck(approved, reading) {
   // Words the voice put in on its own. Next to a missed word they are what was said instead of it, so they are not counted twice.
   const instead = (least) => new Set(near.flatMap((gap, i) => (gap && level[i] >= least ? gap : []))), big = instead(2), any = instead(1)
   const extra = B.filter((w) => !used.has(w)), twice = (w) => { const k = B.indexOf(w); return [B[k - 1], B[k + 1]].some((x) => x?.key === w.key) }
-  return { text, A, level, cut, note, near, over, added: extra.filter((w) => NEGATIVE.test(w.key) || (matters(w) && !big.has(w))), little: extra.filter((w) => !matters(w) && !any.has(w) && !twice(w)) }
+  return { text, A, level, cut, note, near, over, share: (from, to) => share(A.slice(from, to + 1), near[from].filter((w) => !used.has(w))), added: extra.filter((w) => NEGATIVE.test(w.key) || (matters(w) && !big.has(w))), little: extra.filter((w) => !matters(w) && !any.has(w) && !twice(w)) }
 }
 /** The words in `gap` that say the same as `some`: the same letters if there are any, otherwise, for a name, the closest sound. One word against one word was already judged. */
 function sameJoined(gap, some) {
@@ -212,7 +226,15 @@ function compareFlat(approved, readings) {
   const at = (r, i) => {
     const all = r === R[0] ? [i] : covers[R.indexOf(r)][i]; if (!all.length) return { level: 0, near: [] }
     const k = [...all].sort((x, y) => r.level[y] - r.level[x] || Boolean(r.note[y]) - Boolean(r.note[x]) || x - y)[0], note = r.note[k]
-    return { level: r.level[k], cut: r.cut[k], near: r.near[k] ?? [], note: note && r !== R[0] ? { ...note, to: Math.max(i, A.findLastIndex((u) => meets(u, r.A[note.to] ?? r.A[k]))) } : note, over: r.over[k] }
+    return { k, level: r.level[k], cut: r.cut[k], near: r.near[k] ?? [], note: note && r !== R[0] ? { ...note, to: Math.max(i, A.findLastIndex((u) => meets(u, r.A[note.to] ?? r.A[k]))) } : note, over: r.over[k] }
+  }
+  /** What one check wrote in the place of a word. Words that went wrong side by side are told together, unless the other check had only some of them wrong. */
+  const inPlace = (r, i) => {
+    const { k, near } = at(r, i); if (k == null || near.length < 2) return near
+    let from = k, to = k; while (from && r.near[from - 1] === near && r.level[from - 1]) from--; while (r.near[to + 1] === near && r.level[to + 1]) to++
+    if (from === to) return near
+    const row = A.flatMap((u, t) => (meets(u, { start: r.A[from].start, end: r.A[to].end }) ? [t] : [])), apart = R.some((o) => o !== r && row.some((t) => at(o, t).level) && !row.every((t) => at(o, t).level))
+    return (apart && r.share(from, to)?.[k - from]) || near
   }
   const extra = (r) => r.added.filter((w) => !(NEGATIVE.test(w.key) && different.some((d) => NEGATIVE.test(d.text.toLowerCase())))), wrote = (gap) => gap.map((w) => w.text).join(' ')
   const lost = (i) => R.every((r) => at(r, i).level === 2 || at(r, i).cut), renamed = (i) => R.length > 1 && R.every((r) => at(r, i).note?.how === 'like' && at(r, i).note.key === at(R[0], i).note?.key)
@@ -222,11 +244,11 @@ function compareFlat(approved, readings) {
   const apart = (one, two) => (second && plain(one) !== plain(two) ? { second: two } : {})
   A.forEach((u, i) => {
     if (different.some((d) => d.start === u.start)) return // "can't" is two words in one place
-    const o = at(best, i).over; if (lost(i)) different.push({ ...here(i), text: u.text, instead: wrote(at(best, i).near), ...(second && apart(wrote(at(best, i).near), wrote(at(second, i).near))), ...(o && { ...o, text: approved.slice(o.start, o.end) }), ...(R.every((r) => at(r, i).cut) && { cut: true }) }); else if (renamed(i)) different.push({ ...here(i, Math.min(at(best, i).note.to, A.length - 1)), instead: at(best, i).note.text, ...(second && apart(at(best, i).note.text, at(second, i).note.text)) })
+    const o = at(best, i).over; if (lost(i)) different.push({ ...here(i), text: u.text, instead: wrote(inPlace(best, i)), ...(second && apart(wrote(inPlace(best, i)), wrote(inPlace(second, i)))), ...(o && { ...o, text: approved.slice(o.start, o.end) }), ...(R.every((r) => at(r, i).cut) && { cut: true }) }); else if (renamed(i)) different.push({ ...here(i, Math.min(at(best, i).note.to, A.length - 1)), instead: at(best, i).note.text, ...(second && apart(at(best, i).note.text, at(second, i).note.text)) })
   })
   const addedByAll = R.every((r) => extra(r).length)
   const told = (words, there) => words.every((w) => there.some((d) => d.instead.split(' ').includes(w.text))) // already named as what came instead of another word
-  if (addedByAll && !told(extra(best), different)) { const text = (r) => { const all = extra(r); return r.text.slice(all[0].start, all.at(-1).end) }; different.push({ ...end, kind: 'added', instead: text(best), ...(second && apart(text(best), text(second))) }) }
+  if (addedByAll && !told(extra(best), different)) { const text = (r) => extra(r).reduce((out, w, i, all) => { const from = i && all[i - 1].end; return !i ? w.text : /[\p{L}\d]/u.test(r.text.slice(from, w.start)) ? `${out} … ${w.text}` : out + r.text.slice(from, w.end) }, ''); different.push({ ...end, kind: 'added', instead: text(best), ...(second && apart(text(best), text(second))) }) }
   const marksOf = (words) => [...new Map(words.map((w) => [w.start, { start: w.start, end: w.end }])).values()].sort((a, b) => a.start - b.start)
   const noted = (r, i) => { const n = at(r, i).note; return n ? [{ start: n.start, end: n.end }] : [] }
   /** What stands in one reading where approved words should be, in the order of the text. */
@@ -236,15 +258,15 @@ function compareFlat(approved, readings) {
   // Quieter notes. Shown, but not counted as a different word.
   const small = []
   A.forEach((u, i) => {
-    if (lost(i) || renamed(i) || R.some((r) => alone(r, i))) return
-    const by = order.filter((r) => at(r, i).level === 1 || at(r, i).note || at(r, i).cut); if (!by.length) return
-    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), ...(x.note?.spot && { ...x.note.spot, text: approved.slice(x.note.spot.start, x.note.spot.end) }), instead: x.note?.text ?? wrote(x.near), ...(by.length > 1 && apart(x.note?.text ?? wrote(x.near), at(by[1], i).note?.text ?? wrote(at(by[1], i).near))), by: by.length, ...(by.length < R.length && { check: order.indexOf(by[0]) }), form: by.every((r) => at(r, i).cut || (at(r, i).note && at(r, i).note.how !== 'like')) }, last = small.at(-1); delete entry.kind
+    if (lost(i) || renamed(i)) return
+    const by = order.filter((r) => !alone(r, i) && (at(r, i).level === 1 || at(r, i).note || at(r, i).cut)); if (!by.length) return
+    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), ...(x.note?.spot && { ...x.note.spot, text: approved.slice(x.note.spot.start, x.note.spot.end) }), instead: x.note?.text ?? wrote(inPlace(by[0], i)), ...(by.length > 1 && apart(x.note?.text ?? wrote(inPlace(by[0], i)), at(by[1], i).note?.text ?? wrote(inPlace(by[1], i)))), by: by.length, ...(by.length < R.length && { check: order.indexOf(by[0]) }), form: by.every((r) => at(r, i).cut || (at(r, i).note && at(r, i).note.how !== 'like')) }, last = small.at(-1); delete entry.kind
     if (last && !x.note && last.instead === entry.instead && last.second === entry.second && last.by === entry.by && last.check === entry.check && !approved.slice(last.end, entry.start).trim()) Object.assign(last, { end: entry.end, text: approved.slice(last.start, entry.end) }); else if (last && last.start === entry.start && last.end === entry.end && last.by === entry.by && last.instead !== entry.instead) last.instead += ` ${entry.instead}`; else small.push(entry)
   })
   for (const w of R.flatMap((r) => r.little)) if (!small.some((d) => !d.text && d.instead.toLowerCase() === w.text.toLowerCase())) small.push({ ...end, instead: w.text, form: false, by: R.filter((r) => r.little.some((x) => x.key === w.key)).length, ...(R.length > 1 && !R.every((r) => r.little.some((x) => x.key === w.key)) && { check: order.findIndex((r) => r.little.some((x) => x.key === w.key)) }) })
   const other = order.length > 1 && order.some(odd) ? order[1] : null
-  const split = other ? order.flatMap((r, check) => { if (!r.text) return []; const changed = A.flatMap((u, i) => (alone(r, i) && !(i && A[i - 1].start === u.start && alone(r, i - 1)) ? [{ text: u.text, start: u.start, end: u.end, instead: wrote(at(r, i).near), ...(at(r, i).over && { ...at(r, i).over, text: approved.slice(at(r, i).over.start, at(r, i).over.end) }), check }] : [])); return [...changed, ...(addedByAll ? [] : extra(r).filter((w) => !told([w], [...changed, ...different])).map((w) => ({ ...end, instead: w.text, check })))] }) : []
-  const beside = order.length > 1 && (other || !order[1].text || [...different, ...small].some((d) => d.second != null) || small.some((d) => d.check != null)) ? order[1].text : null
+  const split = other ? order.flatMap((r, check) => { if (!r.text) return []; const changed = A.flatMap((u, i) => (alone(r, i) && !(i && A[i - 1].start === u.start && alone(r, i - 1)) ? [{ text: u.text, start: u.start, end: u.end, instead: wrote(inPlace(r, i)), ...(at(r, i).over && { ...at(r, i).over, text: approved.slice(at(r, i).over.start, at(r, i).over.end) }), check }] : [])); return [...changed, ...(addedByAll ? [] : extra(r).filter((w) => !told([w], [...changed, ...different])).map((w) => ({ ...end, instead: w.text, check })))] }) : []
+  const beside = order.length > 1 && order[0].text && (other || !order[1].text || [...different, ...small].some((d) => d.second != null) || small.some((d) => d.check != null)) ? order[1].text : null
   return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, other: other?.text ?? null, beside, besideMarks: beside == null ? [] : wrongIn(order[1]), split }
 }
 

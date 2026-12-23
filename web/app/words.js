@@ -75,7 +75,7 @@ const quote = (w) => `“${w}”`, more = (n) => (n ? `${count(n, 'more word')} 
 /** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */
 export function differs(r, text, then = '', shown = false) {
   const lone = changes({ different: r.split }, text), who = new Set(lone.map((d) => d.check))
-  if (!r.different.length && !r.empty && r.checks > 1 && lone.length > 2) return [`${who.size > 1 ? 'The checks differ' : shown && lone[0].check ? 'The other check differs' : 'One check differs'} in ${lone.length + r.small.length} places.`, then].filter(Boolean).join(' ')
+  if (!r.different.length && !r.empty && r.checks > 1 && lone.length > 2) return [`${who.size > 1 ? 'The checks differ' : shown && lone[0].check ? 'The other check differs' : 'One check differs'} in ${new Set([...lone, ...r.small].map((d) => `${d.start} ${d.end}`)).size} places.`, then].filter(Boolean).join(' ')
   const { both, alone, left } = tell(r, text, { quote, shown, most: 3 })
   return [...both, both.length ? then : '', ...alone, more(left), both.length ? '' : then].filter(Boolean).join(' ')
 }

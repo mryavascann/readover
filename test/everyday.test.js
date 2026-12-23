@@ -118,6 +118,18 @@ The next meeting is 1/8 at 7 pm. > The next meeting is January 8th at 7 p.m.
 Our 12/5 meeting moved. > Our December 5th meeting moved.
 Since 9/11 we travel less. > Since September 11th we travel less.
 The deadline is 3/4. > The deadline is March 4th.
+Please reply no later than 12/22. > Please reply no later than December 22nd.
+Add 12/22 to your calendar. > Add December 22nd to your calendar.
+Put 1/15 on your calendar. > Put January 15th on your calendar.
+I will take 12/22 off. > I will take December 22nd off.
+Your second dose is 1/15. > Your second dose is January 15th.
+The results are 12/22. > The results are December 22nd.
+It opens earlier than 12/22. > It opens earlier than December 22nd.
+It is due 3/4 online. > It is due March 4th online.
+Join us 3/4 on Zoom! > Join us March 4th on Zoom!
+See you 3/4 (Saturday). > See you March 4th (Saturday).
+Mark 3/22 down. > Mark March 22nd down.
+You may come on 5/3. > You may come on May 3rd.
 My birthday is 5/10. > My birthday is May 10th.
 Our next event is 3/4. > Our next event is March 4th.
 Save the date: 4/12. > Save the date: April 12th.
@@ -258,7 +270,28 @@ The fair is 1/2. > The fair is one half.
 It moved to 3/4. > It moved to March 4th.
 It moved to 3/4. > It moved to three quarters.
 Stop after 1/2. > Stop after one half.
-Dose: 1/2 at noon. > Dose: one half at noon.`)
+Dose: 1/2 at noon. > Dose: one half at noon.
+The meeting is 3/4 on Zoom. > The meeting is March 4th on Zoom.
+The meeting is 3/4 on Zoom. > The meeting is three quarters on Zoom.
+The class is 3/4 online. > The class is March 4th online.
+The class is 3/4 online. > The class is three quarters online.
+The party is 3/4 (Saturday). > The party is March 4th (Saturday).
+The party is 3/4 (Saturday). > The party is three quarters (Saturday).
+Please reply no later than 3/4. > Please reply no later than March 4th.
+Please reply no later than 3/4. > Please reply no later than three quarters.
+How about 3/4? > How about March 4th?
+How about 3/4? > How about three quarters?
+Add 3/4 to your calendar. > Add March 4th to your calendar.
+Add 3/4 to your calendar. > Add three quarters to your calendar.
+Your second dose is 3/4. > Your second dose is March 4th.
+Your second dose is 3/4. > Your second dose is three quarters.
+I will take 3/4 off. > I will take March 4th off.
+The 2/3 vote failed. > The two thirds vote failed.
+The 2/3 vote failed. > The February 3rd vote failed.
+Multiply it by 3/2. > Multiply it by three halves.
+Give me 3/4 as a date. > Give me March 4th as a date.
+Mark 3/4 down. > Mark March 4th down.
+We are about 3/4 there. > We are about three quarters there.`)
 
 /** Two people have these names or only one: the page says how it was written, as a small thing. */
 const names = pairs(`My name is Ana. > My name is Anna.
