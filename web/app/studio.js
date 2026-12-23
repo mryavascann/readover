@@ -9,15 +9,15 @@ import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake, wordCount }
 import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines.js'
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
-const line = (l) => ({ draft: null, read: 'no', code: null, text: '', approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, wide: false, placed: null, readNow: false, was: null, ...l })
+const line = (l) => ({ draft: null, read: 'no', code: null, unsaid: null, text: '', approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, wide: false, placed: null, readNow: false, was: null, ...l })
 /** A line that no voice has said yet. */
-const unheard = { take: null, before: null, tried: [], noneBetter: false, kept: false, again: undefined, was: null }
+const unheard = { unsaid: null, take: null, before: null, tried: [], noneBetter: false, kept: false, again: undefined, was: null }
 /** What comes back when the same words are typed again. */
 const memory = ({ text, approved, take, before, tried, noneBetter, kept, again }, voice) => ({ words: text.trim(), voice, of: { approved, take, before, tried, noneBetter, kept, again } })
 /** Reasons that lie in one line itself. Every other one is the service, the connection or a limit, and would stop the next line too. */
 const ITS_OWN = ['too_long', 'too_large', 'bad_request', 'unreadable']
 /** The one reason every line failed for, if there is one. */
-const shared = (lines) => (lines.length && lines.every((l) => l.code && l.code === lines[0].code) ? lines[0].code : null)
+const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[key] && l[key] === lines[0][key]) ? lines[0][key] : null)
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
 const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
@@ -73,25 +73,28 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   }
   /** The lines a voice can be made for, or nothing when one of them is not approved. */
   function toVoice(id) { const spoken = state.lines.filter((l) => l.text.trim() && (!id || l.id === id)); return spoken.length && spoken.every((l) => l.approved) ? spoken : null }
-  async function voiceParts(spoken, signal) {
-    const todo = spoken.filter((l) => !l.take), ids = todo.map((l) => l.id); set({ lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: 'voicing', noneBetter: false, kept: false, tried: [] } : l)) })
-    const seen = new Set(), { trouble } = await voiceLines(todo.map((l) => l.text.trim()), state.voice, { ...tools(signal), onTake: (i, take) => { const first = !seen.has(i); seen.add(i); const now = find(ids[i]); if (!now?.approved || now.text.trim() !== todo[i].text.trim()) return; edit(ids[i], take.failed ? { busy: null, code: ended(signal, take.failed) ? null : take.failed } : { take: withSound(take), code: null, busy: first ? 'checking' : null }); if (!take.failed && first) set({ ...worked(), live: true }) } })
-    set({ trouble: ended(signal, trouble) ? null : trouble, problem: signal.aborted ? null : shared(ids.map(find).filter(Boolean)), lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: null } : l)) })
+  /** Voices lines and checks them. A reason that no voice came stays with its line (`unsaid`), apart from the reason that it could not be read (`code`). `all`: one that fails for a passing reason ends the rest, because then none of them is kept.
+   *  Returns how things stand at the end, for the caller to show or to take back. */
+  async function voiceParts(spoken, signal, all = false) {
+    const todo = spoken.filter((l) => !l.take), ids = todo.map((l) => l.id); set({ lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: 'voicing', unsaid: null, noneBetter: false, kept: false, tried: [] } : l)) })
+    const { speak: say, listen: check } = tools(signal), unless = (f) => async (...a) => { if (all && state.lines.some((l) => l.unsaid && !ITS_OWN.includes(l.unsaid))) throw Object.assign(new Error('stopped'), { code: 'stopped' }); return f(...a) }
+    const seen = new Set(), { trouble } = await voiceLines(todo.map((l) => l.text.trim()), state.voice, { speak: unless(say), listen: unless(check), onTake: (i, take) => { const first = !seen.has(i); seen.add(i); const now = find(ids[i]); if (!now?.approved || now.text.trim() !== todo[i].text.trim()) return; edit(ids[i], take.failed ? { busy: null, unsaid: ended(signal, take.failed) ? null : take.failed } : { take: withSound(take), unsaid: null, busy: first ? 'checking' : null }); if (!take.failed && first) set({ ...worked(), live: true }) } })
+    return { trouble: ended(signal, trouble) ? null : trouble, problem: signal.aborted ? null : shared(ids.map(find).filter(Boolean), 'unsaid'), lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: null } : l)) }
   }
   /** Voices every line from the start, then goes on with `next`, all as one job. If that is stopped, or the service gives up on a line, what was there comes back (`back`): a film half in one voice helps nobody. What was changed in the meantime stays changed. */
   async function anew(change, next) {
     if (state.busy) return; if (!toVoice()) return set({ problem: 'not_approved' }); if (!agreed) return set({ problem: 'not_agreed' })
     const { recorded, lines, voice, touched, live } = state, mine = opens
     await job('voicing', async (signal) => {
-      set({ ...change, recorded: null, lines: lines.map((l) => ({ ...l, ...unheard })) }); await voiceParts(toVoice(), signal)
+      set({ ...change, recorded: null, lines: lines.map((l) => ({ ...l, ...unheard })) }); const end = await voiceParts(toVoice(), signal, true)
       if (mine !== opens) return // another film
       const old = (l) => lines.find((o) => o.id === l.id), same = (l, o) => Boolean(o) && ['text', 'start', 'end'].every((k) => l[k] === o[k])
-      const lost = state.lines.filter((l) => !l.take && l.text.trim() && same(l, old(l))), cut = lost.filter((l) => !ITS_OWN.includes(l.code)), why = cut.find((l) => l.code)?.code, whole = state.lines.length === lines.length && state.lines.every((l, i) => l.id === lines[i].id && same(l, lines[i]))
+      const lost = state.lines.filter((l) => !l.take && l.text.trim() && same(l, old(l))), cut = lost.filter((l) => !ITS_OWN.includes(l.unsaid)), why = cut.find((l) => l.unsaid)?.unsaid, whole = state.lines.length === lines.length && state.lines.every((l, i) => l.id === lines[i].id && same(l, lines[i]))
       if (signal.aborted || cut.length || (lost.length && !state.lines.some((l) => l.take))) {
-        const kept = state.lines.map((l) => { const o = old(l); return !o ? l : same(l, o) ? o : l.text === o.text ? { ...o, start: l.start, end: l.end } : { ...l, busy: null, code: null, was: memory(o, voice) } })
+        const kept = state.lines.map((l) => { const o = old(l); return !o ? l : same(l, o) ? o : l.text === o.text ? { ...o, start: l.start, end: l.end } : { ...l, busy: null, unsaid: null, was: memory(o, voice) } })
         return set({ recorded: whole ? recorded : null, lines: whole ? lines : kept, voice, touched: touched || !whole, live, back: lines.some((l) => l.take), ...(why && !signal.aborted && { problem: why }) })
       }
-      if (next && !signal.aborted && !state.problem) await next(signal)
+      set(end); if (next && !state.problem) await next(signal)
     }, next ? 1 : null)
   }
 
@@ -154,9 +157,9 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     approveAll() { set({ lines: state.lines.map((l) => ({ ...l, approved: Boolean(l.text.trim()) })) }) },
 
     /** Voices every approved line that has no voice yet, or just one, then checks each twice. */
-    async voiceAll(id) { const spoken = toVoice(id); if (!spoken) return set({ problem: 'not_approved' }); await job('voicing', (signal) => voiceParts(spoken, signal)) },
-    /** Every line again in another voice. */
-    revoice: (voice) => anew({ voice }),
+    async voiceAll(id) { const spoken = toVoice(id); if (!spoken) return set({ problem: 'not_approved' }); await job('voicing', async (signal) => set(await voiceParts(spoken, signal))) },
+    /** Every line again in another voice. Before there is any voice this is only the choice of the first one: there is nothing to go back to. */
+    async revoice(voice) { if (state.busy) return; if (state.lines.some((l) => l.take)) return anew({ voice }); if (toVoice() && agreed) set({ voice }); return studio.voiceAll() },
     /** The example again, for real: the approved lines get a new voice and new checks, then the signing is read again next to them. The voice comes first because it is quick. */
     runLive: () => anew({}, async (signal) => { set({ busy: 'reading', step: 2 }); await readParts(state.lines.map((l) => l.id), signal) }),
     async again(id) {

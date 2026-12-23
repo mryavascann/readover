@@ -262,3 +262,21 @@ test('a voice change that worked keeps the new voices, also when one line was ty
   await s.openExample(recording(), taped()); s.agree(); const old = s.state.lines[1].take, job = s.revoice('default-male'); await tick(); s.setText(s.state.lines[0].id, 'New words.'); await job
   assert.equal(s.state.voice, 'default-male'); assert.equal(s.state.back, false); assert.equal(s.state.lines[0].take, null); assert.ok(s.state.lines[1].take && s.state.lines[1].take !== old)
 })
+test('a first voice that is refused leaves the voice you chose, and nothing is said to be back', async () => {
+  for (const stop of [false, true]) {
+    const no = stop ? {} : { code: 'busy' }, r = await drafted({ no }); r.studio.approveAll(); const job = r.studio.revoice('default-male'); if (stop) r.studio.stop(); await job
+    if (!stop) { assert.equal(r.s.problem, 'busy'); assert.equal(r.line(0).unsaid, 'busy'); assert.equal(r.line(0).take, null) }
+    assert.equal(r.s.voice, 'default-male'); assert.equal(r.s.back, false); no.code = undefined; await r.studio.voiceAll(); assert.ok(r.s.lines.every((l) => l.take.voice === 'default-male')); assert.equal(r.line(0).unsaid, null)
+  }
+})
+test('a voice change that fails pays for nothing more, and never shows a result that is then thrown away', async () => {
+  let n = 0, live = 0; const s = createStudio({ film: {}, readClip: async () => [], listen: async (b) => { live++; return b.map(() => 'A.') }, speak: async (t) => { if (++n === 2) throw code('daily_limit'); await tick(); return { bytes: [], buffer: sound(t), heard: t } } })
+  const e = recording(); e.lines = Array.from({ length: 6 }, (_, i) => ({ ...e.lines[0], start: i * 2, end: i * 2 + 1.5 })); e.seconds = 12
+  await s.openExample(e, taped()); s.agree(); const old = s.state.lines.map((l) => l.take), shown = []; s.subscribe((x) => { for (const l of x.lines) if (l.take && !l.busy && !old.includes(l.take)) shown.push(l.id) }); await s.revoice('default-male')
+  assert.deepEqual(shown, []); assert.equal(live, 0, 'no second check for voices that are thrown away'); assert.ok(n <= 3, `${n} voices asked for`); assert.deepEqual(s.state.lines.map((l) => l.take), old); assert.equal(s.state.problem, 'daily_limit')
+})
+test('why a line has no voice is kept apart from why it was not read', async () => {
+  let up = false; const r = rig({ read: async () => { throw code('unreadable') } }); await r.studio.openFile({ name: 'my.mp4', size: 1000 }); r.studio.agree(); await r.studio.read(); assert.equal(r.line(0).code, 'unreadable')
+  const s = createStudio({ film: { look: async () => ({ seconds: 6 }), signingIn: async () => ({ hz: 10, moves: Array(60).fill(8) }), pieceOf: async () => ({}) }, readClip: async () => { throw code('unreadable') }, listen: async (b) => b.map((x) => x.text), speak: async (t) => { if (!up) throw code('busy'); return { bytes: [], buffer: sound(t), heard: t } } })
+  await s.openFile({ name: 'a.mp4', size: 9 }); s.agree(); await s.read(); s.setText(s.state.lines[0].id, 'Typed.'); s.approveAll(); await s.voiceAll(); assert.equal(s.state.lines[0].unsaid, 'busy'); assert.equal(s.state.lines[0].code, 'unreadable'); up = true; await s.voiceAll(); assert.equal(s.state.lines[0].unsaid, null); assert.ok(s.state.lines[0].take)
+})

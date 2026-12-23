@@ -14,7 +14,7 @@ export async function fakes({ readSeconds = 0.2, drafts, fail = () => {}, two = 
     handlers: {
       read: async (r) => { const n = reads++; seen.push({ kind: 'read', agreed: r.headers.get('x-agreed') }); const bytes = (await r.arrayBuffer()).byteLength; seen.at(-1).bytes = bytes; await wait(readSeconds * 1000 * (1 + (n % 3) * 0.35)); const code = fail('read', n); return code ? json({ code }, 422) : json({ lines: [{ start: 0, end: 1, text: (drafts ?? example.lines.map((l) => l.draft))[n % (drafts ?? example.lines).length] }] }) },
       voice: async (r) => {
-        const { text } = await r.json(), n = used.get(text) ?? 0; used.set(text, n + 1); seen.push({ kind: 'voice', agreed: r.headers.get('x-agreed'), text }); await wait(250); const code = fail('voice', n, text); if (code) return json({ code }, 503)
+        const { text, voice } = await r.json(), n = used.get(text) ?? 0; used.set(text, n + 1); seen.push({ kind: 'voice', agreed: r.headers.get('x-agreed'), text, voice }); await wait(250); const code = fail('voice', n, text); if (code) return json({ code }, 503)
         const own = takes.filter((t) => t.say === text), t = own[Math.min(n, own.length - 1)] ?? { audio: 'line-1.mp3', recorded: text, live: text }; const bytes = Buffer.concat([sounds.get(t.audio), Buffer.alloc(++sent)]); live[bytes.length] = t.live; return json({ audio: bytes.toString('base64'), heard: t.recorded }) // a few empty bytes at the end tell the page's stand-in which voice it is playing
       },
       handler: async (r) => { seen.push({ kind: 'session', agreed: r.headers.get('x-agreed') }); return two ? json({ secret: 'fake', iceServers: [] }) : json({ code: 'busy' }, 503) },

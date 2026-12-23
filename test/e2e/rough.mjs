@@ -15,24 +15,45 @@ const page = async (fake = {}, view = {}) => { const f = await fakes({ drafts, .
 const own = async (p) => { await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60) }
 const using = async (p, work) => { try { await work(p) } finally { await p.close() } }
 
-let refuse = null
-await using(await page({ fail: (kind) => (kind === 'voice' ? refuse : undefined) }), async (p) => {
+let refuse = null, unread = null
+await using(await page({ fail: (kind) => (kind === 'voice' ? refuse : kind === 'read' ? unread : undefined) }), async (p) => {
   await check('live run refused: the recording is back, and nothing is called ready', async () => {
     refuse = 'daily_limit'; await press(p, /^Run it live/); await agree(p); await p.wait(400); await p.until(idle, 60); const all = await said(p); assert.ok(!/voice is ready/.test(all), all); assert.match(all, /The recorded example is back/)
   })
-  await own(p); await press(p, /^Read my signing/); await agree(p); await p.wait(300); await p.until(`${idle} && document.querySelectorAll('#list li').length === 4`, 60); refuse = null
-  await press(p, /^Approve all/); await press(p, /^Add an English voice/); await press(p, /^Make the voice/); await p.wait(300); await p.until(idle, 60)
+  await own(p); unread = 'unreadable'; await press(p, /^Read my signing/); await agree(p); await p.wait(300); await p.until(idle, 60)
+  await check('nothing could be read: the page says that, and does not count lines to check', async () => { const all = await said(p); assert.match(all, /Nothing was read/); assert.ok(!/ 0 lines/.test(all), all) })
+  unread = null; await press(p, /^Read 4 parts/); await p.wait(300); await p.until(`${idle} && document.querySelectorAll('#list li').length === 4`, 60); refuse = null
+  await press(p, /^Approve all/); await press(p, /^Add an English voice/)
+  await check('a first voice that is refused: no voice is said to be back, the reason stands in the line, and the voice you chose stays chosen', async () => {
+    refuse = 'busy'; await p.eval(`document.querySelector('[name=voice]:checked').focus()`); await p.key('ArrowDown'); await p.eval('heard.length = 0'); await press(p, /^Make the voice/); await p.wait(300); await p.until(idle, 60); refuse = null
+    const all = await said(p); assert.ok(!/is back/.test(all), all); assert.match(all, /No voice was made/); assert.equal(await p.eval(`document.querySelector('[name=voice]:checked').value`), 'default-male'); assert.match(await words(p, '#line-short'), /No voice for this line/); assert.match(await words(p, '#line-long'), /Sign-Speak is busy/)
+    p.sent.length = 0; await press(p, /^Make the voice/); await p.wait(300); await p.until(idle, 60); assert.ok(p.sent.filter((x) => x.kind === 'voice').every((x) => x.voice === 'default-male'), JSON.stringify(p.sent)); assert.match(await words(p, '#list'), /No difference found|Different word/); assert.ok(!/No voice/.test(await words(p, '#list')))
+  })
   await check('a voice change that is refused: the old voice is back, it is said and written, and no result is announced', async () => {
     refuse = 'daily_limit'; await p.eval(`document.querySelector('[name=voice]:checked').focus()`); await p.key('ArrowDown'); await said(p); await p.eval('heard.length = 0'); await press(p, /^Voice 4 lines again/); await p.wait(300); await p.until(idle, 60)
     const all = await said(p); assert.ok(!/voice is ready|Different word/.test(all), all); assert.match(all, /The voice you had is back/); assert.match(await words(p, '#finish-more'), /The voice you had is back/); refuse = null
   })
+  await check('Stop in the middle of a voice change: only the way back is said, not the results that were thrown away', async () => {
+    await p.eval(`document.querySelector('#alarm-close').checkVisibility() && document.querySelector('#alarm-close').click()`); await p.eval(`document.querySelector('[name=voice]:checked').focus()`); await p.key('ArrowDown'); await p.eval('heard.length = 0'); await press(p, /^Voice 4 lines again/); await p.until(`/One check done/.test(document.querySelector('#list').innerText)`, 20); await press(p, /^Stop/); await p.until(idle, 30)
+    const all = await said(p); assert.match(all, /Stopped\. The voice you had is back/); assert.ok(!/No difference|Different word|Only one check|next button/.test(all), all)
+  })
   await check('the connection drops while the video is put together: the page says that, and the next problem takes its place', async () => {
     await p.eval(`document.querySelector('#alarm-close').checkVisibility() && document.querySelector('#alarm-close').click()`); await p.eval(`window.keep = window.fetch; window.fetch = (u, o) => (String(u).startsWith('/api') || String(u).startsWith('https:') ? keep(u, o) : Promise.reject(new TypeError('gone')))`); await p.eval(`window.mix = null`)
     await p.click('button', /^Open the example/); await p.wait(200); await p.eval(`document.querySelector('#leave').open && document.querySelector('#leave-yes').click()`); await p.until(seen('#alarm'), 10); assert.match(await words(p, '#alarm-text'), /connection dropped/)
-    refuse = 'daily_limit'; await p.eval('window.fetch = window.keep'); await p.eval(`document.querySelector('[name=voice]:checked').focus()`); await p.key('ArrowDown'); await press(p, /^Voice 4 lines again/); await p.wait(300); await p.until(idle, 60); assert.match(await words(p, '#alarm-text'), /Today’s live use/)
+    await p.eval('window.fetch = window.keep'); await p.click('button', /^Open the example/); await p.wait(200); await p.eval(`document.querySelector('#leave').open && document.querySelector('#leave-yes').click()`); await p.until(`/recording from/.test(document.querySelector('#taped').innerText)`, 20); assert.equal(await p.eval(seen('#alarm')), false, 'gone when the example does open')
+  })
+  await own(p); await press(p, /^Read my signing/); await p.wait(300); await p.eval(`document.querySelector('#notice').open && document.querySelector('#notice-tick').click()`); await p.eval(`document.querySelector('#notice').open && document.querySelector('#notice-yes').click()`); await p.wait(300); await p.until(`${idle} && document.querySelectorAll('#list li').length === 4`, 60); await press(p, /^Approve all/); await press(p, /^Add an English voice/); await press(p, /^Make the voice/); await p.wait(300); await p.until(idle, 60)
+  await check('a daily limit is named, whatever stood there before', async () => {
+    refuse = 'daily_limit'; await p.eval(`document.querySelector('[name=voice]:checked').focus()`); await p.key('ArrowDown'); await press(p, /^Voice 4 lines again/); await p.wait(300); await p.until(idle, 60); assert.match(await words(p, '#alarm-text'), /Today’s live use/)
   })
 })
 
+await using(await page({ fail: (kind) => (kind === 'read' ? 'unreadable' : undefined) }), async (p) => {
+  await check('the example could not be read again: the page names no button that is not there', async () => {
+    await press(p, /^Run it live/); await agree(p); await p.wait(400); await p.until(idle, 60); const all = `${await words(p, '#line')} ${await p.eval(`document.querySelector('#alarm').checkVisibility() ? document.querySelector('#alarm-text').innerText : ''`)} ${await said(p)}`
+    assert.match(all, /The voice and its checks are not affected/); assert.ok(!/read it again|type the English/.test(all), all)
+  })
+})
 await using(await page({ two: false, handlers: {} }), async (p) => {
   await check('a warning that was closed stays closed, while the work runs and after it', async () => {
     await press(p, /^Run it live/); await agree(p); await p.until(seen('#alarm'), 30); await p.click('button', /^Close/); await p.wait(1500); assert.equal(await p.eval(seen('#alarm')), false, 'while the reading runs'); await p.until(idle, 60); await p.wait(300); assert.equal(await p.eval(seen('#alarm')), false, 'after it'); await p.click('button', /^Voice: on/); await p.wait(200); assert.equal(await p.eval(seen('#alarm')), false, 'after another button')
@@ -68,11 +89,20 @@ await using(await page({}, { width: 1366, height: 768 }), async (p) => {
   await check('Try again pressed twice runs once, and the page only names buttons that are there', async () => {
     await p.click('button', /^0:16 .+/); await press(p, /^Try again/); await p.key('Enter'); await p.wait(500); const text = await words(p, '#line'), again = await p.eval(seen('#again')), keep = await p.eval(seen('#keep')); if (!keep) assert.ok(!/keep this voice/i.test(text), text); if (!again) assert.ok(!/try again/i.test(text), text); assert.ok(again, 'one press, one try')
   })
+  await check('the fourth line: every word one check did not write is marked in the approved English', async () => {
+    await p.click('button', /^0:25 .+/); const marks = await p.eval(`[...document.querySelectorAll('#ghost mark')].map((m) => m.textContent).join(' ')`); assert.match(marks, /something newer comes along/)
+  })
+  await check('Spread the voice pressed twice spreads once', async () => { for (const at of [/^0:00 .+/, /^0:07 .+/, /^0:16 .+/, /^0:25 .+/]) { await p.click('button', at); await p.wait(150); if (await p.eval(seen('#spread'))) break } const was = await p.eval(`document.querySelector('#spread').innerText`); await press(p, /^(Spread the voice|Undo the spread)/); await p.key('Enter'); await p.wait(300); assert.notEqual(await p.eval(`document.querySelector('#spread').innerText`), was) })
   await check('a warning does not lie over the film', async () => { await p.eval(`scrollTo(0, 400)`); await p.eval(`document.querySelector('#alarm').hidden = false; document.querySelector('#alarm-text').textContent = 'A warning.'`); await p.wait(400); const [film, alarm] = await p.eval(`[document.querySelector('#film').getBoundingClientRect().top, document.querySelector('#alarm').getBoundingClientRect().bottom]`); assert.ok(film >= alarm - 1, `${film} ${alarm}`) })
 })
 
-await using(await page({}, { width: 390, height: 664, mobile: true, scale: 2 }), async (p) => {
-  await check('phone: after Try again the name of the result is in sight', async () => { await p.click('button', /^0:16 .+/); await p.eval(`document.querySelector('#again').scrollIntoView({ block: 'start', behavior: 'instant' })`); await press(p, /^Try again/); await p.wait(900); const top = await p.eval(`document.querySelector('#line-short').getBoundingClientRect().top`); assert.ok(top >= 0 && top < 600, `${top}`) })
+let phone = null
+await using(await page({ fail: (kind) => (kind === 'voice' ? phone : undefined) }, { width: 390, height: 664, mobile: true, scale: 2 }), async (p) => {
+  await check('phone: a refusal does not lie over the line the focus goes to', async () => {
+    phone = 'daily_limit'; await press(p, /^Run it live/); await agree(p); await p.wait(400); await p.until(idle, 60); await p.wait(900); const [alarm, title] = await p.eval(`[document.querySelector('#alarm').getBoundingClientRect().bottom, document.querySelector('#line-short').getBoundingClientRect().top]`); phone = null
+    assert.ok(title >= alarm - 1, `title ${title}, warning down to ${alarm}`); await p.click('button', /^Close/)
+  })
+  await check('phone: after Try again the name of the result is in sight', async () => { await p.click('button', /^0:16 .+/); await p.wait(700); await p.eval(`document.querySelector('#again').scrollIntoView({ block: 'start', behavior: 'instant' })`); await press(p, /^Try again/); await p.wait(900); const top = await p.eval(`document.querySelector('#line-short').getBoundingClientRect().top`); assert.ok(top >= 0 && top < 600, `${top}`) })
   await check('phone with text at 200%: marking the sentences fits the screen', async () => { await p.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`); await own(p); assert.ok(await p.eval(`document.documentElement.scrollWidth <= screen.width`), String(await p.eval('document.documentElement.scrollWidth'))) })
 })
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

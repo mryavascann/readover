@@ -42,3 +42,7 @@ test('the way out names every line that is not clear', () => {
   assert.equal(words.unclear([l('none')]), ''); assert.equal(words.unclear([l('unchecked'), l('one-check'), l('none')]), '1 line had only one check. 1 line was not checked.')
   assert.equal(words.unclear([l('different'), l('unchecked'), l('small')]), '1 line still needs your decision. Try again, or keep the voice. 1 line was not checked. 1 line has a small difference.'); assert.equal(words.unclear([l('different', true)]), '')
 })
+test('one check on its own never says that a word is missing', () => { assert.equal(said('We signed a lease.', 'We signed lease.'), 'One check did not write “a”.'); assert.equal(said('We signed a lease.', 'We signed lease.', null), 'One check did not write “a”.') })
+test('the way out names only what can still be done', () => {
+  const l = (o) => ({ text: 'A.', placed: {}, take: { verdict: 'different' }, ...o }); assert.match(words.unclear([l()]), /Try again, or keep the voice/); assert.match(words.unclear([l({ noneBetter: true })]), /decision\. Change the wording, or keep the voice\./); assert.ok(!/Try again/.test(words.unclear([l({ noneBetter: true }), l()])))
+})

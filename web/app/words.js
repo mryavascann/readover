@@ -45,6 +45,8 @@ export const problem = (code, now = new Date()) => (PROBLEM[code] ?? UNKNOWN).re
 export const EMPTY = 'Sign-Speak found no signing in this part. Type the English, or change where the sentence starts and ends.'
 /** After a round of tries that found nothing. It names only what can still be done: a small difference has no Keep button. */
 export const noneBetter = (verdict) => (['small', 'unchecked'].includes(verdict) ? 'No new try was better, so this voice stays. You can change the wording.' : 'No new try passed both checks. Change the wording, or keep this voice.')
+/** The example has its English and its voice already, so a new reading that fails takes nothing away. */
+export const NOT_REREAD = 'The signing could not be read this time. The voice and its checks are not affected.'
 export const TOO_LONG = 'These two are too long to read in one go.'
 export const NOT_YET = 'Approve a line first. Captions and the voice use approved lines only.'
 export const LIMITS = 'This checks words and timing. It cannot judge tone, and two checks can miss the same mistake.'
@@ -67,15 +69,15 @@ const byOne = (d) => (!d.text ? `One check added “${d.instead}”.` : d.instea
 /** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */
 export function differs(r, text, then = '') {
   if (r.empty && r.empty === r.checks) return [r.checks > 1 ? 'Neither check wrote anything.' : 'The check wrote nothing.', then].filter(Boolean).join(' ')
-  const blank = r.empty ? ['One check wrote nothing.'] : [], alone = changes({ different: r.split }, text), minor = r.empty ? [] : r.small.map((d) => (d.by < r.checks ? byOne(d) : cameOut(d)))
+  const blank = r.empty ? ['One check wrote nothing.'] : [], alone = changes({ different: r.split }, text), minor = r.empty ? [] : r.small.map((d) => (d.by < 2 ? byOne(d) : cameOut(d)))
   if (!r.different.length && alone.length > 2) return [`One check differs in ${alone.length + minor.length} places.`, then].filter(Boolean).join(' ')
   const main = changes(r, text).map(r.checks > 1 ? cameOut : byOne), rest = [...blank, ...alone.map(byOne), ...minor], shown = Math.max(0, 3 - main.length), left = Math.max(0, main.length - 3) + Math.max(0, rest.length - shown)
   return [...main.slice(0, 3), main.length ? then : '', ...rest.slice(0, shown), left ? `${count(left, 'more word')} ${left === 1 ? 'differs' : 'differ'}.` : '', main.length ? '' : then].filter(Boolean).join(' ')
 }
-const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
+const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, stuck: differ.some((l) => !l.kept && l.noneBetter), kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
 const rest = ({ single, none, tiny }) => [single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`, tiny && `${count(tiny, 'line has', 'lines have')} a small difference.`]
 /** What to know before downloading: every line that is not clear, or nothing. */
-export function unclear(lines) { const n = tally(lines); return [n.open && `${count(n.open, 'line still needs', 'lines still need')} your decision. Try again, or keep the voice.`, ...rest(n)].filter(Boolean).join(' ') }
+export function unclear(lines) { const n = tally(lines); return [n.open && `${count(n.open, 'line still needs', 'lines still need')} your decision. ${n.stuck ? 'Change the wording' : 'Try again'}, or keep the voice.`, ...rest(n)].filter(Boolean).join(' ') }
 /** How the voicing ended, from what the checks really found. It never sounds better than the lines themselves. */
 export function outcome(lines, stopped = false) {
   const all = lines.filter((l) => l.text.trim()), voiced = all.filter((l) => l.placed); if (!voiced.length) return `${stopped ? 'Stopped. ' : ''}No voice was made.`
