@@ -5,12 +5,12 @@
 import { createGate } from './gate.js'
 import { createClient, Trouble } from './signspeak.js'
 
-export function createSessionHandler({ apiKey, open = true, fetch = globalThis.fetch, now = Date.now, log = console.error, allowedOrigins, perVisitor = 30, windowSeconds, reserveSeconds }) {
-  const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds }), { reply, refuse } = gate
+export function createSessionHandler({ apiKey, open = true, fetch = globalThis.fetch, now = Date.now, log = console.error, allowedOrigins, perVisitor = 30, windowSeconds, reserveSeconds, budget }) {
+  const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds, budget }), { reply, refuse } = gate
   const { ask } = createClient({ apiKey, fetch, now, log })
 
   return async function handle(request) {
-    const no = gate.door(request) ?? gate.agreed(request) ?? await gate.spend(request); if (no) return no
+    const no = gate.door(request) ?? gate.agreed(request) ?? await gate.spend(request, 0.2); if (no) return no
     try {
       const out = await ask('POST', '/realtime/client_secrets', { json: { session: { modalities: ['asr'], asr: { model: 'asr.1' } }, expires_after_seconds: 60 } })
       if (!out?.client_secret?.value) return refuse(502, 'unavailable')

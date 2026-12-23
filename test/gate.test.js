@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createGate, fairShare } from '../server/gate.js'
+const DAY = 86400, at = (iso) => Date.parse(iso)
+const request = (ip = '1.1.1.1') => new Request('https://app.example/api/read', { method: 'POST', headers: { origin: 'https://app.example', 'x-forwarded-for': ip } })
+function rig({ days = {}, budget = 100, until = '2027-01-06T00:00:00Z', when = '2027-01-01T10:00:00Z', fail = false, ...config } = {}) {
+  let t = at(when); const asked = [], state = { days, fail }
+  const fetch = async (url) => { asked.push(String(url)); if (state.fail) throw new Error('down'); return Response.json({ data: Object.entries(state.days).map(([d, credits]) => ({ start_time: at(`${d}T00:00:00Z`) / 1000, end_time: at(`${d}T00:00:00Z`) / 1000 + DAY, credits })), quota: { input_seconds: { limit_seconds: 36000, used_seconds: 0 } } }) }
+  const gate = createGate({ apiKey: 'k', fetch, now: () => t, log() {}, perVisitor: 100, budget: { credits: budget, since: '2026-12-21T00:00:00Z', until }, ...config }); return { gate, asked, state, pass: (s) => (t += s * 1000) }
+}
+test('today gets a fair share of the credit that is left; what one day saves, the next days get', () => {
+  assert.equal(fairShare({ credits: 100, before: 0, now: at('2027-01-01T10:00:00Z'), until: at('2027-01-06T00:00:00Z') }), 20)
+  assert.equal(fairShare({ credits: 100, before: 60, now: at('2027-01-01T10:00:00Z'), until: at('2027-01-06T00:00:00Z') }), 8)
+  assert.equal(fairShare({ credits: 100, before: 60, now: at('2027-01-05T23:00:00Z'), until: at('2027-01-06T00:00:00Z') }), 40)
+  assert.equal(fairShare({ credits: 100, before: 120, now: at('2027-01-01T10:00:00Z'), until: at('2027-01-06T00:00:00Z') }), 0)
+  assert.equal(fairShare({ credits: 100, before: 0, now: at('2027-02-01T10:00:00Z'), until: at('2027-01-06T00:00:00Z') }), 0, 'after the last day nothing is spent')
+})
+test('when today’s share is used the route closes with its own reason, and opens again the next day', async () => {
+  const r = rig({ days: { '2026-12-30': 50, '2027-01-01': 9.9 } }); assert.equal(await r.gate.spend(request()), undefined)
+  r.state.days['2027-01-01'] = 10.1; r.pass(30); const no = await r.gate.spend(request()); assert.equal(no.status, 503); assert.equal((await no.json()).code, 'daily_limit'); r.pass(DAY); assert.equal(await r.gate.spend(request()), undefined)
+})
+test('a visitor who sends many requests at once cannot run past the share: running work counts too', async () => {
+  const r = rig({ days: { '2026-12-30': 50, '2027-01-01': 9 } }); assert.equal(await r.gate.spend(request('1'), 0.6), undefined); const no = await r.gate.spend(request('2'), 0.6); assert.equal(no.status, 503); r.pass(301); assert.equal(await r.gate.spend(request('3'), 0.6), undefined, 'finished work is in the usage report by then')
+})
+test('one visitor has a limit of their own per day; others are not held up', async () => {
+  const r = rig({ perVisitor: 2 }); await r.gate.spend(request()); await r.gate.spend(request()); r.pass(3600); const no = await r.gate.spend(request()); assert.equal(no.status, 429); assert.ok(Number(no.headers.get('retry-after')) > 80000); assert.equal((await no.json()).code, 'rate_limited'); assert.equal(await r.gate.spend(request('2.2.2.2')), undefined)
+})
+test('if usage cannot be read, the last known number still counts', async () => {
+  const r = rig({ days: { '2027-01-01': 60 } }); assert.equal((await r.gate.spend(request())).status, 503); r.state.fail = true; r.pass(30); assert.equal((await r.gate.spend(request())).status, 503)
+})

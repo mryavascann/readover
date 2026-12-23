@@ -9,9 +9,9 @@ const VOICES = ['default-female', 'default-male']
 
 export function createVoiceHandler({
   apiKey, open = true, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.error,
-  allowedOrigins, perVisitor = 80, windowSeconds, reserveSeconds, longest = 600, maxWait = 40_000,
+  allowedOrigins, perVisitor = 120, windowSeconds, reserveSeconds, budget, longest = 600, maxWait = 40_000,
 }) {
-  const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds }), { reply, refuse } = gate
+  const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds, budget }), { reply, refuse } = gate
   const { ask, run } = createClient({ apiKey, fetch, now, sleep, log })
 
   async function speak(input, voice) {
@@ -23,7 +23,7 @@ export function createVoiceHandler({
     let body; try { body = JSON.parse(raw) } catch { return refuse(400, 'bad_request') }
     const text = typeof body?.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : ''
     if (!text || !VOICES.includes(body.voice)) return refuse(400, 'bad_request'); if (text.length > longest) return refuse(413, 'too_large')
-    const wait = await gate.spend(request); if (wait) return wait
+    const wait = await gate.spend(request, 0.05); if (wait) return wait
     try {
       const sound = await speak(text, body.voice)
       const heard = await run('/audio/transcriptions', sound, { type: 'audio/mpeg', name: 'voice.mp3', body: { model: 'asr.1' }, end: now() + maxWait }).then((d) => d.text?.trim() ?? '').catch((e) => { log('check failed', e.code ?? e.name); return null })

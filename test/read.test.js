@@ -50,3 +50,7 @@ test('out of credit, busy and network trouble each get their own code; details s
     const res = await rig({ fail }).call(), t = await res.text(); assert.equal(res.status, status); assert.equal(JSON.parse(t).code, code); assert.ok(!t.includes('secret detail'))
   }
 })
+test('one visitor can have only so many seconds of film read per day; the file is still deleted', async () => {
+  const r = rig({ config: { perVisitorSeconds: 20 } }); assert.equal((await r.call()).status, 200); assert.equal((await r.call()).status, 200); const res = await r.call(); assert.equal(res.status, 429); assert.equal((await res.json()).code, 'rate_limited'); assert.equal(r.did('POST', '/sign/translations').length, 2); assert.equal(r.did('DELETE', '/files/file_1').length, 3)
+  assert.equal((await r.call({ headers: { 'x-forwarded-for': '8.8.8.8' } })).status, 200)
+})

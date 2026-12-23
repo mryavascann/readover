@@ -9,9 +9,9 @@ const TYPES = ['video/mp4', 'video/webm']
 
 export function createReadHandler({
   apiKey, open = true, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.error,
-  allowedOrigins, perVisitor = 40, windowSeconds, reserveSeconds, maxBytes = 4_000_000, maxSeconds = 60, maxWait = 240_000, model = 'iris.5.gaze',
+  allowedOrigins, perVisitor = 60, perVisitorSeconds = 360, windowSeconds, reserveSeconds, budget, maxBytes = 4_000_000, maxSeconds = 60, maxWait = 240_000, model = 'iris.5.gaze',
 }) {
-  const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds }), { reply, refuse } = gate
+  const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds, budget }), { reply, refuse } = gate
   const { run } = createClient({ apiKey, fetch, now, sleep, log })
 
   return async function handle(request) {
@@ -20,9 +20,9 @@ export function createReadHandler({
     const not = gate.agreed(request); if (not) return not
     if (Number(request.headers.get('content-length') ?? 0) > maxBytes) return refuse(413, 'too_large')
     const clip = await request.arrayBuffer(); if (!clip.byteLength) return refuse(400, 'empty'); if (clip.byteLength > maxBytes) return refuse(413, 'too_large')
-    const wait = await gate.spend(request); if (wait) return wait
+    const wait = await gate.spend(request, 0.5); if (wait) return wait
     try {
-      const done = await run('/sign/translations', clip, { type, name: type === 'video/mp4' ? 'clip.mp4' : 'clip.webm', body: { model }, end: now() + maxWait, inspect: (f) => { if (f.duration_sec > maxSeconds) throw new Trouble(413, 'too_long') } })
+      const done = await run('/sign/translations', clip, { type, name: type === 'video/mp4' ? 'clip.mp4' : 'clip.webm', body: { model }, end: now() + maxWait, inspect: (f) => { if (f.duration_sec > maxSeconds) throw new Trouble(413, 'too_long'); if (!gate.mayRead(request, f.duration_sec ?? maxSeconds, perVisitorSeconds)) throw new Trouble(429, 'rate_limited') } })
       const lines = (done.segments ?? []).filter((s) => s.text?.trim()).map(({ start, end, text }) => ({ start, end, text: text.trim() }))
       return reply(200, lines.length ? { lines } : { lines, code: 'nothing_read' })
     } catch (e) { if (e instanceof Trouble) return refuse(e.status, e.code); log('read broke', e?.name); return refuse(502, 'unavailable') }
