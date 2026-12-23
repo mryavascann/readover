@@ -6,9 +6,9 @@ export const TAGLINE = 'Read what your ASL video’s English voice really said, 
 
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },
-  small: { short: 'Small difference', long: 'A small word, an ending or a name. Read it, then leave it or try again.' },
+  small: { short: 'Small difference', long: 'Read it, then leave it or try again.' },
   'two-ways': { short: 'The checks disagree', long: 'Read both. Then try again, or keep this voice.' },
-  different: { short: 'Different word', long: 'Neither check wrote what was approved.' },
+  different: { short: 'Different word', long: '' }, // both readings stand right above it
   'one-check': { short: 'Only one check ran', long: 'One of the two checks could not run, so this line is not cleared. Try again, or keep this voice.' },
   unchecked: { short: 'Not checked', long: 'Neither check could run on this line. Try again for a new voice and new checks.' },
 }
