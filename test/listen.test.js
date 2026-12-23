@@ -36,3 +36,19 @@ test('Stop works at once while the call is being set up', async () => {
   globalThis.fetch = async () => Response.json({ secret: 's', iceServers: [] })
   try { const stop = new AbortController(), from = Date.now(), job = listen([{ duration: 1 }], { signal: stop.signal }); setTimeout(() => stop.abort(), 30); await assert.rejects(job, { code: 'stopped' }); assert.ok(Date.now() - from < 500, `${Date.now() - from} ms`) } finally { Object.assign(globalThis, keep) }
 })
+test('the line to the service stays open with silence until the last words are written', async () => {
+  // Without a source that keeps running, Chrome sends nothing after the last sound, and the service never writes the end of the last line.
+  const keep = { AudioContext: globalThis.AudioContext, RTCPeerConnection: globalThis.RTCPeerConnection, fetch: globalThis.fetch }, from = Date.now(), now = () => (Date.now() - from) / 1000
+  let still = null, channel = null; const log = [], out = { stream: { getAudioTracks: () => [] } }
+  globalThis.AudioContext = class {
+    get currentTime() { return now() } createMediaStreamDestination() { return out } async resume() {} async close() { log.push('closed') }
+    createConstantSource() { return (still = { offset: { value: 1 }, connect(to) { still.to = to }, start() { log.push('open') }, stop() { log.push('stopped') } }) }
+    createBufferSource() { return { connect() {}, start() { log.push('line') } } }
+  }
+  globalThis.RTCPeerConnection = class { iceGatheringState = 'complete'; localDescription = { sdp: '' }; createDataChannel() { return (channel = {}) } addTrack() {} async createOffer() { return {} } async setLocalDescription() { queueMicrotask(() => this.onicegatheringstatechange?.()) } async setRemoteDescription() { channel.onmessage({ data: '{"type":"session.admitted"}' }); setTimeout(() => still && channel.onmessage({ data: JSON.stringify({ type: 'asr.transcript.done', segments: [{ start: 0.5, end: 0.7, text: 'The end.' }] }) }), 900) } close() { log.push('hung up') } }
+  globalThis.fetch = async (url) => String(url).endsWith('/realtime/calls') ? new Response('', { status: 201, headers: { Location: '/v1/realtime/calls/call_1' } }) : Response.json({ secret: 's', iceServers: [] })
+  try {
+    assert.deepEqual(await listen([{ duration: 0.2 }]), ['The end.'])
+    assert.equal(still.offset.value, 0); assert.equal(still.to, out); assert.deepEqual(log, ['open', 'line', 'hung up', 'closed'])
+  } finally { Object.assign(globalThis, keep) }
+})

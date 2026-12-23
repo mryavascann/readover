@@ -9,10 +9,11 @@ export function createSessionHandler({ apiKey, open = true, fetch = globalThis.f
   const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds, budget }), { reply, refuse } = gate
   const { ask } = createClient({ apiKey, fetch, now, log })
 
+  // The ticket opens one call and is then only good for hanging up. The page listens in real time first, so it has to last that long.
   return async function handle(request) {
     const no = gate.door(request) ?? gate.agreed(request) ?? await gate.spend(request, 0.2); if (no) return no
     try {
-      const out = await ask('POST', '/realtime/client_secrets', { json: { session: { modalities: ['asr'], asr: { model: 'asr.1' } }, expires_after_seconds: 60 }, most: 15_000 })
+      const out = await ask('POST', '/realtime/client_secrets', { json: { session: { modalities: ['asr'], asr: { model: 'asr.1' } }, expires_after_seconds: 600 }, most: 15_000 })
       if (!out?.client_secret?.value) return refuse(502, 'unavailable')
       return reply(200, { secret: out.client_secret.value, iceServers: out.ice_servers ?? [] })
     } catch (e) { if (e instanceof Trouble) return refuse(e.status, e.code); log('ticket broke', e?.name); return refuse(502, 'unavailable') }

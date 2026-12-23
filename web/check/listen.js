@@ -63,6 +63,8 @@ export async function listen(sounds, { headers = {}, onLine = () => {}, signal, 
     const limit = Date.now() + patience; let admitted = false; ready.then(() => { admitted = true })
     while (!admitted) { alive(); if (Date.now() > limit) throw fail('no_second_check'); await wait(50) }
 
+    // Once the last sound ends, the browser sends nothing more, and the service waits for the rest of the line without ever writing it. Silence keeps the line open.
+    const still = audio.createConstantSource(); still.offset.value = 0; still.connect(out); still.start()
     const zero = audio.currentTime; let at = LEAD
     const plan = sounds.map((b) => { const s = audio.createBufferSource(); s.buffer = b; s.connect(out); s.start(zero + at); const p = { start: at, end: at + b.duration }; at = p.end + GAP; return p })
     let playing = -1; const last = plan.at(-1).end, latest = Date.now() + (last + 20) * 1000 // by the clock on the wall, in case the sound clock stands still
