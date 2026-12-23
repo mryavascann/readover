@@ -32,7 +32,12 @@ export async function drive({ width = 1440, height = 900, scale = 1, mobile = fa
       const { nodes } = await send('Accessibility.getFullAXTree'), all = nodes.filter((n) => !n.ignored && n.role?.value === role && (name instanceof RegExp ? name.test(n.name?.value ?? '') : n.name?.value === name)); if (!all[nth]) throw new Error(`no ${role} named ${name}`)
       return { node: all[nth], backend: all[nth].backendDOMNodeId }
     },
-    async where(backendNodeId) { await send('DOM.scrollIntoViewIfNeeded', { backendNodeId }); const { model } = await send('DOM.getBoxModel', { backendNodeId }), q = model.border; return { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, width: q[2] - q[0], height: q[5] - q[1] } },
+    /** Where a control is, once it stands still: a press during a smooth scroll lands beside it. */
+    async where(backendNodeId) {
+      const look = async () => { const { model } = await send('DOM.getBoxModel', { backendNodeId }), q = model.border; return { x: (q[0] + q[4]) / 2, y: (q[1] + q[5]) / 2, width: q[2] - q[0], height: q[5] - q[1] } }
+      let still = 0, was; for (let i = 0; i < 60 && still < 3; i++) { await send('DOM.scrollIntoViewIfNeeded', { backendNodeId }); const now = await look(); still = was && Math.abs(now.y - was.y) + Math.abs(now.x - was.x) < 0.5 ? still + 1 : 0; was = now; if (still < 3) await wait(35) }
+      return was
+    },
     async click(role, name, nth) { const { backend } = await page.named(role, name, nth), p = await page.where(backend); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); return p },
     async key(key, times = 1, modifiers = 0) { for (let i = 0; i < times; i++) { const k = { key, code: key === ' ' ? 'Space' : key.length === 1 ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: KEYS[key] ?? key.toUpperCase().charCodeAt(0), modifiers, ...(key === 'Enter' ? { text: '\r' } : key === ' ' ? { text: ' ' } : key.length === 1 && !modifiers ? { text: key } : {}) }; await send('Input.dispatchKeyEvent', { type: 'keyDown', ...k }); await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k }) } },
     type: (text) => send('Input.insertText', { text }),
