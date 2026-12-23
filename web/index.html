@@ -60,7 +60,7 @@
         <video id="video" playsinline muted preload="auto"></video>
         <div class="empty" id="empty" hidden>
           <p class="drop">Drop an ASL video here</p>
-          <p id="empty-more">Up to 2 minutes and 500 MB. MP4, MOV or WebM.</p>
+          <p>Up to 2 minutes and 500 MB. MP4, MOV or WebM.</p>
           <button class="btn solid" id="choose" type="button">Choose a video</button>
         </div>
       </div>
@@ -84,20 +84,20 @@
 
     <section class="line" id="line" aria-labelledby="line-title" tabindex="-1" hidden>
       <div class="event" id="event">
-        <h2 id="line-title"><span class="vh" id="line-when"></span><span class="when" id="line-at" aria-hidden="true"></span><span id="line-short"></span></h2>
+        <h2 id="line-title"><span class="vh" id="line-when"></span><span class="when" id="line-at" aria-hidden="true"></span> <span id="line-short"></span></h2>
         <p class="odd big" id="odd" hidden></p>
       </div>
       <div class="says"><p class="long" id="line-long"></p><ul id="hush-list"></ul></div>
       <div class="room" id="room" aria-hidden="true"></div>
 
       <div class="event hush" id="hush" hidden>
-        <h3 id="hush-title"><span class="when" id="hush-at"></span><span id="hush-short"></span></h3>
+        <h3><span class="when" id="hush-at"></span> <span id="hush-short"></span></h3>
         <p class="odd big" id="hush-long"><span>Quiet for</span><b id="hush-for"></b></p>
         <div class="hush-more" id="hush-more"><p>while the signing goes on.</p><button class="btn link" id="hush-play" type="button">Play this part</button></div>
       </div>
 
       <div class="acts" id="acts-box">
-        <div class="row" id="acts">
+        <div class="row">
           <button class="btn solid" id="approve" type="button">Approve</button>
           <button class="btn" id="line-play" type="button"></button>
           <button class="btn firm" id="again" type="button" aria-describedby="again-more" hidden>Try again</button>
@@ -124,15 +124,15 @@
         <button class="btn" id="spread" type="button" aria-describedby="spread-more" hidden>Spread the voice</button><p class="fine" id="spread-more">Longer pauses. The words keep their speed.</p>
       </div>
 
-      <div class="folds" id="folds">
+      <div class="folds">
         <details id="tried-box" hidden><summary id="tried-title"></summary><ul class="tries" id="tried"></ul></details>
         <details id="before-box" hidden><summary>The voice before this one</summary><p class="quote" id="before"></p><p class="fine" id="before-more"></p></details>
         <details id="draft-box" hidden><summary id="draft-title">The first draft</summary><p class="quote" id="draft"></p></details>
         <details id="marks" hidden>
-          <summary id="marks-title">Where this sentence starts and ends</summary>
+          <summary>Where this sentence starts and ends</summary>
           <div class="steps">
-            <div class="step"><span id="from-name">Starts</span><button class="btn" id="from-less" type="button" aria-label="Start 0.1 seconds earlier">−</button><span class="mark-at" id="from"></span><button class="btn" id="from-more" type="button" aria-label="Start 0.1 seconds later">+</button></div>
-            <div class="step"><span id="to-name">Ends</span><button class="btn" id="to-less" type="button" aria-label="End 0.1 seconds earlier">−</button><span class="mark-at" id="to"></span><button class="btn" id="to-more" type="button" aria-label="End 0.1 seconds later">+</button></div>
+            <div class="step"><span>Starts</span><button class="btn" id="from-less" type="button" aria-label="Start 0.1 seconds earlier">−</button><span class="mark-at" id="from"></span><button class="btn" id="from-more" type="button" aria-label="Start 0.1 seconds later">+</button></div>
+            <div class="step"><span>Ends</span><button class="btn" id="to-less" type="button" aria-label="End 0.1 seconds earlier">−</button><span class="mark-at" id="to"></span><button class="btn" id="to-more" type="button" aria-label="End 0.1 seconds later">+</button></div>
             <div class="row"><button class="btn" id="join" type="button">Join with next</button><button class="btn" id="remove" type="button">Remove this sentence</button></div>
             <p class="fine" id="steps-more"></p>
           </div>

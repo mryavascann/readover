@@ -56,11 +56,12 @@ For live use, put your own key in a file named `.env`:
 SIGN_SPEAK_API_KEY=your-key
 ```
 
-Six more scripts open a real browser: the page itself, the first screen and how the example reads, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
+Seven more scripts open a real browser: the page itself, the first screen and how the example reads, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
 CHROME="/path/to/chrome" node test/e2e/hat.mjs
+CHROME="/path/to/chrome" node test/e2e/back.mjs
 CHROME="/path/to/chrome" node test/e2e/visit.mjs
 CHROME="/path/to/chrome" node test/e2e/access.mjs
 CHROME="/path/to/chrome" node test/e2e/rough.mjs

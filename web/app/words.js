@@ -15,6 +15,8 @@ export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The si
 /** Two presses that both make a new voice: one for the whole example, one for the sentence that is open. */
 export const LIVE = 'Redo the whole example live'
 export const AGAIN_MORE = 'Try again voices and checks this sentence again.'
+/** The first press in the recorded example: that second voice was made and checked on the same day. */
+export const AGAIN_TAPED = 'Try again opens a second voice, recorded that day.'
 
 /** Your own film: what is left to do, one short line for every step. */
 export const STEPS = ['1 of 4 · Mark the sentences', '2 of 4 · Approve the English', '3 of 4 · Add a voice, or take the captions', '4 of 4 · Check the voice, then download']
@@ -53,6 +55,7 @@ export const PROBLEM = {
   no_second_check: 'The second check could not connect. Lines with one check are not cleared.',
   network: 'The connection dropped. Check your network and try again.',
   unavailable: 'Sign-Speak did not answer. Try again in a moment.',
+  working: 'Stop the work that is running first. Then open another film.',
 }
 const UNKNOWN = 'That did not work. Try again. Your lines are still here.'
 /** The site's daily share starts over at midnight UTC. A visitor reads that on their own clock. */
@@ -89,7 +92,7 @@ const quote = (w) => `“${w}”`, more = (n) => (n ? `${count(n, 'more word')} 
 /** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */
 export function differs(r, text, then = '', shown = false) {
   const lone = changes({ different: r.split }, text), who = new Set(lone.map((d) => d.check))
-  if (!r.different.length && !r.empty && r.checks > 1 && lone.length > 2) return [`${who.size > 1 ? 'The checks differ' : shown && lone[0].check ? 'The other check differs' : 'One check differs'} in ${new Set([...lone, ...r.small].map((d) => `${d.start} ${d.end}`)).size} places.`, then].filter(Boolean).join(' ')
+  if (!r.different.length && !r.empty && r.checks > 1 && lone.length > 2) return [`${who.size > 1 ? 'The checks differ' : shown && lone[0].check ? 'The other check differs' : 'One check differs'} in ${count(new Set([...lone, ...r.small].map((d) => `${d.start} ${d.end}`)).size, 'place')}.`, then].filter(Boolean).join(' ')
   const { both, alone, left } = tell(r, text, { quote, shown, most: 3 })
   return [...both, both.length ? then : '', ...alone, more(left), both.length ? '' : then].filter(Boolean).join(' ')
 }
@@ -100,6 +103,8 @@ export function brief(r, text) {
 }
 /** Cut between two words, for a place where only a few fit. */
 const few = (text, most = 28) => { if (text.length <= most) return text; const cut = text.slice(0, most), end = cut.lastIndexOf(' '); return `${(end > 0 ? cut.slice(0, end) : cut).replace(/[\s,;:.]+$/, '')}…` }
+/** Two words that are only different near their end are cut at the start instead, so that the difference is still there. */
+const ends = (text, most = 26) => (text.length <= most ? text : `…${text.slice(-most)}`)
 /**
  * The one change that is written large: the first word neither check wrote, or else the first that one check wrote another way.
  * @returns {{ was: string, came: { text: string, by: string }[] } | null} `was`: empty when a word was added; `text`: empty when nothing stands in its place; `by`: who wrote that
@@ -108,7 +113,8 @@ export function headline(r, text) {
   if (!r?.checks || r.empty === r.checks) return null
   const both = r.checks > 1 && !r.empty, main = changes(r, text)[0], d = main ?? changes({ different: r.split }, text)[0]; if (!d) return null
   const came = !main || r.empty ? [[d.instead, 'One of the two checks']] : !both ? [[d.instead, 'The one check that ran']] : d.second == null ? [[d.instead, 'Both speech-to-text checks']] : [[d.instead, 'One speech-to-text check'], [d.second, 'The other check']]
-  return { was: few(d.text), came: came.map(([t, by]) => ({ text: few(t), by })) }
+  const cut = came.some(([t]) => t !== d.text && few(t) === few(d.text)) ? ends : few
+  return { was: cut(d.text), came: came.map(([t, by]) => ({ text: cut(t), by })) }
 }
 const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, stuck: differ.some((l) => !l.kept && l.noneBetter), kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
 const rest = ({ single, none, tiny }) => [single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`, tiny && `${count(tiny, 'line has', 'lines have')} a small difference.`]

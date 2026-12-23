@@ -144,7 +144,7 @@ export function createView(studio, act) {
     const q = longest(l), first = voice?.parts[0], last = voice?.parts.at(-1), rest = q ? q.start : voice ? (first.at + last.at + last.to - last.from) / 2 : 0, mid = side ? f.left - box.left + f.width / 2 : w * 0.47, speed = side ? w * 0.34 : 350, now0 = side ? f.left - box.left + f.width * 0.2 : w
     const still = (x) => rest + (x - mid) / speed, run = (x) => now.t + (x - now0) / speed, at = stir > 0.5 ? run : still, all = quiets(), some = state.lines.some((k) => k.placed?.voice)
     g.globalAlpha = voice || (stir && some) ? 1 : 0.45
-    strands(g, w, { y, gap: Math.min(side ? 12 : 7, room / 7.5), high: side ? 130 : 58, most: side ? Math.max(16, Math.min(64, room / 2 - 26)) : 24, wave: side ? 178 : 92, thick: side ? 3 : 2.1, t: now.t, hue, rise: (x) => (voice ? lift(list, still(x)) * (1 - stir) : 0) + (stir ? lift(list, run(x)) * stir : 0), hot: (x) => { const s = at(x); return (stir > 0.5 || voice) && all.some((k) => s >= k.start && s < k.end) } })
+    strands(g, w, { y, gap: Math.min(side ? 12 : 7, room / 7.5), high: side ? 130 : 58, most: side ? Math.max(16, Math.min(64, room / 2 - 26)) : 24, wave: side ? 178 : 92, thick: side ? 3 : 2.1, t: slow.matches ? 0 : now.t, hue, rise: (x) => (voice ? lift(list, still(x)) * (1 - stir) : 0) + (stir ? lift(list, run(x)) * stir : 0), hot: (x) => { const s = at(x); return (stir > 0.5 || voice) && all.some((k) => s >= k.start && s < k.end) } })
     if (side) g.clearRect(f.left - box.left, f.top - box.top, f.width, h) // the film and the words under it stand in front
   }
   const longest = (l) => (l?.placed?.quiet ?? []).reduce((a, q) => (!a || long(q) > long(a) ? q : a), null)
@@ -232,13 +232,13 @@ export function createView(studio, act) {
   /** The one change in large: the word that was approved, and what came out. Without one, where the line stands is written large. */
   function drawOdd(l, r, mark) {
     const h = !mark && r && l.placed ? words.headline(r, l.text) : null, el = $('odd'); $('line').classList.toggle('told', Boolean(h)); show(el, h)
-    fill(el, JSON.stringify([h, state.source]), () => { if (!h) return []; const box = make('span', 'cames'), was = make('span', 'was'); was.append(make('span', '', h.was), make('small', '', words.wasIn(state.source))); h.came.forEach((c, i) => { if (i) box.append(make('i', '', 'or')); const one = make('span', 'came'); one.append(c.text ? make('b', '', c.text) : make('span', 'lost', 'not written'), make('small', '', c.by)); box.append(one) }); return [...(h.was ? [was] : []), box] })
+    fill(el, JSON.stringify([h, state.source]), () => { if (!h) return []; const box = make('span', 'cames'), was = make('span', 'was'); was.append(h.was ? make('span', '', h.was) : make('span', 'lost', 'no word here'), make('small', '', words.wasIn(state.source))); h.came.forEach((c, i) => { if (i) box.append(make('i', '', 'or')); const one = make('span', 'came'); one.append(c.text ? make('b', '', c.text) : make('span', 'lost', 'not written'), make('small', '', c.by)); box.append(one) }); return [was, box] })
     size()
   }
   const size = () => { if (!$('line').clientWidth) return; if ($('odd').hidden) { if ($('line').dataset.mode !== 'mark') large($('line-short'), 2) } else large($('odd')); if (!$('hush-long').hidden) large($('hush-long')) }
   /** The longest quiet part of the open line, on the other side of the film. */
   function drawHush(l, q) {
-    const has = Boolean(l.placed?.voice) && !write; show($('hush'), has); if (!has) return; $('hush').classList.toggle('calm', !q)
+    const has = Boolean(l.placed?.voice) && !write && state.signing.length > 0; show($('hush'), has); if (!has) return; $('hush').classList.toggle('calm', !q)
     put($('hush-at'), q ? clock(q.start) : ''); put($('hush-short'), q ? 'No voice' : 'No long quiet part'); show($('hush-long'), q); show($('hush-more'), q); if (q) put($('hush-for'), words.seconds(long(q)))
   }
 
@@ -256,8 +256,8 @@ export function createView(studio, act) {
     put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.beside != null ? 'One speech-to-text check wrote' : r?.empty ? 'Speech-to-text' : 'The voice said')
     if (t) fill($('said'), JSON.stringify([r.said, r.saidMarks]), () => { const i = document.createElement('i'); marked(i, heardIn(r), joined(r.saidMarks, r.said)); return i.childNodes })
 
-    show($('approve'), !mark && !(t && l.approved) && !l.busy); const ask = !mark && !(t && l.approved) && !l.busy && !l.approved; $('approve').className = `btn${ask ? ' solid' : ''}`; $('line-play').className = `btn${!mark && l.placed && !ask ? ' solid' : ''}`; ; put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
-    show($('again'), t && t.verdict !== 'none' && !l.noneBetter && !l.kept); show($('again-more'), !$('again').hidden); put($('again-more'), words.AGAIN_MORE); put($('again'), s.recorded && !l.again ? 'Try again, live' : 'Try again'); $('again').disabled = Boolean(s.busy)
+    show($('approve'), !mark && !(t && l.approved) && !l.busy); const ask = !mark && !(t && l.approved) && !l.busy && !l.approved; $('approve').className = `btn${ask ? ' solid' : ''}`; $('line-play').className = `btn${!mark && l.placed && !ask ? ' solid' : ''}`; put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
+    show($('again'), t && t.verdict !== 'none' && !l.noneBetter && !l.kept); show($('again-more'), !$('again').hidden); put($('again-more'), s.recorded && l.again ? words.AGAIN_TAPED : words.AGAIN_MORE); put($('again'), s.recorded && !l.again ? 'Try again, live' : 'Try again'); $('again').disabled = Boolean(s.busy)
     show($('keep'), DECIDE.includes(t?.verdict) && !l.busy); put($('keep'), l.kept ? 'Undo keep' : 'Keep this voice')
     show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every line is made in it, together
       (l.unsaid || s.lines.some((k) => k.placed)))
@@ -317,7 +317,7 @@ export function createView(studio, act) {
     show($('to-example'), !loading && !s.busy && (own || !s.recorded || s.touched)); put($('to-example'), s.source === 'example' ? 'Start the example over' : 'Open the example'); $('own').disabled = $('to-example').disabled = Boolean(s.busy)
     show($('live'), s.source === 'example' && s.recorded && !s.busy); show($('taped'), s.recorded && !s.busy); put($('taped'), s.recorded ? words.exampleLabel(s.recorded) : '')
     const at = stepOf(s); show($('step'), at); put($('step'), at ? words.STEPS[at - 1] : ''); show($('credit-film'), !own); show($('last'), !loading && !own && s.phase === 'editing'); $('last-own').disabled = Boolean(s.busy); put($('signing-name'), words.laneName(s.source))
-    put($('voice-on'), `Sound: ${act.voiceOn() ? 'on' : 'off'}`); show($('voice-on'), voiced); put($('total'), [s.quiet ? `Quiet for ${seconds(s.quiet)} in all` : voiced ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
+    put($('voice-on'), `Sound: ${act.voiceOn() ? 'on' : 'off'}`); show($('voice-on'), voiced); put($('total'), [s.quiet ? `Quiet for ${seconds(s.quiet)} in all` : voiced && s.signing.length ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
     put($('voice-name'), voiced ? 'The voice' : 'No voice yet')
 
     // what is happening right now
@@ -370,7 +370,7 @@ export function createView(studio, act) {
   const gone = (e) => e && e !== document.body && (!e.isConnected || e.disabled || (e.checkVisibility ? !e.checkVisibility() : e.offsetParent === null))
   function land(was, from) {
     const to = !$('line').contains(was) && (state.busy || building) ? 'job' : was.id === 'approve-all' || (from.busy === 'voicing' && !state.back && state.lines.some((l) => l.placed)) ? 'finish' : 'line'
-    const el = [to, 'line', 'own'].map($).find((e) => !e.hidden && !e.disabled); el?.focus({ preventScroll: true }); if (el) reveal(el)
+    const el = (seen === 'first' ? ['see'] : [to, 'line', 'own']).map($).find((e) => !e.hidden && !e.disabled); el?.focus({ preventScroll: true }); if (el) reveal(el)
   }
   /** Is the top of a block out of sight? */
   const away = (el) => { const { top } = el.getBoundingClientRect(), over = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0; return top < over - 16 || top > innerHeight - Math.min(160, innerHeight / 2) }
@@ -385,7 +385,7 @@ export function createView(studio, act) {
     if (s.busy && s.busy !== before.busy) { since = Date.now(); local = null } // new work: what went wrong before it is over
     const stopped = stopping; if (!s.busy) stopping = false
     if (Boolean(s.busy) !== Boolean(ticking)) { clearInterval(ticking); ticking = s.busy ? setInterval(() => { drawAround(); drawLine(); drawList(); if (Date.now() - spoke > 15_000) say(`Still working. ${count(undone(state), 'line')} left.`, NOTE, () => Boolean(state.busy)) }, 1000) : 0 }
-    if (!s.lines.some((l) => l.id === open)) open = (s.lines.find((l) => l.take?.verdict === 'different') ?? s.lines.find((l) => l.take?.verdict === 'two-ways') ?? s.lines[0])?.id ?? null
+    if (s.film !== before.film || !s.lines.some((l) => l.id === open)) open = (s.lines.find((l) => l.take?.verdict === 'different') ?? s.lines.find((l) => l.take?.verdict === 'two-ways') ?? s.lines[0])?.id ?? null
     document.documentElement.style.setProperty('--ar', String(s.width && s.height ? s.width / s.height : 4 / 3))
     // The checks are done: someone who was waiting for them is taken to the first line that needs a decision.
     const was = document.activeElement, from = before, waited = from.busy && !s.busy && (from.busy === 'voicing' || from.step) && (!was || was === document.body || $('job').contains(was)), first = waited && !s.back ? s.lines.find(undecided) : null
@@ -431,7 +431,7 @@ export function createView(studio, act) {
   /** Plays, with the film in sight: nobody should hear about a picture they cannot see. On a phone it sticks to the upper edge while it runs. */
   function play(from, to, mine = false) {
     asked = mine; if (now.playing) part = mine; act.play(from, to); const el = $('bay'); if (getComputedStyle(el).position === 'sticky' || (!threeColumns.matches && innerHeight >= 544 * rem())) return
-    const { top, bottom } = $('film').getBoundingClientRect(); if (top < 0 || bottom > innerHeight) el.scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' })
+    const { top, bottom } = $('film').getBoundingClientRect(), lid = $('alarm').hidden || !sticks($('alarm')) ? 0 : $('alarm').offsetHeight; if (top < lid || bottom > innerHeight) el.scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' })
   }
 
   // ---------- presses ----------
@@ -440,10 +440,10 @@ export function createView(studio, act) {
   const pressed = new Map(), twice = (what) => { const t = performance.now(), soon = t - (pressed.get(what) ?? -1e6) < 600; pressed.set(what, t); return soon }
   put($('tag'), words.TAGLINE); put($('voiceless'), words.VOICELESS); put($('limits'), words.LIMITS); put($('live'), words.LIVE)
   on('skip', (e) => { e.preventDefault(); const el = $('line').hidden ? $('page') : $('line'); if (el === $('page')) el.tabIndex = -1; el.focus({ preventScroll: true }); reveal(el) })
-  for (const id of ['own', 'choose', 'cover-own', 'last-own']) on(id, () => $('file').click()); on('file', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act.own(f) }, 'change')
+  for (const id of ['own', 'choose', 'cover-own', 'last-own']) on(id, () => (state.busy ? fail('working') : $('file').click())); on('file', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act.own(f) }, 'change')
   on('to-example', () => act.example()); on('play', () => (now.playing ? act.pause() : play())); video.addEventListener('click', () => (now.playing ? act.pause() : play()))
   on('voice-on', () => { act.setVoice(!act.voiceOn()); drawAround(); time(now.t, now.playing) })
-  on('alarm-close', () => { const back = $('line').hidden ? $('own') : $('line'), far = !sticks($('alarm')); hush(); back.focus({ preventScroll: true }); if (far) reveal(back) })
+  on('alarm-close', () => { const back = seen === 'first' ? $('see') : $('line').hidden ? $('own') : $('line'), far = !sticks($('alarm')); hush(); back.focus({ preventScroll: true }); if (far) reveal(back) })
   on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live(chosen ?? undefined))
   on('line-play', () => { if (part && now.playing) return act.pause(); const l = line(); play(l.start, l.end, true) }); on('hush-play', () => { const q = longest(line()); if (q) play(q.start, q.end) })
   on('text', (e) => { const one = (t) => t.replace(/\s*\n+\s*/g, ' ').trimStart(), flat = one(e.target.value); if (flat !== e.target.value) { const at = one(e.target.value.slice(0, e.target.selectionStart)).length; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
@@ -478,7 +478,9 @@ export function createView(studio, act) {
   const holds = (e) => e.dataTransfer?.types.includes('Files')
   addEventListener('dragenter', (e) => { if (holds(e) && !document.querySelector('dialog[open]')) { over++; put($('drop-text'), state.busy ? words.DROP.busy : words.DROP.free); show($('drophint'), true) } }); addEventListener('dragleave', (e) => { if (holds(e) && --over <= 0) { over = 0; show($('drophint'), false) } })
   addEventListener('dragover', (e) => { if (holds(e)) e.preventDefault() }); addEventListener('drop', (e) => { if (!holds(e)) return; e.preventDefault(); over = 0; show($('drophint'), false); if (document.querySelector('dialog[open]')) return; // the answer is about the film that is open
-    if (state.busy) return say(`${words.DROP.busy}.`, ACT); const f = e.dataTransfer.files[0]; if (f) act.own(f) })
+    if (state.busy) return fail('working'); const f = e.dataTransfer.files[0]; if (f) act.own(f) })
+
+  function fail(code) { local = code; if (code === 'no_sound_encoder') noFilm = true; warn(words.problem(code)); drawAround(); present() }
 
   // ---------- windows ----------
   /** Opens a window and waits. The focus goes back to where it was. */
@@ -508,7 +510,9 @@ export function createView(studio, act) {
       return ask($('notice'), 'notice-yes', 'notice-no', () => { const yes = $('notice-tick').checked; if (!yes) { put($('notice-miss'), 'Tick the box first. Nothing has been sent.'); $('notice-tick').focus() } return yes })
     },
     leaving: () => ask($('leave'), 'leave-yes', 'leave-no'),
-    fail(code) { local = code; if (code === 'no_sound_encoder') noFilm = true; warn(words.problem(code)); drawAround(); present() },
+    fail,
+    /** Takes an open question away, as if it was answered with no. */
+    close() { for (const d of document.querySelectorAll('dialog[open]')) d.close() },
     building(yes) { building = yes; if (yes) local = null; since = Date.now(); if (yes) say('Putting the voice into your video.'); drawAround() },
   }
 }

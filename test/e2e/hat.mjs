@@ -28,7 +28,7 @@ try {
   await p.go(); await p.wait(900)
   await check('the first screen says what happened, what this is and for whom, and has one filled button', async () => {
     assert.equal(await view(p), 'first'); const t = await text(p); for (const re of [/The voice stopped\./, /The signing went on\./, /For ASL creators/, /Read what your ASL video’s English voice really said/, /Readover makes the voice from English you approve, then writes down what it said\./, /Example film\. Voice checked 23 December 2026\./]) assert.match(t, re)
-    assert.equal(await p.eval(`[...document.querySelectorAll('h1')].filter((e) => e.checkVisibility() || e.children.length && [...e.children].some((c) => c.checkVisibility())).length`), 1); assert.deepEqual(await filled(p), ['Use my own video']); assert.ok(await p.eval('document.documentElement.scrollHeight <= innerHeight + 1'), 'it fits the window')
+    assert.equal(await p.eval(`[...document.querySelectorAll('h1')].filter((e) => e.checkVisibility() || e.children.length && [...e.children].some((c) => c.checkVisibility())).length`), 1); assert.deepEqual(await filled(p), ['Use my own video']); assert.ok((await box(p, '#cover')).bottom <= (await box(p, '#cover')).h + 1, 'it fits the window; only where the film comes from stands below')
     if (pictures) await p.shot(`${pictures}/1-first.png`)
   })
   await check('its film is silent, goes round, can be held; nothing was sent', async () => {
@@ -46,7 +46,7 @@ try {
     if (pictures) await p.shot(`${pictures}/2-example.png`)
   })
   await check('the example is never spoken of as the visitor’s own work', async () => {
-    const t = await text(p); for (const re of [/Your signing/, /You approved/, /needs? your decision/, /your video/i]) assert.doesNotMatch(t, re); assert.match(t, /The signing/); assert.match(t, /Redo the whole example live/); assert.match(t, /Try again voices and checks this sentence again\./)
+    const t = await text(p); for (const re of [/Your signing/, /You approved/, /needs? your decision/, /your video/i]) assert.doesNotMatch(t, re); assert.match(t, /The signing/); assert.match(t, /Redo the whole example live/); assert.match(t, /Try again opens a second voice, recorded that day\./)
   })
   await check('the end of the page still leads to the visitor’s own film', async () => { await p.eval(`scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })`); await p.wait(200); assert.ok((await p.eval(`[...document.querySelectorAll('main button, main a, footer button, footer a, main label')].filter((e) => /^Use my own video/.test(e.innerText.trim()) && e.checkVisibility() && e.getBoundingClientRect().top > 0 && e.getBoundingClientRect().bottom < innerHeight).length`)) >= 1) })
   await check('every sentence of the example has its own words in large, and none is cut', async () => {

@@ -27,11 +27,13 @@ function settle() { const t = view.openOn(); go(t); rest = t }
 const cover = createCover(), WORK = '#example', OWN = '#video', own = () => studio.state.source === 'own'
 /** The first screen stands in front of the example until someone asks for it. It never comes between a visitor and their own film. */
 function place(led = false) { const work = own() || location.hash === WORK; view.show(work ? 'work' : 'first', led); cover.show(!work) }
-const address = (hash) => { if (location.hash !== hash) history.replaceState(null, '', hash) }
+const address = (hash) => { if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search) }
+/** A new step in the browser's history, so that Back leads to where the visitor came from. */
+const enter = (hash) => { if (location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search) }
 
 let player, shown = null, blob = null, agreedTo = {}
 const view = createView(studio, {
-  own: openOwn, example: openExample,
+  own: openOwn, example: () => openExample(true),
   read: async (id) => { if (await consent()) await studio.read(id) },
   voice: async (id, name) => { if ((!id && unapproved()) || await consent('voice')) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
   live: async (name) => { if (unapproved()) return studio.voiceAll(); if (await consent()) { player.pause(); await studio.runLive(name) } },
@@ -49,7 +51,7 @@ studio.subscribe((s) => {
     const src = s.film?.src ?? blob; if (src) view.video.src = src; else { view.video.removeAttribute('src'); view.video.load() }
     view.video.setAttribute('aria-label', s.source === 'example' ? 'Example film: one person signing in ASL' : `Your film, ${s.name}`)
   }
-  cover.tape(s); if (own() && s.phase !== 'opening') address(OWN)
+  cover.tape(s); if (own() && s.phase !== 'opening') enter(OWN)
   view.draw(s); if (own()) place()
 })
 
@@ -64,8 +66,9 @@ const unapproved = () => studio.state.lines.some((l) => l.text.trim() && !l.appr
 const working = () => studio.state.edits > 0
 let turn = 0 // the last film someone asked for wins, also when an earlier one finishes loading later
 async function openOwn(file) {
-  if (studio.state.busy || (working() && !(await view.leaving()))) return
-  const mine = ++turn; player.pause(); await studio.openFile(file); if (mine === turn) settle() // a file that cannot be used leaves the film that was open
+  if (studio.state.busy) return view.fail('working')
+  if (working() && !(await view.leaving())) return
+  const mine = ++turn; player.pause(); await studio.openFile(file); if (mine === turn) { place(); settle() } // a file that cannot be used leaves what was open
 }
 
 let decoder
@@ -73,15 +76,16 @@ async function sound(name) {
   const bytes = new Uint8Array(await (await get(FOLDER + name)).arrayBuffer()); decoder ??= new OfflineAudioContext(1, 48000, 48000)
   return { bytes, buffer: await decoder.decodeAudioData(bytes.slice().buffer), taped: true }
 }
-/** Says whether the example is open now. */
-async function openExample() {
-  if (studio.state.busy || (working() && !(await view.leaving()))) return false
+/** Says whether the example is open now. `asked`: by its button, so it is also what is shown. */
+async function openExample(asked = false) {
+  if (studio.state.busy) { view.fail('working'); return false }
+  if (working() && !(await view.leaving())) return false
   const mine = ++turn, { edits } = studio.state; player.pause()
   try {
     const example = await (await get(EXAMPLE)).json(), src = FOLDER + example.film, names = example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio); let file = null
     const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return false // someone may have kept typing meanwhile
     await studio.openExample(example, { sound: async (n) => sounds[n], blob: { src, load: () => (file ??= get(src).then((r) => r.blob()).catch((e) => { file = null; throw e })) } })
-    if (location.hash === OWN) address(WORK); place(); settle(); return true
+    if (location.hash === OWN) address(WORK); else if (asked) enter(WORK); place(); settle(); return true
   } catch (e) { if (mine === turn) view.fail(e.code ?? 'network'); return false }
 }
 
@@ -103,11 +107,15 @@ addEventListener('beforeunload', (e) => { if (working()) e.preventDefault() })
 /** Back, forward, and the links between the two views. An own film is only left through the question that protects it. */
 addEventListener('hashchange', async () => {
   const { hash } = location; if (!['', WORK, OWN].includes(hash)) return
-  if (!own()) return place(true)
-  if (hash === OWN) return; address(OWN); if (hash === WORK) await openExample()
+  view.close() // a question belongs to the view it was asked in
+  if (!own()) { if (hash === OWN) address(''); return place(true) }
+  if (hash === OWN) return; address(OWN); if (await openExample() && !hash) { address(''); place(true) }
 })
-document.getElementById('home').addEventListener('click', async (e) => { if (!own()) return; e.preventDefault(); if (await openExample()) location.hash = '' })
-if (location.hash === OWN) address(location.pathname + location.search) // the film was only in the page that is gone
+document.getElementById('home').addEventListener('click', async (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return // a new tab or window
+  e.preventDefault(); if (own() && !(await openExample())) return; enter(''); place(true)
+})
+if (location.hash === OWN) address('') // the film was only in the page that is gone
 place()
 await openExample()
 view.ready()

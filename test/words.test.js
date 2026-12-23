@@ -86,6 +86,8 @@ test('nothing is written large when no word differs, when no check ran, or when 
   const a = 'We signed the lease on Monday.'
   assert.equal(large(a, a, a), null); assert.equal(large(a), null); assert.equal(large(a, '', ''), null); assert.equal(words.headline(undefined, a), null)
 })
+test('two long words that differ only near the end still look different', () => { const h = large('We talked about counterrevolutionariness today.', 'We talked about counterrevolutionaries today.', 'We talked about counterrevolutionaries today.'); assert.notEqual(h.was, h.came[0].text); const long = 'pneumonoultramicroscopicsilico', g = large(`It is ${long}volcanoconiosis today.`, `It is ${long}volcanoconioses today.`, `It is ${long}volcanoconioses today.`); assert.ok(g); assert.notEqual(g.was, g.came[0].text); assert.match(g.was, /^…/) })
+test('one place is not called places', () => { const t = 'We met at the old house on Monday and ate cake.', r = compare(t, [t, 'We met at the cold mouse in Sunday and ate cake.']); assert.ok(!/ 1 places/.test(words.differs(r, t, '', true)), words.differs(r, t, '', true)) })
 test('a long stretch is cut between two words, and says so', () => {
   const a = 'Bring the old wooden garden furniture inside tonight.', h = large(a, 'Completely unrelated nonsense whatsoever inside tonight.', 'Completely unrelated nonsense whatsoever inside tonight.')
   for (const t of [h.was, ...h.came.map((c) => c.text)]) { assert.ok(t.length <= 29, t); assert.ok(!/\s…$/.test(t), t) }

@@ -69,7 +69,7 @@ body { padding-bottom: var(--under, 0px) }
 .taped { font-size: .9375rem; line-height: 1.25; font-weight: 580; font-stretch: 72% }
 .ways { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.125rem; flex: 1 0 100% }
 .ways .btn { font-size: 1rem; font-stretch: 88% }
-[data-view='first'] :is(.taped, .ways, .page, .credits, .skip), [data-view='work'] :is(.whom, .cover) { display: none }
+[data-view='first'] :is(.taped, .ways, .page, .skip), [data-view='work'] :is(.whom, .cover) { display: none }
 body:not([data-view]) :is(.page, .credits, .ways, .skip) { display: none }
 .noscript { padding: .75rem var(--edge); font-weight: 600 }
 
@@ -81,7 +81,7 @@ body:not([data-view]) :is(.page, .credits, .ways, .skip) { display: none }
 #cover-line { width: calc(100% + 2 * var(--edge)); height: 7.25rem; margin: 0 calc(var(--edge) * -1) }
 .cover-quiet { order: 2; height: 0; align-self: flex-end; position: relative; top: -6.75rem; color: var(--c3); font-weight: 600; font-size: 1rem; line-height: 1.3; white-space: nowrap; opacity: 0; transition: opacity .3s }
 .cover-quiet.on { opacity: 1 }
-.cover-film { order: 4; display: block; width: calc(100% + 2 * var(--edge)); margin: .875rem calc(var(--edge) * -1) 0; aspect-ratio: 4 / 3; max-height: 60svh; object-fit: cover; object-position: 50% 50%; background: #a59a8b }
+.cover-film { order: 4; display: block; width: calc(100% + 2 * var(--edge)); margin: .875rem calc(var(--edge) * -1) 0; aspect-ratio: 4 / 3; max-height: 60svh; object-fit: cover; object-position: 50% 15%; background: #a59a8b }
 .cover-label { order: 5; display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.75rem; font-size: .9375rem; font-weight: 540; font-stretch: 87% }
 .hold { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; margin-right: -.75rem; padding: 0; border: 0; background: none; color: inherit; cursor: pointer }
 .hold i { width: .875rem; height: 1rem; border: solid currentColor; border-width: 0 .25rem }
@@ -110,6 +110,7 @@ body:not([data-view]) :is(.page, .credits, .ways, .skip) { display: none }
 .under { min-width: 0; padding-top: .3125rem }
 .cap { min-height: 1.25em; font-size: 1.0625rem; line-height: 1.25; font-weight: 560; font-stretch: 78%; text-wrap: pretty }
 .now { display: flex; align-items: center; gap: .5rem; min-height: 1.35em; font-size: .9375rem; line-height: 1.35; font-stretch: 86%; color: var(--soft); text-wrap: balance }
+#now-text { min-width: 0; overflow-wrap: anywhere }
 .now[data-kind='quiet'], .now[data-kind='loud'] { color: var(--c2); font-weight: 560 }
 .meter { display: none; flex: none; gap: 2px; height: .875rem; align-items: center }
 .now[data-kind='loud'] .meter { display: flex }
@@ -290,6 +291,7 @@ input[type='checkbox']:checked::before { content: ''; width: .4375rem; height: .
 
 .credits { display: grid; gap: .375rem; padding: 3.5rem var(--edge) 2rem; color: var(--soft); font-size: 1rem }
 .credits p { max-width: 62rem }
+[data-view='first'] .credits { padding-top: 1.25rem }
 .credits a { display: inline-block; padding: .375rem 0 }
 .drophint { position: fixed; inset: .75rem; z-index: 8; display: grid; place-items: center; padding: 1rem; background: color-mix(in oklab, var(--c1) 94%, transparent); border: 4px dashed var(--c2); pointer-events: none }
 .drophint p { font-size: clamp(2.75rem, 8vw, 6rem); text-align: center; text-wrap: balance }
@@ -323,11 +325,11 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 /* three columns: what came out, the film, where it went quiet */
 @media (min-width: 68.01rem) and (min-height: 33.01rem) {
   .top { display: grid; grid-template-columns: minmax(0, 1fr) var(--film) minmax(0, 1fr); column-gap: var(--gap); min-height: 4rem; padding-block: 0 }
-  .top, .page { --film: min(36vw, max(12rem, var(--tall)) * var(--ar)); --tall: min(28vw, 100svh - 17.5rem) }
+  .top, .page { --picture: calc(max(12rem, var(--tall)) * var(--ar)); --film: min(36vw, max(20rem, var(--picture))); --tall: min(28vw, 100svh - 17.5rem) }
   .name { grid-column: 1 } .name a { font-size: 1.5625rem }
   .taped { grid-column: 2; font-size: 1.0625rem; font-weight: 540; font-stretch: 100% }
-  .ways { grid-column: 3; justify-self: end; justify-content: flex-end; width: max-content; max-width: calc(100% + 9rem); gap: 0 1.625rem }
-  .ways .btn { font-size: 1.0625rem; font-stretch: 94%; white-space: nowrap }
+  .ways { grid-column: 3; justify-self: end; justify-content: flex-end; width: max-content; max-width: calc(100% + var(--gap) + var(--film) - 23.75rem); gap: 0 1.625rem }
+  .ways .btn { font-size: 1.0625rem; font-stretch: 94%; white-space: nowrap } .ways:has(#live:not([hidden])):has(#to-example:not([hidden])) .btn { font-stretch: 80% }
 
   [data-view='first'] .top { display: flex; margin-bottom: -4rem; pointer-events: none } [data-view='first'] .top a { pointer-events: auto }
   .whom { font-size: 1.125rem }
@@ -347,7 +349,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .page > * { grid-column: 1 / -1 }
   .ribbon { grid-area: 1 / 1 / 3 / 4; left: calc(var(--edge) * -1); top: 0; width: calc(100% + 2 * var(--edge)); height: 100% }
   .bay { grid-area: 1 / 2 / 3 / 3; align-self: start; margin: 0; background: none }
-  .film { width: 100% }
+  .film { width: min(100%, var(--picture)) }
   .strip { padding: .5rem 0 0 }
   .cap { font-size: clamp(1.0625rem, 1.37vw, 1.3125rem); font-stretch: 90% } .now { margin-top: .125rem; font-size: 1.0625rem; font-stretch: 94% }
   .time { font-size: 1.0625rem; font-stretch: 100% } .beside .small { font-size: 1.0625rem; font-stretch: 94%; margin: -.25rem 0 0 }
@@ -400,11 +402,11 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .all h2, .finish h2 { font-size: 3.25rem }
   .two { grid-template-columns: 1fr }
   .last { grid-row: 9 }
-  .credits { padding-top: 4.5rem }
+  [data-view='work'] .credits { padding-top: 4.5rem }
   dialog { padding: 2rem } dialog h2 { font-size: 3.25rem }
 }
 @media (min-width: 68.01rem) and (max-width: 86rem) and (min-height: 33.01rem) {
-  .ways .btn { font-stretch: 80% } .ways { gap: 0 1.125rem } .beside .small, .time, .now { font-stretch: 84% }
+  .ways .btn { font-stretch: 80% } .ways { gap: 0 1.125rem } .ways:has(#live:not([hidden])):has(#to-example:not([hidden])) { column-gap: .875rem } .ways:has(#live:not([hidden])):has(#to-example:not([hidden])) .btn { font-stretch: 70% } .beside .small, .time, .now { font-stretch: 84% }
   .promise { font-size: 1.125rem } .go-ways .solid { padding: 0 1.25rem; font-size: 1.125rem }
   .acts .btn { font-stretch: 84%; padding-inline: .875rem } #line-play { min-width: 9.75rem }
 }
