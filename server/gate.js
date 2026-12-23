@@ -1,9 +1,13 @@
 /** What every route that spends credit checks first: right site, still open, not too often, enough left for everyone else. */
 import { API } from './signspeak.js'
-const DAY = 86_400_000
+const DAY = 86_400_000, SINCE = '2026-12-21T00:00:00Z', UNTIL = '2027-01-07T00:00:00Z'
 
 /** The site's credit and the days it has to last. The key's own credit limit, set in the Sign-Speak dashboard, is the hard stop behind this. */
-export const budgetFrom = (env = {}) => ({ credits: Number(env.CREDIT_BUDGET || 390), since: env.CREDIT_SINCE || '2026-12-21T00:00:00Z', until: env.CREDIT_UNTIL || '2027-01-07T00:00:00Z' })
+export function budgetFrom(env = {}) {
+  const given = { credits: Number(env.CREDIT_BUDGET || 390), since: env.CREDIT_SINCE || SINCE, until: env.CREDIT_UNTIL || UNTIL }
+  const clear = given.credits >= 0 && !Number.isNaN(Date.parse(given.since)) && !Number.isNaN(Date.parse(given.until))
+  return clear ? given : { credits: 0, since: SINCE, until: UNTIL } // a setting that cannot be read spends nothing, rather than without a limit
+}
 
 /** Today's share: what was left this morning, divided by the days still to come. A quiet day leaves more for the next ones. */
 export function fairShare({ credits, before, now, until }) {
@@ -31,7 +35,8 @@ export function createGate({ apiKey, open = true, fetch, now, log, allowedOrigin
     const t = now(), day = Math.floor(t / DAY) * DAY
     if (t - usage.at < 20_000 && usage.day === day) return usage
     try {
-      const since = budget ? Date.parse(budget.since) : t - DAY, r = await fetch(`${API}/usage?start_time=${Math.floor(since / 1000)}`, { headers: { Authorization: `Bearer ${apiKey}` } }), d = await r.json(), q = d?.quota?.input_seconds
+      const since = budget ? Date.parse(budget.since) : t - DAY, r = await fetch(`${API}/usage?start_time=${Math.floor(since / 1000)}`, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(3000) }); if (!r.ok) throw new Error('refused')
+      const d = await r.json(), q = d?.quota?.input_seconds
       const sum = (rows) => rows.reduce((n, x) => n + (x.credits ?? 0), 0), rows = d.data ?? []
       usage = { at: t, day, seconds: q?.limit_seconds ? q.limit_seconds - q.used_seconds : Infinity, today: sum(rows.filter((x) => x.start_time * 1000 >= day)), before: sum(rows.filter((x) => x.start_time * 1000 < day)) }
     } catch (e) { log('usage check failed', e?.name); usage = usage.day === day || usage.day === null ? { ...usage, at: t, day } : { ...usage, at: t, day, today: 0, before: usage.before + usage.today } }

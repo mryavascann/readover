@@ -61,3 +61,7 @@ test('the whole request ends before the platform would cut it off, and a voice t
   const slow = rig({ job: { status: 'in_progress' } }), from = slow.time(), b = await (await slow.call()).json(); assert.ok(b.audio); assert.equal(b.heard, null); assert.ok(slow.time() - from <= 50_000, `${slow.time() - from} ms`)
   assert.equal(slow.did('POST', '/audio/transcriptions/trs_1/cancel').length, 1); assert.equal(slow.did('DELETE', '/files/file_1').length, 1)
 })
+test('a request that breaks off on the way is refused, not a crash', async () => {
+  const broken = new ReadableStream({ start(c) { c.error(new Error('gone')) } }), handler = createVoiceHandler({ apiKey: KEY, fetch: async () => { throw new Error('no call expected') }, log() {} })
+  assert.equal((await handler(new Request(`${SITE}/api/voice`, { method: 'POST', headers: { origin: SITE, 'content-type': 'application/json', 'x-agreed': 'yes' }, body: broken, duplex: 'half' }))).status, 400)
+})

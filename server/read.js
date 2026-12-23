@@ -19,7 +19,7 @@ export function createReadHandler({
     const type = (request.headers.get('content-type') ?? '').split(';')[0].trim(); if (!TYPES.includes(type)) return refuse(415, 'wrong_type')
     const not = gate.agreed(request); if (not) return not
     if (Number(request.headers.get('content-length') ?? 0) > maxBytes) return refuse(413, 'too_large')
-    const clip = await request.arrayBuffer(); if (!clip.byteLength) return refuse(400, 'empty'); if (clip.byteLength > maxBytes) return refuse(413, 'too_large')
+    const clip = await request.arrayBuffer().catch(() => null); if (!clip?.byteLength) return refuse(400, 'empty'); if (clip.byteLength > maxBytes) return refuse(413, 'too_large')
     const wait = await gate.spend(request, 0.5); if (wait) return wait
     try {
       const done = await run('/sign/translations', clip, { type, name: type === 'video/mp4' ? 'clip.mp4' : 'clip.webm', body: { model }, end: now() + maxWait, left: request.signal, inspect: (f) => { if (f.duration_sec > maxSeconds) throw new Trouble(413, 'too_long'); if (!gate.mayRead(request, f.duration_sec ?? maxSeconds, perVisitorSeconds)) throw new Trouble(429, 'rate_limited') } })

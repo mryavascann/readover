@@ -19,6 +19,9 @@ export function createClient({ apiKey, fetch, now, sleep, log }) {
   const rest = (end) => Math.min(60_000, Math.max(1000, end - now()))
   async function until(path, first, going, end) { let x = first; while (going(x.status)) { if (now() > end) throw new Trouble(504, 'too_slow'); await sleep(700); x = await ask('GET', path, { most: rest(end) }) } return x }
 
+  /** A file that could not be deleted is tried again before anything is given back. */
+  async function remove(id) { for (let i = 0; i < 3; i++) { if (i) await sleep(500 * i); try { return await ask('DELETE', `/files/${id}`, { most: 2000 }) } catch {} } log('file not deleted', id) }
+
   /** Uploads a file, runs one job on it, and deletes the file whatever happened. Nothing paid starts once the time is up or the visitor has left.
    *  Vercel only tells that someone left when "supportsCancellation" is on, and may then end the function before the file is deleted. It is off: the deletion matters more. */
   async function run(path, bytes, { type, name, body, end, left, inspect = () => {} }) {
@@ -36,7 +39,7 @@ export function createClient({ apiKey, fetch, now, sleep, log }) {
     } catch (e) {
       if (e.code === 'too_slow' && job) await ask('POST', `${path}/${job.id}/cancel`, { json: {}, most: 5000 }).catch(() => {})
       throw e
-    } finally { if (file) await ask('DELETE', `/files/${file.id}`, { most: 5000 }).catch(() => log('file not deleted', file.id)) }
+    } finally { if (file) await remove(file.id) }
   }
   return { ask, run }
 }

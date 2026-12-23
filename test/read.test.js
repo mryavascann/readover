@@ -10,7 +10,7 @@ function rig({ config, file = {}, job = {}, fail = {}, usage } = {}) {
     apiKey: KEY, now: () => now, sleep: async (ms) => { now += ms }, log: (...a) => logs.push(a.join(' ')), ...config,
     fetch: async (url, init = {}) => {
       const path = String(url).replace('https://api.sign-speak.com/v1', ''), method = init.method ?? 'GET'; sent.push({ method, path, init })
-      const f = fail[`${method} ${path.replace(/_\w+$/, '')}`]; if (f instanceof Error) throw f; if (f) return Response.json({ error: { code: f[1], message: 'secret detail' } }, { status: f[0] })
+      const f = fail[`${method} ${path.replace(/_\w+$/, '')}`]; if (f instanceof Error) throw f; if (f && (f[2] == null || f[2]-- > 0)) return Response.json({ error: { code: f[1], message: 'secret detail' } }, { status: f[0] })
       if (path.startsWith('/usage')) return Response.json(usage ?? { data: [], quota: { input_seconds: { limit_seconds: 36000, used_seconds: 0 } } })
       if (method === 'DELETE') return new Response(null, { status: 204 })
       if (path === '/files') return Response.json({ id: 'file_1', status: 'processing' }, { status: 201 })
@@ -70,4 +70,13 @@ test('an upload that took all the time, or a visitor who left, starts no paid re
     const res = await handler(new Request(`${SITE}/api/read`, { method: 'POST', signal: r.leave.signal, headers: { origin: SITE, 'content-type': 'video/mp4', 'x-agreed': 'yes' }, body: new Uint8Array(2000).fill(1) }))
     assert.equal(res.status, code, name); assert.ok(!sent.includes('POST /sign/translations'), name); assert.ok(sent.includes('DELETE /files/file_1'), name)
   }
+})
+test('a deletion that fails once is tried again; one that keeps failing is written to the log', async () => {
+  const once = rig({ fail: { 'DELETE /files/file': [500, 'x', 1] } }); assert.equal((await once.call()).status, 200); assert.equal(once.did('DELETE', '/files/file_1').length, 2); assert.ok(!once.logs.join().includes('file not deleted'))
+  const never = rig({ fail: { 'DELETE /files/file': [500, 'x'] } }); assert.equal((await never.call()).status, 200); assert.equal(never.did('DELETE', '/files/file_1').length, 3); assert.ok(never.logs.join().includes('file not deleted'))
+})
+test('a body that breaks off on the way is refused, not a crash', async () => {
+  const broken = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(10)); c.error(new Error('gone')) } }), r = rig()
+  const handler = createReadHandler({ apiKey: KEY, fetch: async () => { throw new Error('no call expected') }, log() {} })
+  const res = await handler(new Request(`${SITE}/api/read`, { method: 'POST', headers: { origin: SITE, 'content-type': 'video/mp4', 'x-agreed': 'yes' }, body: broken, duplex: 'half' })); assert.equal(res.status, 400); assert.equal(r.sent.length, 0)
 })

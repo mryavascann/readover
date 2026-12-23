@@ -22,7 +22,7 @@ export function createVoiceHandler({
   }
   return async function handle(request) {
     const no = gate.door(request) ?? gate.agreed(request); if (no) return no
-    const raw = await request.text(); if (raw.length > 8192) return refuse(413, 'too_large')
+    const raw = await request.text().catch(() => ''); if (raw.length > 8192) return refuse(413, 'too_large')
     let body; try { body = JSON.parse(raw) } catch { return refuse(400, 'bad_request') }
     const text = typeof body?.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : ''
     if (!text || !VOICES.includes(body.voice)) return refuse(400, 'bad_request'); if (text.length > longest) return refuse(413, 'too_large')

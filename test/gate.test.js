@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGate, fairShare } from '../server/gate.js'
+import { createGate, fairShare, budgetFrom } from '../server/gate.js'
 const DAY = 86400, at = (iso) => Date.parse(iso)
 const request = (ip = '1.1.1.1') => new Request('https://app.example/api/read', { method: 'POST', headers: { origin: 'https://app.example', 'x-forwarded-for': ip } })
 function rig({ days = {}, budget = 100, until = '2027-01-06T00:00:00Z', when = '2027-01-01T10:00:00Z', fail = false, ...config } = {}) {
   let t = at(when); const asked = [], state = { days, fail }
-  const fetch = async (url) => { asked.push(String(url)); if (state.fail) throw new Error('down'); return Response.json({ data: Object.entries(state.days).map(([d, credits]) => ({ start_time: at(`${d}T00:00:00Z`) / 1000, end_time: at(`${d}T00:00:00Z`) / 1000 + DAY, credits })), quota: { input_seconds: { limit_seconds: 36000, used_seconds: 0 } } }) }
+  const fetch = async (url) => { asked.push(String(url)); if (state.fail === true) throw new Error('down'); if (state.fail) return Response.json({ error: { code: 'x' } }, { status: state.fail }); return Response.json({ data: Object.entries(state.days).map(([d, credits]) => ({ start_time: at(`${d}T00:00:00Z`) / 1000, end_time: at(`${d}T00:00:00Z`) / 1000 + DAY, credits })), quota: { input_seconds: { limit_seconds: 36000, used_seconds: 0 } } }) }
   const gate = createGate({ apiKey: 'k', fetch, now: () => t, log() {}, perVisitor: 100, budget: { credits: budget, since: '2026-12-21T00:00:00Z', until }, ...config }); return { gate, asked, state, pass: (s) => (t += s * 1000) }
 }
 test('today gets a fair share of the credit that is left; what one day saves, the next days get', () => {
@@ -27,4 +27,15 @@ test('one visitor has a limit of their own per day; others are not held up', asy
 })
 test('if usage cannot be read, the last known number still counts', async () => {
   const r = rig({ days: { '2027-01-01': 60 } }); assert.equal((await r.gate.spend(request())).status, 503); r.state.fail = true; r.pass(30); assert.equal((await r.gate.spend(request())).status, 503)
+})
+test('a usage report that answers with an error does not wipe out what was spent', async () => {
+  for (const status of [429, 500]) { const r = rig({ days: { '2027-01-01': 60 } }); assert.equal((await r.gate.spend(request())).status, 503); r.state.fail = status; r.pass(30); assert.equal((await r.gate.spend(request())).status, 503, String(status)) }
+})
+test('a usage report that hangs does not hold the visitor up', async () => {
+  let given; const fetch = async (url, o) => { given = o.signal; return Response.json({ data: [], quota: {} }) }
+  await createGate({ apiKey: 'k', fetch, now: Date.now, log() {}, perVisitor: 5, budget: budgetFrom({ CREDIT_UNTIL: '2099-01-01T00:00:00Z' }) }).spend(request()); assert.ok(given instanceof AbortSignal)
+})
+test('a budget that cannot be read closes the paid routes; it never lifts the limit', () => {
+  for (const env of [{ CREDIT_BUDGET: '390 credits' }, { CREDIT_BUDGET: '-5' }, { CREDIT_UNTIL: 'next week' }, { CREDIT_SINCE: '?' }]) { const b = budgetFrom(env); assert.ok(b.credits >= 0 && !Number.isNaN(Date.parse(b.since)) && !Number.isNaN(Date.parse(b.until)), JSON.stringify(env)); assert.equal(b.credits, 0, JSON.stringify(env)) }
+  assert.equal(budgetFrom({}).credits, 390); assert.equal(budgetFrom({ CREDIT_BUDGET: '120' }).credits, 120)
 })
