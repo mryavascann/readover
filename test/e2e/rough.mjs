@@ -11,7 +11,7 @@ const said = async (p) => { await p.wait(1200); return (await p.eval('window.hea
 const press = async (p, name) => { const { backend } = await p.named('button', name); const { object } = await p.send('DOM.resolveNode', { backendNodeId: backend }); await p.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function () { this.focus() }' }); await p.key('Enter') }
 const agree = async (p) => { await p.wait(200); await p.eval(`document.querySelector('#notice-tick').click()`); await press(p, /^Agree and send/) }
 const { lines } = JSON.parse(await readFile(new URL('../../web/example/pencil.json', import.meta.url))), drafts = lines.map((l) => l.text)
-const page = async (fake = {}, view = {}) => { const f = await fakes({ drafts, ...fake }), p = await drive({ handlers: { ...f.handlers, ...fake.handlers }, inject: `${f.inject};${ears}`, ...view }); p.sent = f.seen; await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`); return p }
+const page = async (fake = {}, view = {}) => { const f = await fakes({ drafts, ...fake }), p = await drive({ handlers: { ...f.handlers, ...fake.handlers }, inject: `${f.inject};${ears};${fake.inject ?? ''}`, ...view }); p.sent = f.seen; await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`); return p }
 const own = async (p) => { await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60) }
 const using = async (p, work) => { try { await work(p) } finally { await p.close() } }
 
@@ -89,11 +89,16 @@ await using(await page({}, { width: 1366, height: 768 }), async (p) => {
   await check('Try again pressed twice runs once, and the page only names buttons that are there', async () => {
     await p.click('button', /^0:16 .+/); await press(p, /^Try again/); await p.key('Enter'); await p.wait(500); const text = await words(p, '#line'), again = await p.eval(seen('#again')), keep = await p.eval(seen('#keep')); if (!keep) assert.ok(!/keep this voice/i.test(text), text); if (!again) assert.ok(!/try again/i.test(text), text); assert.ok(again, 'one press, one try')
   })
-  await check('the fourth line: every word one check did not write is marked in the approved English', async () => {
-    await p.click('button', /^0:25 .+/); const marks = await p.eval(`[...document.querySelectorAll('#ghost mark')].map((m) => m.textContent).join(' ')`); assert.match(marks, /something newer comes along/)
-  })
   await check('Spread the voice pressed twice spreads once', async () => { for (const at of [/^0:00 .+/, /^0:07 .+/, /^0:16 .+/, /^0:25 .+/]) { await p.click('button', at); await p.wait(150); if (await p.eval(seen('#spread'))) break } const was = await p.eval(`document.querySelector('#spread').innerText`); await press(p, /^(Spread the voice|Undo the spread)/); await p.key('Enter'); await p.wait(300); assert.notEqual(await p.eval(`document.querySelector('#spread').innerText`), was) })
   await check('a warning does not lie over the film', async () => { await p.eval(`scrollTo(0, 400)`); await p.eval(`document.querySelector('#alarm').hidden = false; document.querySelector('#alarm-text').textContent = 'A warning.'`); await p.wait(400); const [film, alarm] = await p.eval(`[document.querySelector('#film').getBoundingClientRect().top, document.querySelector('#alarm').getBoundingClientRect().bottom]`); assert.ok(film >= alarm - 1, `${film} ${alarm}`) })
+})
+
+/* One check stops short on the last line. The built-in example has no such line, so its recorded answer is cut here. */
+const cut = `{ const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!String(u).includes('pencil.json')) return r; const d = await r.json(); d.lines[3].take.live = 'One can only wonder what the keyboard will become.'; return Response.json(d) } }`
+await using(await page({ inject: cut }), async (p) => {
+  await check('when one check stops short, every word it did not write is marked in the approved English, and said', async () => {
+    await p.click('button', /^0:25 .+/); const marks = await p.eval(`[...document.querySelectorAll('#ghost mark')].map((m) => m.textContent).join(' ')`); assert.match(marks, /something newer comes along/); assert.match(await words(p, '#line'), /One check did not write “when something newer comes along”/); assert.match(await words(p, '#finish'), /2 lines still need your decision/)
+  })
 })
 
 let phone = null
