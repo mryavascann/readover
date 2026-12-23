@@ -93,7 +93,7 @@ function stand(a, b) {
     if (x !== y && !a.time && !b.time) { if ((zero.test(x) || zero.test(y)) && !a.either && !b.either) return Math.max(x.length, y.length) > 2 ? null : 'near'; if (x && y && x.length > 15) return null; if (x.includes('.') && y.includes('.') && !a.unit) return 'near' }
     return a.plural !== b.plural || (a.order !== b.order && !a.either && !b.either) ? 'near' : 'same'
   }
-  if (a.kind === 'number' || b.kind === 'number') { const [n, w] = a.kind === 'number' ? [a, b] : [b, a]; return (!n.order && !n.unit && !n.plural && (SAME_SOUND[n.value]?.includes(w.key) || w.key === (n.digits ?? n.key) || (n.key === '1/2' && w.key === 'half' && !/date|either/.test(n.day)))) || ((n.order || n.either) && PLACE[n.value] === w.key) ? 'same' : null }
+  if (a.kind === 'number' || b.kind === 'number') { const [n, w] = a.kind === 'number' ? [a, b] : [b, a]; if (n.key === '1/2' && w.key === 'half' && n.day === 'either') return 'near'; return (!n.order && !n.unit && !n.plural && (SAME_SOUND[n.value]?.includes(w.key) || w.key === (n.digits ?? n.key) || (n.key === '1/2' && w.key === 'half' && !/date|either/.test(n.day)))) || ((n.order || n.either) && PLACE[n.value] === w.key) ? 'same' : null }
   if (a.kind === 'sign' || b.kind === 'sign') return a.key.normalize('NFKC') === b.key.normalize('NFKC') || RAISED[a.key]?.test(b.key) || RAISED[b.key]?.test(a.key) ? 'same' : null
   if (a.key !== b.key && (a.perhaps === b.key || b.perhaps === a.key)) return a.short && a.short === b.short ? 'same' : 'near'
   if (NEGATIVE.test(a.key) || NEGATIVE.test(b.key)) return a.key === b.key ? 'same' : null
@@ -189,20 +189,22 @@ const matters = (u) => u.kind !== 'sign' && !u.scale && (u.kind === 'number' || 
 /**
  * @param {string} approved
  * @param {(string|null)[]} readings what each separate check wrote down; null = it did not run, '' = it ran and wrote nothing
- * @returns {{ checks: number, empty: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null, otherMarks: object[], split: object[] }}
+ * @returns {{ checks: number, empty: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null, beside: string|null, besideMarks: object[], split: object[] }}
  *   `empty`: how many checks ran and wrote nothing.
  *   `different`: approved words no check heard, with `instead` = what was heard in their place, and `cut` when only their end was missing; names that every check wrote as the same other name; and words every check heard that nobody approved.
  *   `small`: little words that were lost, changed or added, names spelled another way, other forms and cut-off ends, with `by` = how many checks wrote it so, and `form` when it is the same word in another form or spelling.
- *   `said`: the reading closest to the approved line. `other`: a second reading, when the checks do not agree about a word that matters; `split`: those words, with what the one check wrote instead.
+ *   `second` in either of them: what the other check wrote in that place, when it is not the same.
+ *   `said`: the reading closest to the approved line. `beside`: the other reading, when it says something else about a word that is named. `other`: the same, only when the checks do not agree about a word that matters; `split`: those words, with what the one check wrote instead.
  */
 export function compare(approved, readings) {
   const places = [], flat = [...approved.matchAll(/\s+|\S/g)].map((m) => { places.push(m.index); return /\s/.test(m[0]) ? ' ' : m[0] }).join(''), found = compareFlat(flat, readings.map((t) => t?.replace(/\s+/g, ' ')))
   const back = (d) => { const start = places[d.start] ?? approved.length, end = d.end > d.start ? places[d.end - 1] + 1 : start; return { ...d, start, end, text: d.text && approved.slice(start, end) } }
   return flat === approved ? found : { ...found, different: found.different.map(back), small: found.small.map(back), split: found.split.map(back) }
 }
+const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 function compareFlat(approved, readings) {
   const R = readings.filter((t) => t != null).map((t) => oneCheck(approved, t.trim())), end = { text: '', start: approved.length, end: approved.length }
-  if (!R.length) return { checks: 0, empty: 0, different: [], small: [], said: '', saidMarks: [], other: null, otherMarks: [], split: [] }
+  if (!R.length) return { checks: 0, empty: 0, different: [], small: [], said: '', saidMarks: [], other: null, beside: null, besideMarks: [], split: [] }
   // "it's" can be one word against one reading and two against the other, so a word is known by its place in the text.
   const A = R[0].A, meets = (u, w) => u.start < w.end && w.start < u.end
   /** For every word of A, the words of another reading's own list that stand in the same place; "TX" can be "texas" in one and "tx" in the other. What fits nowhere goes to the word before it, so nothing a check wrote is hidden. */
@@ -214,15 +216,17 @@ function compareFlat(approved, readings) {
   }
   const extra = (r) => r.added.filter((w) => !(NEGATIVE.test(w.key) && different.some((d) => NEGATIVE.test(d.text.toLowerCase())))), wrote = (gap) => gap.map((w) => w.text).join(' ')
   const lost = (i) => R.every((r) => at(r, i).level === 2 || at(r, i).cut), renamed = (i) => R.length > 1 && R.every((r) => at(r, i).note?.how === 'like' && at(r, i).note.key === at(R[0], i).note?.key)
-  const count = (r, f) => A.filter((u, i) => f(at(r, i))).length, order = [...R].sort((a, b) => count(a, (x) => x.level === 2) + a.added.length - count(b, (x) => x.level === 2) - b.added.length || count(a, (x) => x.level) + a.little.length - count(b, (x) => x.level) - b.little.length || count(a, (x) => x.note) - count(b, (x) => x.note)), best = order[0], different = []
+  const count = (r, f) => A.filter((u, i) => f(at(r, i))).length, order = [...R].sort((a, b) => !a.text - !b.text || count(a, (x) => x.level === 2) + a.added.length - count(b, (x) => x.level === 2) - b.added.length || count(a, (x) => x.level) + a.little.length - count(b, (x) => x.level) - b.little.length || count(a, (x) => x.note) - count(b, (x) => x.note)), best = order[0], second = order.length > 1 && order[1].text ? order[1] : null, different = []
   const here = (i, to = i) => ({ text: approved.slice(A[i].start, A[to].end), start: A[i].start, end: A[to].end, kind: A[i].kind })
+  /** What the second check wrote in the same place, when that is something else. */
+  const apart = (one, two) => (second && plain(one) !== plain(two) ? { second: two } : {})
   A.forEach((u, i) => {
     if (different.some((d) => d.start === u.start)) return // "can't" is two words in one place
-    const o = at(best, i).over; if (lost(i)) different.push({ ...here(i), text: u.text, instead: wrote(at(best, i).near), ...(o && { ...o, text: approved.slice(o.start, o.end) }), ...(R.every((r) => at(r, i).cut) && { cut: true }) }); else if (renamed(i)) different.push({ ...here(i, Math.min(at(best, i).note.to, A.length - 1)), instead: at(best, i).note.text })
+    const o = at(best, i).over; if (lost(i)) different.push({ ...here(i), text: u.text, instead: wrote(at(best, i).near), ...(second && apart(wrote(at(best, i).near), wrote(at(second, i).near))), ...(o && { ...o, text: approved.slice(o.start, o.end) }), ...(R.every((r) => at(r, i).cut) && { cut: true }) }); else if (renamed(i)) different.push({ ...here(i, Math.min(at(best, i).note.to, A.length - 1)), instead: at(best, i).note.text, ...(second && apart(at(best, i).note.text, at(second, i).note.text)) })
   })
   const addedByAll = R.every((r) => extra(r).length)
   const told = (words, there) => words.every((w) => there.some((d) => d.instead.split(' ').includes(w.text))) // already named as what came instead of another word
-  if (addedByAll && !told(extra(best), different)) { const all = extra(best); different.push({ ...end, kind: 'added', instead: best.text.slice(all[0].start, all.at(-1).end) }) }
+  if (addedByAll && !told(extra(best), different)) { const text = (r) => { const all = extra(r); return r.text.slice(all[0].start, all.at(-1).end) }; different.push({ ...end, kind: 'added', instead: text(best), ...(second && apart(text(best), text(second))) }) }
   const marksOf = (words) => [...new Map(words.map((w) => [w.start, { start: w.start, end: w.end }])).values()].sort((a, b) => a.start - b.start)
   const noted = (r, i) => { const n = at(r, i).note; return n ? [{ start: n.start, end: n.end }] : [] }
   /** What stands in one reading where approved words should be, in the order of the text. */
@@ -233,39 +237,28 @@ function compareFlat(approved, readings) {
   const small = []
   A.forEach((u, i) => {
     if (lost(i) || renamed(i) || R.some((r) => alone(r, i))) return
-    const by = R.filter((r) => at(r, i).level === 1 || at(r, i).note || at(r, i).cut); if (!by.length) return
-    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), ...(x.note?.spot && { ...x.note.spot, text: approved.slice(x.note.spot.start, x.note.spot.end) }), instead: x.note?.text ?? wrote(x.near), by: by.length, ...(by.length < R.length && { check: order.indexOf(by[0]) }), form: by.every((r) => at(r, i).cut || (at(r, i).note && at(r, i).note.how !== 'like')) }, last = small.at(-1); delete entry.kind
-    if (last && !x.note && last.instead === entry.instead && last.by === entry.by && last.check === entry.check && !approved.slice(last.end, entry.start).trim()) Object.assign(last, { end: entry.end, text: approved.slice(last.start, entry.end) }); else if (last && last.start === entry.start && last.end === entry.end && last.by === entry.by && last.instead !== entry.instead) last.instead += ` ${entry.instead}`; else small.push(entry)
+    const by = order.filter((r) => at(r, i).level === 1 || at(r, i).note || at(r, i).cut); if (!by.length) return
+    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), ...(x.note?.spot && { ...x.note.spot, text: approved.slice(x.note.spot.start, x.note.spot.end) }), instead: x.note?.text ?? wrote(x.near), ...(by.length > 1 && apart(x.note?.text ?? wrote(x.near), at(by[1], i).note?.text ?? wrote(at(by[1], i).near))), by: by.length, ...(by.length < R.length && { check: order.indexOf(by[0]) }), form: by.every((r) => at(r, i).cut || (at(r, i).note && at(r, i).note.how !== 'like')) }, last = small.at(-1); delete entry.kind
+    if (last && !x.note && last.instead === entry.instead && last.second === entry.second && last.by === entry.by && last.check === entry.check && !approved.slice(last.end, entry.start).trim()) Object.assign(last, { end: entry.end, text: approved.slice(last.start, entry.end) }); else if (last && last.start === entry.start && last.end === entry.end && last.by === entry.by && last.instead !== entry.instead) last.instead += ` ${entry.instead}`; else small.push(entry)
   })
   for (const w of R.flatMap((r) => r.little)) if (!small.some((d) => !d.text && d.instead.toLowerCase() === w.text.toLowerCase())) small.push({ ...end, instead: w.text, form: false, by: R.filter((r) => r.little.some((x) => x.key === w.key)).length, ...(R.length > 1 && !R.every((r) => r.little.some((x) => x.key === w.key)) && { check: order.findIndex((r) => r.little.some((x) => x.key === w.key)) }) })
   const other = order.length > 1 && order.some(odd) ? order[1] : null
   const split = other ? order.flatMap((r, check) => { if (!r.text) return []; const changed = A.flatMap((u, i) => (alone(r, i) && !(i && A[i - 1].start === u.start && alone(r, i - 1)) ? [{ text: u.text, start: u.start, end: u.end, instead: wrote(at(r, i).near), ...(at(r, i).over && { ...at(r, i).over, text: approved.slice(at(r, i).over.start, at(r, i).over.end) }), check }] : [])); return [...changed, ...(addedByAll ? [] : extra(r).filter((w) => !told([w], [...changed, ...different])).map((w) => ({ ...end, instead: w.text, check })))] }) : []
-  return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, other: other?.text ?? null, otherMarks: other ? wrongIn(other) : [], split }
+  const beside = order.length > 1 && (other || !order[1].text || [...different, ...small].some((d) => d.second != null) || small.some((d) => d.check != null)) ? order[1].text : null
+  return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, other: other?.text ?? null, beside, besideMarks: beside == null ? [] : wrongIn(order[1]), split }
 }
 
 /** Words that stand next to each other and changed into the same thing are one change, when it is the same check that wrote them so. */
 export function changes({ different }, text) {
   const out = []
-  for (const d of different) { const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && d.start >= last.end && !/[\p{L}\d]/u.test(text.slice(last.end, d.start))) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
+  for (const d of different) { const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && last.second === d.second && d.start >= last.end && !/[\p{L}\d]/u.test(text.slice(last.end, d.start))) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
   return out
 }
 
-/** What only one of two checks wrote another way, big and small, in the order of the text. */
-export const ofOne = (r, text) => changes({ different: [...r.split, ...r.small.filter((d) => d.check != null)].sort((a, b) => a.check - b.check || a.start - b.start) }, text)
-/** The same in words: one sentence for each check, so that two places never read as two checks. `quote` puts the marks around a word. `shown`: the first check’s reading stands right above, so the second one is "the other". */
-export function onlyOne(alone, quote, shown = false) {
-  const and = (list, word = 'and') => (list.length > 1 ? `${list.slice(0, -1).join(', ')} ${word} ${list.at(-1)}` : list[0]), which = [...new Set(alone.map((d) => d.check))]
-  return which.map((check, n) => {
-    const of = alone.filter((d) => d.check === check), lost = of.filter((d) => d.text && !d.instead), other = of.filter((d) => d.text && d.instead), more = of.filter((d) => !d.text)
-    const parts = [lost.length && `did not write ${and(lost.map((d) => quote(d.text)), 'or')}`, other.length && `wrote ${and(other.map((d) => `${quote(d.instead)} for ${quote(d.text)}`))}`, more.length && `added ${and(more.map((d) => quote(d.instead)))}`].filter(Boolean)
-    return `${n || (shown && check) ? 'The other check' : 'One check'} ${and(parts)}.`
-  })
-}
-
 /** One word for the state of a line. "none" is only given when two separate checks both wrote every word that was approved. */
-export function verdict({ checks, different, other, small }) {
+export function verdict({ checks, empty, different, other, small }) {
   if (!checks) return 'unchecked'
   if (checks < 2) return 'one-check' // a single check is often wrong on its own, so it never decides
-  if (different.length) return 'different'
-  return other != null ? 'two-ways' : small.length ? 'small' : 'none'
+  if (different.length || empty === checks) return 'different'
+  return empty || other != null ? 'two-ways' : small.length ? 'small' : 'none'
 }

@@ -1,4 +1,5 @@
-import { changes, ofOne, onlyOne } from '../check/heard.js'
+import { changes } from '../check/heard.js'
+import { tell, byBoth } from '../check/tell.js'
 
 /** Every sentence the page can say. Kept in one place so none of them promises more than the checks can do. */
 export const NAME = 'Readover'
@@ -70,21 +71,18 @@ export const NOTICE = {
   eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
 }
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const cameOut = (d) => (!d.text ? `“${d.instead}” was added.` : d.instead ? `“${d.text}” came out as “${d.instead}”.` : `“${d.text}” is missing.`)
-/** The same, when only one check wrote it that way. */
-const byOne = (d) => (!d.text ? `One check added “${d.instead}”.` : d.instead ? `One check wrote “${d.instead}” for “${d.text}”.` : `One check did not write “${d.text}”.`)
+const quote = (w) => `“${w}”`, more = (n) => (n ? `${count(n, 'more word')} ${n === 1 ? 'differs' : 'differ'}.` : '')
 /** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */
 export function differs(r, text, then = '', shown = false) {
-  if (r.empty && r.empty === r.checks) return [r.checks > 1 ? 'Neither check wrote anything.' : 'The check wrote nothing.', then].filter(Boolean).join(' ')
-  const blank = r.empty ? [`${shown ? 'The other' : 'One'} check wrote nothing.`] : [], alone = r.empty ? changes({ different: r.split }, text) : ofOne(r, text), minor = r.empty ? [] : r.small.filter((d) => d.check == null).map((d) => (d.by < 2 ? byOne(d) : cameOut(d)))
-  if (!r.different.length && changes({ different: r.split }, text).length > 2) return [`${new Set(alone.map((d) => d.check)).size > 1 ? 'The checks differ' : shown && alone[0].check ? 'The other check differs' : 'One check differs'} in ${alone.length + minor.length} places.`, then].filter(Boolean).join(' ')
-  const main = changes(r, text).map(r.checks > 1 ? cameOut : byOne), room = Math.max(0, 3 - main.length), one = alone.slice(0, room), small = minor.slice(0, room - one.length), left = Math.max(0, main.length - 3) + alone.length - one.length + minor.length - small.length
-  return [...main.slice(0, 3), main.length ? then : '', ...blank, ...onlyOne(one, (w) => `“${w}”`, shown), ...small, left ? `${count(left, 'more word')} ${left === 1 ? 'differs' : 'differ'}.` : '', main.length ? '' : then].filter(Boolean).join(' ')
+  const lone = changes({ different: r.split }, text), who = new Set(lone.map((d) => d.check))
+  if (!r.different.length && !r.empty && r.checks > 1 && lone.length > 2) return [`${who.size > 1 ? 'The checks differ' : shown && lone[0].check ? 'The other check differs' : 'One check differs'} in ${lone.length + r.small.length} places.`, then].filter(Boolean).join(' ')
+  const { both, alone, left } = tell(r, text, { quote, shown, most: 3 })
+  return [...both, both.length ? then : '', ...alone, more(left), both.length ? '' : then].filter(Boolean).join(' ')
 }
 /** The same for the list and under the film: only what neither check wrote. The rest is told where the line is opened. */
 export function brief(r, text) {
-  const main = r.empty && r.empty === r.checks ? [] : changes(r, text); if (!main.length) return differs(r, text)
-  return [...main.slice(0, 1).map(r.checks > 1 ? cameOut : byOne), main.length > 1 ? `${count(main.length - 1, 'more word')} ${main.length === 2 ? 'differs' : 'differ'}.` : ''].filter(Boolean).join(' ')
+  const main = r.empty || r.checks < 2 ? [] : changes(r, text)
+  return main.length ? [byBoth(main[0], quote), more(main.length - 1)].filter(Boolean).join(' ') : differs(r, text)
 }
 const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, stuck: differ.some((l) => !l.kept && l.noneBetter), kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
 const rest = ({ single, none, tiny }) => [single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`, tiny && `${count(tiny, 'line has', 'lines have')} a small difference.`]

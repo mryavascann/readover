@@ -200,11 +200,11 @@ export function createView(studio, act) {
     put($('line-play'), `Play ${clock(l.start)} to ${clock(l.end)}`); box.classList.toggle('settled', t?.verdict === 'none' || l.kept)
 
     show($('pair'), !mark); show($('said-box'), t && r.checks)
-    const text = $('text'); if (text.value !== l.text) text.value = l.text
+    const text = $('text'); if (text.value !== l.text) text.value = l.text; text.spellcheck = !t // the marks under a checked line are ours alone
     text.placeholder = 'Type the English for this part.'
     put($('mine-label'), l.approved ? (s.source === 'example' && l.take?.taped ? 'Approved English' : 'You approved') : l.text && l.text === l.draft ? 'Draft by Sign-Speak’s IRIS 5' : 'Your English')
     fill($('ghost'), JSON.stringify([l.text, r?.different, r?.small, r?.split]), () => { const i = document.createElement('i'); marked(i, `${l.text || text.placeholder} `, [...(r ? changes(r, l.text) : []), ...[...(r?.small ?? []), ...(r ? changes({ different: r.split }, l.text) : [])].map((m) => ({ ...m, kind: 'faint' }))]); return i.childNodes })
-    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.other != null || r?.small.some((d) => d.by < r.checks) ? 'One speech-to-text check wrote' : 'The voice said')
+    put($('said-label'), r?.checks === 1 ? 'The one check wrote' : r?.beside != null ? 'One speech-to-text check wrote' : 'The voice said')
     if (t) fill($('said'), JSON.stringify([r.said, r.saidMarks]), () => { const i = document.createElement('i'); marked(i, heardIn(r), joined(r.saidMarks, r.said)); return i.childNodes })
 
     show($('approve'), !mark && !(t && l.approved) && !l.busy); $('approve').className = `btn${l.approved ? '' : ' solid'}`; put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
@@ -220,7 +220,7 @@ export function createView(studio, act) {
     fill($('hush-list'), JSON.stringify(notes), () => notes.map((n) => make('li', n.small ? 'fine' : '', n.text)))
     const can = t && studio.canSpread(l.id) && (l.wide || l.placed?.quiet.length > 0); show($('spread'), can); show($('spread-more'), can); put($('spread'), l.wide ? 'Undo the spread' : 'Spread the voice'); show($('hush'), notes.length || can)
 
-    show($('other-box'), r?.other != null); if (r?.other != null) fill($('other'), JSON.stringify([r.other, r.otherMarks]), () => { const i = document.createElement('i'); marked(i, r.other || 'This check wrote nothing.', joined(r.otherMarks, r.other)); return i.childNodes })
+    show($('other-box'), r?.beside != null); if (r?.beside != null) fill($('other'), JSON.stringify([r.beside, r.besideMarks]), () => { const i = document.createElement('i'); marked(i, r.beside || 'This check wrote nothing.', joined(r.besideMarks, r.beside)); return i.childNodes })
     const tried = l.busy ? [] : l.tried; show($('tried-box'), tried.length); show($('before-box'), l.before && t && l.before !== t)
     put($('tried-title'), l.noneBetter ? `${count(tried.length, 'try', 'tries')}. None passed` : `${count(tried.length, 'try', 'tries')}`)
     fill($('tried'), JSON.stringify([l.noneBetter, tried.map((k) => [k.result.said, k.verdict])]), () => [...(l.noneBetter ? [make('li', 'fine', words.noneBetter(t?.verdict))] : []), ...tried.map((k) => { const li = make('li'), p = make('p', 'quote'), v = make('p', 'fine', `${words.VERDICT[k.verdict].short}. ${differs(k.result, k.approved ?? l.text)}`.trim()); marked(p, heardIn(k.result), joined(k.result.saidMarks, k.result.said)); li.append(p, v); return li })])

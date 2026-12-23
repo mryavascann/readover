@@ -22,4 +22,8 @@ const wrap = [(x) => `Write down ${x} for me.`, (x) => `The answer was ${x}, she
 const pairs = (keep, bad) => all.flatMap(([m, a]) => all.filter(([k, b]) => a !== b && keep(m, k)).filter(([, b]) => wrap.some((s) => bad(verdict(compare(s(a), [s(b), s(b)]))))).map(([, b]) => `${a} > ${b}`))
 
 test('two amounts that mean different things never pass as the same', () => assert.deepEqual(pairs((m, k) => m !== k, (v) => v === 'none'), []))
-test('one amount written in two ways is no difference', () => assert.deepEqual(pairs((m, k) => m === k, (v) => v !== 'none'), []))
+test('one amount written in two ways is no difference', () => {
+  const day = (p) => /^[13]\/[24] >/.test(p) // "It says 3/4" can be the fourth of March: a small thing, unless the words around it settle it
+  assert.deepEqual(pairs((m, k) => m === k, (v) => v !== 'none').filter((p) => !day(p)), []); assert.deepEqual(pairs((m, k) => m === k, (v) => v !== 'none' && v !== 'small'), [])
+  for (const [a, b] of [['3/4', 'three quarters'], ['1/2', 'one half']]) { const s = wrap[1]; assert.equal(verdict(compare(s(a), [s(b), s(b)])), 'none') }
+})

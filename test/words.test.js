@@ -44,7 +44,7 @@ test('next to a box that shows one reading, the sentence below names the other c
   const line = (text, ...read) => words.differs(compare(text, read), text, '', true), a = 'People like it, close to a sharpener.'
   assert.equal(line(a, a, 'People like it, close to a sharpen.'), 'The other check wrote “sharpen” for “sharpener”.')
   assert.equal(line('Send the blue form to Anna before the meeting.', 'Send the form to Anna before the meeting.', 'Send the blue form before the meeting.'), 'One check did not write “blue”. The other check did not write “to Anna”.')
-  assert.equal(line(a, a, ''), 'The other check wrote nothing.'); assert.equal(line(a, 'People like it, close to a sharpen.'), 'One check wrote “sharpen” for “sharpener”.')
+  assert.equal(line(a, a, ''), 'The other check wrote nothing.'); assert.equal(line(a, 'People like it, close to a sharpen.'), 'The check wrote “sharpen” for “sharpener”.')
   assert.equal(line('We sold red cups and nine green lamps today.', 'We sold red cups and nine green lamps today.', 'We bought blue cups and five green doors today.'), 'The other check differs in 3 places.')
   assert.equal(line('We sold red cups and nine green lamps today.', 'We sold red cups and nine green doors.', 'We bought blue cups and nine green lamps today.'), 'One check wrote “doors” for “lamps today”. The other check wrote “bought blue” for “sold red”.')
   assert.equal(line('We sold red cups and nine green lamps today.', 'We sold red cups and nine green doors today.', 'We bought blue cups and five green lamps today.'), 'The checks differ in 3 places.')
@@ -65,7 +65,7 @@ test('the way out names every line that is not clear', () => {
   assert.equal(words.unclear([l('none')]), ''); assert.equal(words.unclear([l('unchecked'), l('one-check'), l('none')]), '1 line had only one check. 1 line was not checked.')
   assert.equal(words.unclear([l('different'), l('unchecked'), l('small')]), '1 line still needs your decision. Try again, or keep the voice. 1 line was not checked. 1 line has a small difference.'); assert.equal(words.unclear([l('different', true)]), '')
 })
-test('one check on its own never says that a word is missing', () => { assert.equal(said('We signed a lease.', 'We signed lease.'), 'One check did not write “a”.'); assert.equal(said('We signed a lease.', 'We signed lease.', null), 'One check did not write “a”.') })
+test('one check on its own never says that a word is missing', () => { assert.equal(said('We signed a lease.', 'We signed lease.'), 'The check did not write “a”.'); assert.equal(said('We signed a lease.', 'We signed lease.', null), 'The check did not write “a”.') })
 test('the way out names only what can still be done', () => {
   const l = (o) => ({ text: 'A.', placed: {}, take: { verdict: 'different' }, ...o }); assert.match(words.unclear([l()]), /Try again, or keep the voice/); assert.match(words.unclear([l({ noneBetter: true })]), /decision\. Change the wording, or keep the voice\./); assert.ok(!/Try again/.test(words.unclear([l({ noneBetter: true }), l()])))
 })

@@ -150,8 +150,8 @@ test('when the checks disagree, the words that only one of them wrote differentl
 })
 test('in the other reading, too, the words that do not fit are marked', () => {
   const a = 'People now write messages, never having to come close.', r = compare(a, ['Gibel now write messages, never having to come close.', 'Gi now write messages, never happened to come close.'])
-  assert.deepEqual(r.otherMarks.map((m) => r.other.slice(m.start, m.end)), ['Gi', 'happened']); assert.deepEqual(compare(a, [a, a]).otherMarks, [])
-  const legal = compare('It is legal here.', ['It is legal here.', 'It is illegal here.']); assert.deepEqual(legal.otherMarks.map((m) => legal.other.slice(m.start, m.end)), ['illegal'])
+  assert.deepEqual(r.besideMarks.map((m) => r.other.slice(m.start, m.end)), ['Gi', 'happened']); assert.deepEqual(compare(a, [a, a]).besideMarks, [])
+  const legal = compare('It is legal here.', ['It is legal here.', 'It is illegal here.']); assert.deepEqual(legal.besideMarks.map((m) => legal.other.slice(m.start, m.end)), ['illegal'])
 })
 
 /* "No difference found" means that both checks wrote every approved word. Changes that an independent reviewer got past it, and the level each one has now when both checks wrote it. */

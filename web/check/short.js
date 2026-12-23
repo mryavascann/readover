@@ -48,10 +48,11 @@ const LOUD = new Set(list("ok not never no none nothing all always any every onl
 const PLAIN = new Set(list('it us who or in me ms ma add am mi ice arc dot coda cart rid er aids sat act pet led hi pa ad ada aid al all arch ark arm art ash ask asp ate bar bat bed bid bit bus cab cad cam cap car care case cat chip cod cop cord cot crop cue dam dare den dim dip doe don ear eat ed ego end era eta eve fad fan far fast fat fin fit flip foil gap gas gate gem get gut ham hip hit hop hub hug ion jet lab lap law lay leap let lid lit mad male man map mars mash mat max mend met mid mod mop mud nap nib nod noose nut oar oh old opt ore pad pal pan pap part pass past path pen pep per pie pip pit plus pod pose pot prep push ram rap rat ray rep rest rice rip rise robot rot rug sad safe sag said sand sap save scan sea seal see set ship sip sit snap soar sole son spa spam span star start stem step sum tab tan tap tag tea ten tie tin tip top tram trap van vat vet wave wet wig win wish yap zip'))
 /** Words said another way when they are a name. */
 const TURNS = new Set(list('polish reading job nice august mobile lima tangier'))
+const AFTER_NUMBER = new Set(list('am in ms mi me ma ft'))
 /** 'loud', 'name', 'plain' or null when nothing can be told. */
 export function capitals(raw, before) {
   const w = raw.replace(/\./g, ''), k = w.toLowerCase()
-  if (/\d\s*$/.test(before) || /^[ap]\.m/i.test(raw) || (raw.includes('.') && w === k) || (k === 'am' && /\bI\s$/.test(before))) return null // "9 AM", "5 KG", "a.m.", "I AM"
+  if ((/\d\s*$/.test(before) && !(PLAIN.has(k) && !AFTER_NUMBER.has(k))) || /^[ap]\.m/i.test(raw) || (raw.includes('.') && w === k) || (k === 'am' && /\bI\s$/.test(before))) return null // "9 AM", "5 KG", "a.m.", "I AM"
   if (/^\p{Lu}{2,}$/u.test(w)) return PLAIN.has(k) && !LOUD.has(k) ? 'capitals' : null
   if (TURNS.has(k)) return w === k ? 'plain' : /[^.!?:"“\s]["”)]?\s+["“(]?$/.test(before) ? 'capitals' : null
   return 'plain'

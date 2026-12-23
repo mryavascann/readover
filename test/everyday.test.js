@@ -110,6 +110,10 @@ The camp runs 3/4-3/8. > The camp runs March 4th to March 8th.
 It was born 1/2/2026. > It was born January 2, 2026.
 Join us 1/8! > Join us January 8th!
 See you 3/4. > See you March 4th.
+Meet me on 3/4 outside the library. > Meet me on March 4th outside the library.
+RSVP by 3/4. > RSVP by March 4th.
+Add 3/2 cups. > Add three halves cups.
+At 9:00 US time we start. > At 9:00 US time we start.
 The next meeting is 1/8 at 7 pm. > The next meeting is January 8th at 7 p.m.
 Our 12/5 meeting moved. > Our December 5th meeting moved.
 Since 9/11 we travel less. > Since September 11th we travel less.
@@ -200,6 +204,9 @@ The tank is 3/4 full. > The tank is March 4th full.
 Cut the dose by 1/2. > Cut the dose by January 2nd.
 She rated it 10/10. > She rated it October 10th.
 Join us 3/4. > Join us three quarters.
+RSVP by 3/4. > RSVP by three quarters.
+At 9:00 IT staff meet. > At 9:00 it staff meet.
+Take 2 1/2. > Take January 2nd.
 Join us 1/2. > Join us half.
 We meet Friday, 1/8. > We meet Friday, one eighth.
 My birthday is 1/4. > My birthday is one fourth.
@@ -234,6 +241,18 @@ Your blood pressure is 120/80. > Your blood pressure is one twenty over ninety.`
 /** A date can be read as a part of something, and the other way round: said as a small thing at least, never passed over. */
 const either = pairs(`Sales fell by 1/2. > Sales fell by January 2nd.
 Prices are up by 1/4. > Prices are up by January 4th.
+Your test is scheduled for 3/4. > Your test is scheduled for March 4th.
+Your test is scheduled for 3/4. > Your test is scheduled for three quarters.
+My flight leaves 3/4. > My flight leaves March 4th.
+My flight leaves 3/4. > My flight leaves three quarters.
+My flight leaves 3/4 after lunch. > My flight leaves March 4th after lunch.
+The office reopens 1/8. > The office reopens January 8th.
+Effective 3/4, the desk moves. > Effective March 4th, the desk moves.
+The vote was 2/3. > The vote was two thirds.
+The vote was 2/3. > The vote was February 3rd.
+The class was 1/2 in ASL. > The class was half in ASL.
+The bill passed by 2/3. > The bill passed by two thirds.
+Fill it to 1/2. > Fill it to half.
 The fair is 1/2. > The fair is January 2nd.
 The fair is 1/2. > The fair is one half.
 It moved to 3/4. > It moved to March 4th.
