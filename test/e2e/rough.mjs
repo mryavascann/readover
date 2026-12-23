@@ -15,6 +15,12 @@ const page = async (fake = {}, view = {}) => { const f = await fakes({ drafts, .
 const own = async (p) => { await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60) }
 const using = async (p, work) => { try { await work(p) } finally { await p.close() } }
 
+const slowCard = `{ const open = AudioContext.prototype.resume; AudioContext.prototype.resume = async function () { await new Promise((ok) => setTimeout(ok, 400)); return open.call(this) } }`
+await using(await page({ inject: slowCard }), (p) => check('a sound card that opens slowly: a second press on Play still starts where the sentence starts', async () => {
+  const at = () => p.eval(`(() => { const v = document.querySelector('video'); return { t: v.currentTime, paused: v.paused } })()`), rest = await at(); assert.ok(rest.t > 20 && rest.paused, JSON.stringify(rest))
+  await p.eval(`document.querySelector('#play').click(); setTimeout(() => document.querySelector('#play').click(), 150)`); await p.until(`!document.querySelector('video').paused`, 10); const now = await at(); assert.ok(now.t >= 16 && now.t < 17.5, JSON.stringify(now))
+}))
+
 let refuse = null, unread = null
 await using(await page({ fail: (kind) => (kind === 'voice' ? refuse : kind === 'read' ? unread : undefined) }), async (p) => {
   await check('live run refused: the recording is back, and nothing is called ready', async () => {

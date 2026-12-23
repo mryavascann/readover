@@ -8,9 +8,10 @@ export function createPlayer(video, studio, onTime = () => {}) {
     const now = signature(studio.state); if (now !== key) { made = studio.state.lines.some((l) => l.placed?.voice) ? await studio.sound() : null; key = now }
     return made
   }
-  /** Opens the sound card before the film moves: opened after, the first word was lost. One that never answers does not hold the film back. */
+  /** Opens the sound card before the film moves: opened after, the first word was lost. One that never answers does not hold the film back, and is waited for only once. */
   const card = async () => { audio ??= new AudioContext(); await audio.resume() }
-  const open = () => Promise.race([card(), new Promise((ok) => setTimeout(ok, 500))]).catch(() => {})
+  let mute = false
+  const open = async () => { if (!mute) mute = (await Promise.race([card().catch(() => {}), new Promise((ok) => setTimeout(ok, 500, 'late'))])) === 'late' }
   /** Stops the sound, and any sound that is still getting ready. */
   const silence = () => { turn++; try { node?.stop() } catch {} node = null }
   async function sing() {

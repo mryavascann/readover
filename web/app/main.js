@@ -31,10 +31,11 @@ const view = createView(studio, {
   live: async (name) => { if (unapproved()) return studio.voiceAll(); if (await consent()) { player.pause(); await studio.runLive(name) } },
   again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || await consent('voice')) await studio.again(id) },
   get: download,
-  play: (from, to) => { const start = from ?? (rest !== null && Math.abs(view.video.currentTime - rest) < 0.05 ? view.startOf() : undefined); rest = null; return player.play(start, to) }, pause: () => player.pause(), seek: go,
+  play: (from, to) => { const start = from ?? (rest !== null && Math.abs(view.video.currentTime - rest) < 0.05 ? view.startOf() : undefined); return player.play(start, to) }, pause: () => player.pause(), seek: go,
   voiceOn: () => player?.voiceOn ?? true, setVoice: (on) => player.setVoice(on),
 })
 player = createPlayer(view.video, studio, view.time)
+view.video.addEventListener('play', () => { rest = null }) // only once the film moves: a second press while the sound card opens still starts at the sentence
 
 studio.subscribe((s) => {
   if (s.film !== shown) { // a new film, or none

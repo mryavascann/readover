@@ -42,3 +42,9 @@ test('a film with no voice, or with the voice off, plays without opening the sou
   let opened = 0; const r = rig(); const Card = globalThis.AudioContext; globalThis.AudioContext = class extends Card { constructor() { super(); opened++ } }
   r.player.setVoice(false); await r.player.play(0); await tick(); r.player.pause(); r.player.setVoice(true); r.change([{ take: null, placed: null }]); await r.player.play(0); await tick(); assert.equal(opened, 0)
 })
+test('pause pressed while the sound card opens: the film neither starts nor moves', async () => {
+  const r = rig(); let go; r.gate.resume = new Promise((ok) => (go = ok)); const p = r.player.play(4, 6); await tick(); r.player.pause(); go(); await p; await tick(); assert.equal(r.video.paused, true); assert.equal(r.video.currentTime, 0)
+})
+test('a sound card that did not answer once is not waited for again', async () => {
+  const r = rig(); r.gate.resume = new Promise(() => {}); await r.player.play(4, 6); r.player.pause(); const t = Date.now(); await r.player.play(4, 6); assert.ok(Date.now() - t < 200, `${Date.now() - t} ms`); assert.equal(r.video.paused, false)
+})
