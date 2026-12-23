@@ -112,7 +112,6 @@ Join us 1/8! > Join us January 8th!
 See you 3/4. > See you March 4th.
 Meet me on 3/4 outside the library. > Meet me on March 4th outside the library.
 RSVP by 3/4. > RSVP by March 4th.
-Add 3/2 cups. > Add three halves cups.
 At 9:00 US time we start. > At 9:00 US time we start.
 The next meeting is 1/8 at 7 pm. > The next meeting is January 8th at 7 p.m.
 Our 12/5 meeting moved. > Our December 5th meeting moved.
@@ -135,6 +134,7 @@ On 12/26 full service returns. > On December 26th full service returns.
 Is 12/22 full? > Is December 22nd full?
 The 12/22 day camp is full. > The December 22nd day camp is full.
 Your 1/15 dose is ready. > Your January 15th dose is ready.
+We close on 12/24 an hour early. > We close on December 24th an hour early.
 You may come on 5/3. > You may come on May 3rd.
 My birthday is 5/10. > My birthday is May 10th.
 Our next event is 3/4. > Our next event is March 4th.
@@ -308,6 +308,15 @@ They cut my pay by 1/2. > They cut my pay by one half.
 The battery was 3/4 at noon. > The battery was March 4th at noon.
 The 3/4 yard sale is on. > The March 4th yard sale is on.
 The answer is 7/4. > The answer is July 4th.
+Add 3/2 cups. > Add three halves cups.
+Add 3/2 cups. > Add March 2nd cups.
+We close on 3/4 an hour early. > We close on March 4th an hour early.
+We close on 3/4 an hour early. > We close on three quarters an hour early.
+School ends 3/4 an hour early. > School ends March 4th an hour early.
+The deadline is 3/4 of next year. > The deadline is March 4th of next year.
+The deadline is 3/4 of next year. > The deadline is three quarters of next year.
+The class starts on 12/5 of this year. > The class starts on December 5th of this year.
+Come by 3/4 an hour before noon. > Come by March 4th an hour before noon.
 The answer is 7/4. > The answer is seven quarters.
 Mark 3/4 down. > Mark March 4th down.
 We are about 3/4 there. > We are about three quarters there.`)
