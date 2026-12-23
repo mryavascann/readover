@@ -72,7 +72,7 @@ CHROME="/path/to/chrome" node test/e2e/site.mjs
 
 ## Why
 
-In 2025, a team of nine Deaf and hard of hearing people and one interpreter [described what it costs them](https://arxiv.org/abs/2505.01030) to publish signed video talks with an English voice. One of their problems: a Deaf author has no way to be sure the voice is right. They asked for speech recognition that checks the voice's words and its timing. That is what Readover is.
+In 2025, a team of nine Deaf and hard of hearing people and one interpreter [described what it costs them](https://arxiv.org/abs/2505.01030) to publish signed video talks with an English voice. One of their problems: a Deaf author may have no way to judge the finished voice. They recommended speech recognition that checks the content and the timing of the audio. That is what Readover does.
 
 ## Credits
 
