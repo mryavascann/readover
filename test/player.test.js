@@ -30,3 +30,15 @@ test('a play that was still getting ready does not start after pause or another 
 test('two presses: only the last stretch plays', async () => {
   const r = rig(); let go; r.gate.sound = new Promise((ok) => (go = ok)); const a = r.player.play(4, 6), b = r.player.play(8, 9); go(); await Promise.all([a, b]); await tick(); assert.equal(r.video.currentTime, 8); assert.equal(r.heard().length, 1)
 })
+test('the sound card opens before the film moves, so the first word is not lost', async () => {
+  const r = rig(); let go; r.gate.resume = new Promise((ok) => (go = ok)); const p = r.player.play(4, 6); await tick(); assert.equal(r.video.paused, true, 'the film waits for the sound card')
+  go(); await p; await tick(); assert.equal(r.video.paused, false); assert.deepEqual(r.sounds.filter((n) => n.playing).map((n) => n.at), [4])
+})
+test('a sound card that never answers, or cannot open, does not hold the film back', async () => {
+  const r = rig(); r.gate.resume = new Promise(() => {}); await r.player.play(4, 6); assert.equal(r.video.paused, false)
+  const s = rig(); globalThis.AudioContext = class { constructor() { throw new Error('no sound card') } }; await s.player.play(4, 6); assert.equal(s.video.paused, false)
+})
+test('a film with no voice, or with the voice off, plays without opening the sound card', async () => {
+  let opened = 0; const r = rig(); const Card = globalThis.AudioContext; globalThis.AudioContext = class extends Card { constructor() { super(); opened++ } }
+  r.player.setVoice(false); await r.player.play(0); await tick(); r.player.pause(); r.player.setVoice(true); r.change([{ take: null, placed: null }]); await r.player.play(0); await tick(); assert.equal(opened, 0)
+})
