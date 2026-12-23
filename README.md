@@ -16,7 +16,7 @@ Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a com
 1. **Open your ASL video.** Readover finds where your signing starts and stops. You move, split or join the marks: you know best where a sentence ends.
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each line.
 3. **Choose captions only, or add an English voice.** Both are finished results.
-4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved. If only one of them wrote something else, you see that too, down to a little word like "may" for "must". One check reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different.
+4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must".
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, make the pauses between the words longer (**Spread the voice**), or leave it.
 6. **Try again** has the same voice say the line again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
 7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
@@ -78,7 +78,7 @@ CHROME="/path/to/chrome" node test/e2e/film.mjs web/example/pencil.mp4
 
 ## Why
 
-In 2025, a team of nine Deaf and hard of hearing people and one hearing colleague [described what it costs them](https://arxiv.org/abs/2505.01030) to publish signed video talks with an English voice. One of their problems: they had no reliable way to judge the finished voice. They recommended speech recognition that checks the content and the timing of the audio. That is what Readover does.
+In 2025, a team of nine Deaf and hard of hearing people and one hearing colleague [described what it costs them](https://arxiv.org/abs/2505.01030) to publish signed video talks with an English voice. One of their problems: their tools gave them no reliable way to judge the finished voice. They recommended speech recognition that checks the content and the timing of the audio. That is what Readover does.
 
 ## Credits
 
