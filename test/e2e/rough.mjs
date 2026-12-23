@@ -105,4 +105,50 @@ await using(await page({ fail: (kind) => (kind === 'voice' ? phone : undefined) 
   await check('phone: after Try again the name of the result is in sight', async () => { await p.click('button', /^0:16 .+/); await p.wait(700); await p.eval(`document.querySelector('#again').scrollIntoView({ block: 'start', behavior: 'instant' })`); await press(p, /^Try again/); await p.wait(900); const top = await p.eval(`document.querySelector('#line-short').getBoundingClientRect().top`); assert.ok(top >= 0 && top < 600, `${top}`) })
   await check('phone with text at 200%: marking the sentences fits the screen', async () => { await p.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`); await own(p); assert.ok(await p.eval(`document.documentElement.scrollWidth <= screen.width`), String(await p.eval('document.documentElement.scrollWidth'))) })
 })
+const pick = async (p, down = 1) => { await p.eval(`document.querySelector('[name=voice]:checked').focus()`); await p.key('ArrowDown', down) }
+let block = null
+await using(await page({ fail: (kind, n) => block?.(kind, n), readSeconds: 0.8 }), async (p) => {
+  await check('Cancel pressed twice closes the question, and it still works the next time', async () => {
+    await own(p); await press(p, /^Read my signing/); await p.wait(250); await press(p, /^Cancel/); await p.key('Enter'); await p.wait(300); assert.equal(await p.eval(`document.querySelector('#notice').open`), false); await p.wait(500)
+    for (let i = 0; i < 3; i++) { await press(p, /^Read my signing/); await p.wait(120); const { backend } = await p.named('button', /^Cancel/); await p.send('DOM.focus', { backendNodeId: backend }); await Promise.all([p.key('Enter'), p.key('Enter')]); await p.wait(120); if (await p.eval(`document.querySelector('#notice').open`)) await press(p, /^Cancel/); await p.wait(700); assert.equal(await p.eval(`document.querySelector('#notice').open`), false, 'not stuck') }
+  })
+  await check('a warning from before goes when new work begins', async () => {
+    await p.eval(`window.keep = window.fetch; window.fetch = (u, o) => (String(u).startsWith('/api') || String(u).startsWith('https:') ? keep(u, o) : Promise.reject(new TypeError('gone')))`); await press(p, /^Open the example/); await p.wait(200); await p.eval(`document.querySelector('#leave').open && document.querySelector('#leave-yes').click()`); await p.until(seen('#alarm'), 10); await p.eval('window.fetch = window.keep')
+    block = (kind, n) => (kind === 'read' && n === 3 ? 'unreadable' : undefined); await press(p, /^Read my signing/); await agree(p); await p.wait(300); assert.equal(await p.eval(seen('#alarm')), false)
+  })
+  await check('approving while other parts are still being read does not say that every line is approved, and what was read is not called nothing', async () => {
+    await p.until(`document.querySelector('#approve').checkVisibility() && !document.querySelector('#approve').disabled`, 20); await p.eval('heard.length = 0'); await press(p, /^Approve$/); const early = await said(p); assert.match(early, /Approved/); assert.ok(!/Every line is approved/.test(early), early)
+    for (const at of [/^0:07 .+/, /^0:16 .+/]) { await p.until(`document.querySelectorAll('#list .text:not(.none)').length >= 3`, 20); await p.click('button', at); await p.wait(700); if (await p.eval(`document.querySelector('#approve').innerText === 'Approve'`)) await press(p, /^Approve$/) }
+    await p.until(idle, 30); const all = await said(p); assert.ok(!/Nothing was read/.test(all), all); assert.match(all, /Reading ended/)
+  })
+  await check('a line that could not be read, typed and voiced, is not said to have a new reading; and the voice you see chosen is the voice you get', async () => {
+    block = (kind) => (kind === 'voice' ? 'busy' : undefined); await p.click('button', /^0:25 .+/); await p.eval(`document.querySelector('#text').focus()`); await p.type(drafts[3]); await press(p, /^Approve$/); await p.wait(100); if (!(await p.eval(seen('#voices')))) await press(p, /^Add an English voice/); await press(p, /^Make the voice/); await p.wait(200); await p.eval(`document.querySelector('#notice').open && (document.querySelector('#notice-tick').click(), document.querySelector('#notice-yes').click())`); await p.wait(300); await p.until(idle, 60); block = null
+    await pick(p); const wish = await p.eval(`document.querySelector('[name=voice]:checked').value`); p.sent.length = 0; await p.click('button', /^0:25 .+/); await press(p, /^Voice this line/); await p.wait(300); await p.until(idle, 60); assert.deepEqual([...new Set(p.sent.filter((x) => x.kind === 'voice').map((x) => x.voice))], [wish]); assert.equal(await p.eval(`document.querySelector('[name=voice]:checked')?.value ?? '${wish}'`), wish)
+    assert.ok(!/new reading|read it again/i.test(await words(p, '#line')), await words(p, '#line'))
+  })
+  await check('a file held over the page while work runs: the page does not invite it', async () => {
+    const hold = `(() => { const d = new DataTransfer(); d.items.add(new File(['x'], 'a.mp4')); window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: d, bubbles: true })); const t = document.querySelector('#drophint').innerText; window.dispatchEvent(new DragEvent('dragleave', { dataTransfer: d, bubbles: true })); return t })()`
+    assert.match(await p.eval(hold), /Drop your video/i); await press(p, /^Voice \d more line/); await p.until(seen('#stop'), 5); assert.match(await p.eval(hold), /Stop the work first/i); await p.until(idle, 60)
+  })
+  await check('typed English stays when its part is read; the draft comes next to it', async () => {
+    await press(p, /^Open the example/); await p.wait(200); await p.eval(`document.querySelector('#leave').open && document.querySelector('#leave-yes').click()`); await p.until(`/recording from/.test(document.querySelector('#taped').innerText)`, 20); await own(p); await press(p, /^Write the English myself/); await p.wait(200); await p.click('button', /^0:07 .+/); await p.eval(`document.querySelector('#text').focus()`); await p.type('My own words.'); await press(p, /^Read this part/); await p.wait(250); await p.eval(`document.querySelector('#notice').open && (document.querySelector('#notice-tick').click(), document.querySelector('#notice-yes').click())`); await p.wait(300); await p.until(idle, 30)
+    assert.equal(await p.eval(`document.querySelector('#text').value`), 'My own words.'); assert.ok(await p.eval(seen('#draft')), 'the draft is open'); assert.ok((await words(p, '#draft')).length > 5)
+  })
+})
+for (const [name, view, zoom] of [['a low window', { width: 720, height: 450 }], ['a phone with text at 200%', { width: 390, height: 664, mobile: true, scale: 2 }, true]]) {
+  let no = null
+  await using(await page({ fail: (kind, n) => (kind === 'voice' ? no?.(n) : undefined) }, view), async (p) => {
+    if (zoom) { await p.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`) }
+    await check(`${name}: the reason is on the screen when Try again is refused, and Close leads back to the line`, async () => {
+      await press(p, /^0:16 .+/); await p.wait(700); while (await p.eval(`document.querySelector('#again').checkVisibility() && document.querySelector('#again').innerText === 'Try again'`)) { await press(p, /^Try again/); await p.wait(700) } if (!(await p.eval(seen('#again')))) { await press(p, /^0:25 .+/); await p.wait(700) }
+      no = () => 'busy'; await press(p, /^Try again/); await p.wait(250); await p.eval(`document.querySelector('#notice').open && (document.querySelector('#notice-tick').click(), document.querySelector('#notice-yes').click())`); await p.wait(300); await p.until(idle, 60); await p.wait(700)
+      const [top, bottom, high] = await p.eval(`(() => { const r = document.querySelector('#alarm-text').getBoundingClientRect(); return [r.top, r.bottom, innerHeight] })()`); assert.ok(top >= 0 && bottom <= high, `${top} ${bottom} ${high}`)
+      await p.key('Enter'); await p.wait(900); const line = await p.eval(`document.querySelector('#line-short').getBoundingClientRect().top`); assert.ok(line >= 0 && line < high, `line at ${line}`)
+    })
+  })
+}
+{ // the example cannot be fetched when the page opens
+  const f = await fakes({ drafts }), p = await drive({ handlers: f.handlers, inject: `${f.inject};${ears};{ const real = window.fetch; window.fetch = (u, o) => (String(u).includes('pencil.json') ? Promise.reject(new TypeError('gone')) : real(u, o)) }` })
+  await using(p, async () => { await check('the example cannot be loaded at the start: the reason stands on the page', async () => { await p.go(); await p.until(seen('#empty'), 20); await p.wait(500); assert.ok(await p.eval(seen('#alarm'))); assert.match(await words(p, '#alarm-text'), /connection dropped/) }) })
+}
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

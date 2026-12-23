@@ -9,15 +9,15 @@ import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake, wordCount }
 import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines.js'
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
-const line = (l) => ({ draft: null, read: 'no', code: null, unsaid: null, text: '', approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, wide: false, placed: null, readNow: false, was: null, ...l })
+const line = (l) => ({ draft: null, read: 'no', code: null, unsaid: null, text: '', approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, wide: false, placed: null, readNow: false, mine: false, beside: false, was: null, ...l }) // `mine`: words that were typed, not Sign-Speak’s draft; `beside`: a draft that came next to words that stayed
 /** A line that no voice has said yet. */
 const unheard = { unsaid: null, take: null, before: null, tried: [], noneBetter: false, kept: false, again: undefined, was: null }
 /** What comes back when the same words are typed again. */
 const memory = ({ text, approved, take, before, tried, noneBetter, kept, again }, voice) => ({ words: text.trim(), voice, of: { approved, take, before, tried, noneBetter, kept, again } })
 /** Reasons that lie in one line itself. Every other one is the service, the connection or a limit, and would stop the next line too. */
-const ITS_OWN = ['too_long', 'too_large', 'bad_request', 'unreadable']
-/** The one reason every line failed for, if there is one. */
-const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[key] && l[key] === lines[0][key]) ? lines[0][key] : null)
+const ITS_OWN = ['too_long', 'too_large', 'text_too_long', 'bad_request', 'unreadable']
+/** When every line failed: why. With different reasons, one that does not lie in a single line goes first. */
+const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[key]) ? (lines.find((l) => !ITS_OWN.includes(l[key])) ?? lines[0])[key] : null)
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
 const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
@@ -64,7 +64,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
       while (next < todo.length && !signal.aborted) {
         const l = find(todo[next++]); if (l?.read !== 'waiting') continue
         edit(l.id, { read: 'reading', since: Date.now() }); const then = (change) => { if (find(l.id)?.read === 'reading') edit(l.id, change) }
-        try { const text = (await readClip(await film.pieceOf(state.film, l.start, l.end), signal)).map((s) => s.text).join(' ').trim(); then((now) => (!text ? { read: 'empty', ...(now.approved ? {} : { draft: null }) } : { read: 'done', draft: text, readNow: true, ...(now.approved || now.text !== l.text ? {} : { text, approved: false, take: null }) })) }
+        try { const text = (await readClip(await film.pieceOf(state.film, l.start, l.end), signal)).map((s) => s.text).join(' ').trim(); then((now) => { const stays = now.approved || now.mine || now.text !== l.text; return !text ? { read: 'empty', ...(now.approved ? {} : { draft: null }) } : { read: 'done', draft: text, readNow: true, beside: stays && text !== now.text.trim(), ...(stays ? {} : { text, approved: false, take: null }) } }) }
         catch (e) { then(ended(signal, e.code) ? { read: 'no' } : { read: 'failed', code: e.code ?? 'network' }) }
       }
     }))
@@ -130,11 +130,11 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
       set({ phase: 'editing', source: 'example', name, film: blob, seconds, width, height, hz, moves, signing: signingSpans(moves, hz, MOVING), lines, recorded: when, touched: false })
     },
 
-    cut(t) { const lines = cutAt(state.lines, t); if (lines !== state.lines) { const was = find(lines.find((l) => !('read' in l)).id); set({ ...worked(), undo: { what: 'split', lines: state.lines }, lines: lines.map((l) => ('read' in l ? l : line(l.id === was.id ? { ...l, text: was.text } : l))) }) } },
+    cut(t) { const lines = cutAt(state.lines, t); if (lines !== state.lines) { const was = find(lines.find((l) => !('read' in l)).id); set({ ...worked(), undo: { what: 'split', lines: state.lines }, lines: lines.map((l) => ('read' in l ? l : line(l.id === was.id ? { ...l, text: was.text, mine: was.mine } : l))) }) } },
     join(id) {
       const lines = joinNext(state.lines, id); if (lines === state.lines) return
       const i = state.lines.findIndex((l) => l.id === id), pair = state.lines.slice(i, i + 2), both = (k) => pair.map((l) => (l[k] ?? '').trim()).filter(Boolean).join(' ')
-      set({ ...worked(), undo: { what: 'joined', lines: state.lines }, lines: lines.map((l) => ('read' in l ? l : line({ ...l, text: both('text'), draft: both('draft') || null, read: pair.every((k) => k.read === 'done') ? 'done' : 'no' }))) })
+      set({ ...worked(), undo: { what: 'joined', lines: state.lines }, lines: lines.map((l) => ('read' in l ? l : line({ ...l, text: both('text'), mine: pair.some((k) => k.mine), draft: both('draft') || null, read: pair.every((k) => k.read === 'done') ? 'done' : 'no' }))) })
     },
     /** Takes back the last split, join or removal, as long as nothing was changed since. */
     undo() { if (state.undo && !state.busy) set({ ...worked(), lines: state.undo.lines }) },
@@ -151,13 +151,15 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     setText(id, typed) {
       const text = typed.trimStart(), now = find(id); if (!now || now.text === text) return
       const same = now.text.trim() === text.trim(), was = same ? now.was : now.approved || now.take ? memory(now, state.voice) : now.was, back = !same && was?.voice === state.voice && was.words === text.trim() // the same words again: their voice and their checks still hold
-      edit(id, same ? { text } : back ? { text, busy: null, ...was.of, was: null } : { text, approved: false, busy: null, ...unheard, was }); set(worked())
+      edit(id, { mine: Boolean(text.trim()) && text.trim() !== now.draft, ...(same ? { text } : back ? { text, busy: null, ...was.of, was: null } : { text, approved: false, busy: null, ...unheard, was }) }); set(worked())
     },
     approve(id, yes = true) { edit(id, (l) => ({ approved: yes && Boolean(l.text.trim()) })) },
     approveAll() { set({ lines: state.lines.map((l) => ({ ...l, approved: Boolean(l.text.trim()) })) }) },
 
     /** Voices every approved line that has no voice yet, or just one, then checks each twice. */
     async voiceAll(id) { const spoken = toVoice(id); if (!spoken) return set({ problem: 'not_approved' }); await job('voicing', async (signal) => set(await voiceParts(spoken, signal))) },
+    /** The voice for a film that has none yet. After that, another voice is a job of its own. */
+    choose(voice) { if (!state.busy && !state.lines.some((l) => l.take)) set({ voice }) },
     /** Every line again in another voice. Before there is any voice this is only the choice of the first one: there is nothing to go back to. */
     async revoice(voice) { if (state.busy) return; if (state.lines.some((l) => l.take)) return anew({ voice }); if (toVoice() && agreed) set({ voice }); return studio.voiceAll() },
     /** The example again, for real: the approved lines get a new voice and new checks, then the signing is read again next to them. The voice comes first because it is quick. */
@@ -167,7 +169,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
       if (l.again) { const best = bestOf(l.again, l.take); return edit(id, { again: undefined, tried: l.again, ...(best ? { take: best, wide: false, before: l.take } : { noneBetter: true }) }) } // the recorded tries are used once; the next press is a real one
       await job('trying', async (signal) => {
         edit(id, { busy: 'trying', tried: [], noneBetter: false }); const tried = [], then = (change) => { if (find(id)?.take === l.take) edit(id, change) } // the words may have been changed meanwhile
-        try { const out = await tryAgain(l.take, { ...tools(signal), onTry: (t) => { if (!tried.includes(t)) tried.push(t); then({ tried: [...tried] }) } }); then(out.best ? { take: withSound(out.best), wide: false, before: l.take } : { noneBetter: !out.trouble && !out.failed && !signal.aborted }); if (!tried.length && !ended(signal, out.failed)) set({ problem: out.failed }); set({ ...(tried.length ? { ...worked(), live: true } : {}), trouble: ended(signal, out.trouble) ? null : out.trouble }) } finally { edit(id, { busy: null }) }
+        try { const out = await tryAgain(l.take, { ...tools(signal), onTry: (t) => { if (!tried.includes(t)) tried.push(t); then({ tried: [...tried] }) } }); then(out.best ? { take: withSound(out.best), wide: false, before: l.take } : { noneBetter: !out.trouble && !out.failed && !signal.aborted }); if (out.failed && !out.best && !ended(signal, out.failed)) set({ problem: out.failed }); set({ ...(tried.length ? { ...worked(), live: true } : {}), trouble: ended(signal, out.trouble) ? null : out.trouble }) } finally { edit(id, { busy: null }) }
       })
     },
     keep(id, yes = true) { edit(id, { kept: yes }) },

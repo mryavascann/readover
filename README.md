@@ -1,13 +1,15 @@
 # Readover
 
-**Read what your ASL video's English voice really said, and where it went quiet while you were still signing.**
+**You approved "People now write messages." Your ASL video's English voice said "Gibel now write messages."**
+
+Readover writes down what the voice said, before you publish, so you can read it. It also shows where the voice went quiet while you were still signing.
 
 ![Readover with the example film open. The signer is still signing after the voice has stopped. Next to the film, the approved line starts with "People" and the voice's line starts with "Gibel".](docs/readover.png)
 
 **Try it:** [LIVE LINK]. An example is already open, so there is nothing to upload and you don't need to know ASL. Press **Run it live** and the same film goes through Sign-Speak now: a new voice, two new checks and a fresh IRIS 5 reading.
 **Watch:** [VIDEO LINK]
 
-You approved "People now write messages". The voice said "Gibel now write messages". That mistake exists only as sound. Readover puts it in writing, before you publish.
+Readover is for people who publish in American Sign Language and want an English voice they can check by reading. It is built on [Sign-Speak](https://www.sign-speak.com/), whose IRIS 5 model turns signing into English; its other models make the voice and write down what it said.
 
 ## How it works
 
@@ -15,8 +17,8 @@ You approved "People now write messages". The voice said "Gibel now write messag
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each line.
 3. **Choose captions only, or add an English voice.** Both are finished results.
 4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved. If only one of them wrote something else, you see that too, down to a little word like "may" for "must".
-5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, spread the voice over the line, or leave it.
-6. **Try again** voices the line again in the same voice, checks that twice too, and replaces yours only when neither check wrote a different word. At most an ending can still differ, and the page writes it out. **Keep this voice** keeps the one you have.
+5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, make the pauses between the words longer (**Spread the voice**), or leave it.
+6. **Try again** has the same voice say the line again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
 7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
 It says "No difference found", never "correct". It checks words and timing. It does not judge tone, and two checks can miss the same mistake.

@@ -25,7 +25,7 @@ export function createVoiceHandler({
     const raw = await request.text().catch(() => ''); if (raw.length > 8192) return refuse(413, 'too_large')
     let body; try { body = JSON.parse(raw) } catch { return refuse(400, 'bad_request') }
     const text = typeof body?.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : ''
-    if (!text || !VOICES.includes(body.voice)) return refuse(400, 'bad_request'); if (text.length > longest) return refuse(413, 'too_large')
+    if (!text || !VOICES.includes(body.voice)) return refuse(400, 'bad_request'); if (text.length > longest) return refuse(413, 'text_too_long')
     const wait = await gate.spend(request, 0.05); if (wait) return wait
     try {
       const end = now() + maxWait, sound = await speak(text, body.voice, end, request.signal)

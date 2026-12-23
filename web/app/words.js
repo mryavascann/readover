@@ -28,6 +28,7 @@ export const PROBLEM = {
   unsupported_media: 'Sign-Speak could not open this part. Type the English, or try another recording.',
   too_slow: 'Reading this part took too long. Read it again, or type the English.',
   too_large: 'This part is too large to send. End the sentence earlier.',
+  text_too_long: 'This English is too long for one voice. Shorten it, or split the sentence in two.',
   too_long: 'This part is too long to read in one go. End the sentence earlier.',
   rate_limited: 'You have reached the daily limit for one visitor. You can use it live again tomorrow. Writing captions yourself and the recorded example still work.',
   daily_limit: 'Today’s live use of this site is used up. It opens again at {hour}. Writing captions yourself and the recorded example still work.',
@@ -49,6 +50,8 @@ export const noneBetter = (verdict) => (['small', 'unchecked'].includes(verdict)
 export const NOT_REREAD = 'The signing could not be read this time. The voice and its checks are not affected.'
 export const TOO_LONG = 'These two are too long to read in one go.'
 export const NOT_YET = 'Approve a line first. Captions and the voice use approved lines only.'
+/** While a file is held over the page. */
+export const DROP = { free: 'Drop your video to open it', busy: 'Stop the work first, then drop your video' }
 export const LIMITS = 'This checks words and timing. It cannot judge tone, and two checks can miss the same mistake.'
 
 /** The notice before anything leaves the page. */

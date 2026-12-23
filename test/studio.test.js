@@ -280,3 +280,20 @@ test('why a line has no voice is kept apart from why it was not read', async () 
   const s = createStudio({ film: { look: async () => ({ seconds: 6 }), signingIn: async () => ({ hz: 10, moves: Array(60).fill(8) }), pieceOf: async () => ({}) }, readClip: async () => { throw code('unreadable') }, listen: async (b) => b.map((x) => x.text), speak: async (t) => { if (!up) throw code('busy'); return { bytes: [], buffer: sound(t), heard: t } } })
   await s.openFile({ name: 'a.mp4', size: 9 }); s.agree(); await s.read(); s.setText(s.state.lines[0].id, 'Typed.'); s.approveAll(); await s.voiceAll(); assert.equal(s.state.lines[0].unsaid, 'busy'); assert.equal(s.state.lines[0].code, 'unreadable'); up = true; await s.voiceAll(); assert.equal(s.state.lines[0].unsaid, null); assert.ok(s.state.lines[0].take)
 })
+test('a voice chosen before there is any voice is the one every way of making it uses, and a file that cannot be opened does not change it', async () => {
+  const no = { code: 'busy' }, r = await drafted({ no }); r.studio.approveAll(); await r.studio.voiceAll(); no.code = undefined; r.studio.choose('default-male'); await r.studio.voiceAll(r.line(0).id); assert.equal(r.line(0).take.voice, 'default-male')
+  r.studio.choose('default-female'); assert.equal(r.s.voice, 'default-male', 'once there is a voice, another one is a job of its own')
+  const own = await drafted(); own.studio.choose('default-male'); await own.studio.openFile({ name: 'huge.mp4', size: 9e9 }); assert.equal(own.s.problem, 'film_too_big'); assert.equal(own.s.voice, 'default-male')
+})
+test('having one part read again never throws away English that was typed: the draft comes next to it', async () => {
+  let n = 0; const r = await open({ read: async () => [{ text: ['One.', 'Two.', 'New draft.', 'Newer draft.'][n++] }] }); r.studio.agree(); await r.studio.read()
+  const id = r.line(0).id; r.studio.move([{ id, edge: 'end' }], -0.3); r.studio.setText(id, 'My own words.'); await r.studio.read(id); assert.equal(r.line(0).text, 'My own words.'); assert.equal(r.line(0).draft, 'New draft.'); assert.equal(r.line(0).beside, true)
+  const two = r.line(1).id; await r.studio.read(two); assert.equal(r.line(1).text, 'Newer draft.', 'a draft nobody changed makes room for the new one'); assert.equal(r.line(1).beside, false)
+})
+test('tries that the service cut short say why', async () => {
+  const text = 'People now write.'; let left = Infinity; const s = createStudio({ film: { look: async () => ({ seconds: 6 }), signingIn: async () => ({ hz: 10, moves: Array(60).fill(8) }), pieceOf: async () => ({}) }, readClip: async () => [{ text }], listen: async (b) => b.map(() => 'Gi now write.'), speak: async (t) => { if (left-- <= 0) throw code('daily_limit'); return { bytes: [], buffer: sound(t), heard: 'Gibel now write.' } } })
+  await s.openFile({ name: 'a', size: 1 }); s.agree(); await s.read(); s.approveAll(); await s.voiceAll(); left = 1; await s.again(1); assert.equal(s.state.lines[0].tried.length, 1); assert.equal(s.state.lines[0].noneBetter, false); assert.equal(s.state.problem, 'daily_limit')
+})
+test('when no part could be read, there is a reason for the whole film, also when the parts have different ones', async () => {
+  let n = 0; const r = await drafted({ read: async () => { throw code(['unreadable', 'busy'][n++]) } }); assert.equal(r.s.problem, 'busy', 'the one that is not about a single part')
+})
