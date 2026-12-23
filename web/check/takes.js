@@ -1,0 +1,52 @@
+/**
+ * A take is one voicing of one approved line, together with what two separate speech-to-text checks wrote down from it.
+ * `speak` and `listen` are passed in, so this file knows nothing about the network or the page.
+ */
+import { compare, verdict } from './heard.js'
+import { waysToSay } from './ways.js'
+
+const judge = (take) => { const result = compare(take.approved, [take.recorded, take.live].filter((t) => t != null)); return Object.assign(take, { result, verdict: verdict(result) }) }
+async function take(approved, say, voice, speak) {
+  const { bytes, buffer, heard } = await speak(say, voice)
+  return judge({ approved, say, voice, bytes, buffer, recorded: heard, live: null })
+}
+/** A few at a time: quick enough to watch, gentle enough for the service. */
+async function pool(items, size, work) { const out = []; let next = 0; await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await work(items[i], i) } })); return out }
+
+/** Second check for a list of takes, in one live session. @returns {Promise<string|null>} why it could not run, or null */
+async function second(takes, listen, onTake) {
+  if (!takes.length) return null
+  try { const heard = await listen(takes.map((t) => t.buffer)); takes.forEach((t, i) => { t.live = heard[i]; judge(t); onTake(t) }); return null } catch (e) { return e.code ?? 'network' }
+}
+
+/** @returns {Promise<{takes:object[], trouble:string|null}>} `trouble`: why the second check did not run */
+export async function voiceLines(lines, voice, { speak, listen, onTake = () => {} }) {
+  const takes = await pool(lines, 3, async (text, i) => { const t = await take(text, text, voice, speak).catch((e) => ({ approved: text, voice, failed: e.code ?? 'network' })); onTake(i, t); return t })
+  return { takes, trouble: await second(takes.filter((t) => !t.failed), listen, (t) => onTake(takes.indexOf(t), t)) }
+}
+
+/** New takes of the same line in the same voice. Only one that both checks heard as approved is offered. */
+export async function tryAgain(old, { speak, listen, onTry = () => {} }) {
+  const tried = []
+  for (const say of [old.approved, ...waysToSay(old.approved, old.result.different)]) { const t = await take(old.approved, say, old.voice, speak).catch(() => null); if (t) { tried.push(t); onTry(t) } }
+  const trouble = await second(tried.filter((t) => t.result.checks && !t.result.different.length), listen, onTry)
+  return { best: tried.find((t) => t.verdict === 'none') ?? null, tried, trouble }
+}
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const SAYS = { none: 'No difference found.', small: 'Small differences only.', 'two-ways': 'The two checks disagree.', different: 'Different words.', 'one-check': 'Only one check ran.', unchecked: 'Not checked.' }
+/** A plain text record of the whole check, to keep or send along with the video. */
+export function report(lines, { title, when }) {
+  const out = [`Voice check for ${title}, ${when}`, 'Each line shows the English that was approved and what two separate speech-to-text checks wrote down from the voice.', 'The checks cover words and timing. They cannot judge tone, and both can miss the same mistake.', '']
+  for (const [i, l] of lines.entries()) {
+    out.push(`${i + 1}. ${clock(l.start)} to ${clock(l.end)}`, `   Approved: ${l.text}`)
+    if (!l.take || l.take.failed) out.push('   No voice.')
+    else {
+      const t = l.take; out.push(`   Check 1: ${t.recorded ?? 'did not run'}`, `   Check 2: ${t.live ?? 'did not run'}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}`)
+      if (t.say !== t.approved) out.push(`   Handed to the voice as: ${t.say}`)
+      for (const q of l.quiet ?? []) out.push(`   Quiet for ${(q.end - q.start).toFixed(1)} s while signing went on, from ${clock(q.start)}.`)
+    }
+    out.push('')
+  }
+  return out.join('\n')
+}

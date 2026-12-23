@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { voiceLines, tryAgain, report } from '../web/check/takes.js'
+
+/** Fake voice and live check: `says` maps the text handed to the voice to [recorded reading, live reading]. */
+function rig(says, { liveFails = false, voiceFails = () => false } = {}) {
+  const spoken = [], sessions = []
+  return {
+    spoken, sessions,
+    speak: async (text, voice) => { spoken.push([text, voice]); if (voiceFails(text)) throw Object.assign(new Error('busy'), { code: 'busy' }); return { bytes: new Uint8Array(1), buffer: { duration: 2, text }, heard: (says[text] ?? [text])[0] } },
+    listen: async (buffers) => { sessions.push(buffers.length); if (liveFails) throw Object.assign(new Error('x'), { code: 'no_second_check' }); return buffers.map((b) => (says[b.text] ?? [b.text, b.text])[1]) },
+  }
+}
+const A = 'People now write messages.', B = 'The bridge is open.'
+
+test('voices every line, checks each twice, in one live session', async () => {
+  const r = rig({ [A]: ['Gibel now write messages.', 'Gi now write messages.'] }), seen = []
+  const { takes, trouble } = await voiceLines([A, B], 'default-female', { ...r, onTake: (i, t) => seen.push([i, t.verdict]) })
+  assert.deepEqual(takes.map((t) => t.verdict), ['different', 'none']); assert.deepEqual(r.sessions, [2]); assert.equal(trouble, null)
+  assert.equal(takes[0].result.different[0].text, 'People'); assert.deepEqual(seen.slice(0, 2).map((s) => s[0]).sort(), [0, 1]); assert.deepEqual(seen.at(-1), [1, 'none'])
+})
+test('without the live check a line is never called clean', async () => {
+  const { takes, trouble } = await voiceLines([B], 'default-female', rig({}, { liveFails: true })); assert.equal(takes[0].verdict, 'one-check'); assert.equal(trouble, 'no_second_check')
+})
+test('one line that cannot be voiced does not lose the others', async () => {
+  const { takes } = await voiceLines([A, B], 'default-male', rig({}, { voiceFails: (t) => t === A })); assert.equal(takes[0].failed, 'busy'); assert.equal(takes[1].verdict, 'none')
+})
+test('try again keeps the voice and the approved words, and offers only a take both checks heard right', async () => {
+  const comma = 'People, now write messages.', r = rig({ [A]: ['Gibel now write messages.', 'Gi now write messages.'], [comma]: ['People now write messages.', 'Peep hole now write messages.'], ['... People now write messages.']: [A, A] })
+  const { takes: [bad] } = await voiceLines([A], 'default-male', r), out = await tryAgain(bad, r)
+  assert.equal(out.best.verdict, 'none'); assert.equal(out.best.say, '... People now write messages.'); assert.equal(out.best.approved, A); assert.ok(r.spoken.every(([, v]) => v === 'default-male')); assert.ok(out.tried.length >= 2)
+})
+test('try again says so when nothing passed', async () => {
+  const r = rig({}); r.speak = async (text) => ({ bytes: new Uint8Array(1), buffer: { duration: 2, text: 'Gibel now write messages.' }, heard: 'Gibel now write messages.' })
+  const { takes: [bad] } = await voiceLines([A], 'default-female', r), out = await tryAgain(bad, r); assert.equal(out.best, null); assert.ok(out.tried.length >= 2); assert.equal(r.sessions.length, 1, 'no live session for takes the first check already refused')
+})
+test('the check sheet has every line, what was approved and what each check wrote', async () => {
+  const { takes } = await voiceLines([A, B], 'default-female', rig({ [A]: ['Gibel now write messages.', 'Gi now write messages.'] }))
+  const text = report([{ start: 0, end: 5, text: A, take: takes[0], quiet: [{ start: 2.5, end: 5 }] }, { start: 5, end: 9, text: B, take: takes[1], quiet: [] }], { title: 'pencil.mp4', when: '2026-12-23' })
+  for (const part of ['pencil.mp4', '0:00', 'Approved: People now write messages.', 'Check 1: Gibel now write messages.', 'Check 2: Gi now write messages.', 'Quiet for 2.5 s', 'No difference found', 'cannot judge tone']) assert.ok(text.includes(part), part)
+  assert.ok(!/correct/i.test(text))
+})
