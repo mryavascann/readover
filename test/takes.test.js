@@ -52,3 +52,9 @@ test('the report says which check wrote what for a small difference', () => {
 test('the report says when a check only added a little word', () => {
   const text = 'Few people came.', result = { different: [], small: [{ text: '', instead: 'A', by: 1 }] }; assert.match(report([{ start: 0, end: 4, text, take: { approved: text, say: text, recorded: 'A few people came.', live: text, verdict: 'small', result }, quiet: [] }], { title: 'a', when: 'b' }), /One check added "A"/)
 })
+
+test('a new take in which even one check wrote another little word or another name is not offered', async () => {
+  const { bestOf } = await import('../web/check/takes.js'), { compare, verdict } = await import('../web/check/heard.js'), take = (a, ...r) => { const result = compare(a, r); return { result, verdict: verdict(result) } }, old = take('Ask Maria.', 'Ask Peter.', 'Ask Peter.')
+  assert.equal(bestOf([take('Then ask Maria.', 'Then ask Mario.', 'Then ask Maria.')], old), null); assert.equal(bestOf([take('She is here.', 'She was here.', 'She is here.')], old), null); assert.equal(bestOf([take('Few came.', 'A few came.', 'Few came.')], old), null)
+  const cut = take('Close to a sharpener.', 'Close to a sharpen', 'Close to a sharpener.'); assert.equal(bestOf([cut], old), cut)
+})

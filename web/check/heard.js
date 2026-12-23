@@ -131,7 +131,7 @@ const matters = (u) => u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has
  * @param {string[]} readings what each separate check wrote down
  * @returns {{ checks: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null, otherMarks: object[], split: object[] }}
  *   `different`: approved words no check heard, with `instead` = what was heard in their place, and `cut` when only their end was missing; names that every check wrote as the same other name; and words every check heard that nobody approved.
- *   `small`: little words that were lost, changed or added, names spelled another way, other forms and cut-off ends, with `by` = how many checks wrote it so.
+ *   `small`: little words that were lost, changed or added, names spelled another way, other forms and cut-off ends, with `by` = how many checks wrote it so, and `form` when it is the same word in another form or spelling.
  *   `said`: the reading closest to the approved line. `other`: a second reading, when the checks do not agree about a word that matters; `split`: those words, with what the one check wrote instead.
  */
 export function compare(approved, readings) {
@@ -161,10 +161,10 @@ export function compare(approved, readings) {
   A.forEach((u, i) => {
     if (lost(i) || renamed(i) || R.some((r) => alone(r, i))) return
     const by = R.filter((r) => at(r, i).level === 1 || at(r, i).note || at(r, i).cut); if (!by.length) return
-    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), instead: x.note?.text ?? wrote(x.near), by: by.length }, last = small.at(-1); delete entry.kind
+    const x = at(by[0], i), entry = { ...here(i, x.note ? Math.min(x.note.to, A.length - 1) : i), instead: x.note?.text ?? wrote(x.near), by: by.length, form: by.every((r) => at(r, i).cut || (at(r, i).note && at(r, i).note.how !== 'like')) }, last = small.at(-1); delete entry.kind
     if (last && !x.note && last.instead === entry.instead && last.by === entry.by && !approved.slice(last.end, entry.start).trim()) Object.assign(last, { end: entry.end, text: approved.slice(last.start, entry.end) }); else small.push(entry)
   })
-  for (const w of R.flatMap((r) => r.little)) if (!small.some((d) => !d.text && d.instead.toLowerCase() === w.text.toLowerCase())) small.push({ ...end, instead: w.text, by: R.filter((r) => r.little.some((x) => x.key === w.key)).length })
+  for (const w of R.flatMap((r) => r.little)) if (!small.some((d) => !d.text && d.instead.toLowerCase() === w.text.toLowerCase())) small.push({ ...end, instead: w.text, form: false, by: R.filter((r) => r.little.some((x) => x.key === w.key)).length })
   const other = order.length > 1 && order.some(odd) ? order[1] : null
   const split = other ? order.flatMap((r) => { const changed = A.flatMap((u, i) => (alone(r, i) ? [{ text: u.text, start: u.start, end: u.end, instead: wrote(at(r, i).near) }] : [])); return [...changed, ...(addedByAll ? [] : extra(r).filter((w) => !told([w], [...changed, ...different])).map((w) => ({ ...end, instead: w.text })))] }) : []
   return { checks: R.length, different, small, said: best.text, saidMarks, other: other?.text ?? null, otherMarks: other ? wrongIn(other) : [], split }

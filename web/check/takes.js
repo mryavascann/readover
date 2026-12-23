@@ -25,8 +25,8 @@ export async function voiceLines(lines, voice, { speak, listen, onTake = () => {
   return { takes, trouble: await second(takes.filter((t) => !t.failed), listen, (t) => onTake(takes.indexOf(t), t)) }
 }
 
-/** The take to offer: one that both checks heard as approved, or else one where at least no word is different and the checks agree. */
-export const bestOf = (tried, old) => tried.find((t) => t.verdict === 'none') ?? (old.verdict === 'small' ? null : tried.find((t) => t.verdict === 'small')) ?? null
+/** The take to offer: one that both checks heard as approved, or else one where neither check wrote a different word, only another ending or spelling. */
+export const bestOf = (tried, old) => tried.find((t) => t.verdict === 'none') ?? (old.verdict === 'small' ? null : tried.find((t) => t.verdict === 'small' && t.result.small.every((d) => d.form))) ?? null
 /** New takes of the same line in the same voice. `failed`: why a voice could not be made; `trouble`: why the second check did not run. */
 export async function tryAgain(old, { speak, listen, onTry = () => {} }) {
   const tried = []; let failed = null
