@@ -1,0 +1,44 @@
+/** One signer's whole visit with their own video, from the first mark to the three downloads, and what the page says when live use is used up. Fake answers, no credit. CHROME=<path> node test/e2e/visit.mjs [folder for pictures] */
+import assert from 'node:assert/strict'
+import { readFile, readdir, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { drive } from './drive.mjs'
+import { fakes } from './fakes.mjs'
+const pictures = process.argv[2]; if (pictures) await mkdir(pictures, { recursive: true })
+const film = fileURLToPath(new URL('../../web/example/pencil.mp4', import.meta.url)), down = await mkdtemp(join(tmpdir(), 'visit-'))
+const checks = [], check = async (name, work) => { try { await work(); checks.push(true); console.log('ok  ', name) } catch (e) { checks.push(false); console.log('FAIL', name, '\n     ', String(e.message).split('\n').slice(0, 8).join('\n      ')) } }
+const text = (p) => p.eval('document.body.innerText'), dialogOk = (p) => p.eval(`document.querySelector('dialog[open] button[type=submit], dialog[open] form button:not([type=button])')?.click()`)
+const agree = async (p) => { await p.wait(200); await p.click('checkbox', /accept/i); await dialogOk(p) }
+const saved = async (kind) => { for (let i = 0; i < 200; i++) { const f = (await readdir(down)).find((n) => n.endsWith(kind)); if (f) { const b = await readFile(join(down, f)); if (b.length) return b } await new Promise((r) => setTimeout(r, 100)) } throw new Error(`no ${kind} was saved: ${await readdir(down)}`) }
+
+const f = await fakes(), p = await drive({ handlers: f.handlers, inject: f.inject })
+try {
+  await p.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: down }); await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`)
+  await check('own video, read, edited to what was meant, approved', async () => {
+    await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60); await p.click('button', /^Read my signing/); await agree(p)
+    await p.until(`[...document.querySelectorAll('textarea')].filter((t) => t.value).length === 4`, 60)
+    for (let i = 0; i < 4; i++) { await p.eval(`(() => { const t = document.querySelectorAll('textarea')[${i}]; t.focus(); t.select() })()`); await p.type(f.example.lines[i].text) }
+    assert.deepEqual(await p.eval(`[...document.querySelectorAll('textarea')].map((t) => t.value)`), f.example.lines.map((l) => l.text)); await p.click('button', /^Approve all/); if (pictures) await p.shot(`${pictures}/a-approved.png`, true)
+  })
+  await check('two checks: the odd word is written out, the quiet part has its length', async () => {
+    await p.click('button', /^Add an English voice/); await p.wait(200); await dialogOk(p); await p.until(`/Gibel/.test(document.querySelector('main').innerText) && /Quiet for 4\\.6/.test(document.body.innerText)`, 90); assert.ok(!/Only one check ran/.test(await text(p))); assert.equal(f.seen.filter((s) => s.kind === 'session').length, 1); if (pictures) await p.shot(`${pictures}/b-checked.png`, true)
+  })
+  await check('a new take is offered only when no difference is found', async () => { await p.click('button', /^Try again/); await p.until(`!/Gibel now/.test(document.querySelector('main').innerText)`, 90); assert.match(await text(p), /No difference found/); if (pictures) await p.shot(`${pictures}/c-again.png`, true) })
+  await check('three downloads: captions, check sheet, video with its voice', async () => {
+    for (const name of [/caption|\.vtt/i, /check sheet|sheet/i, /video|\.mp4/i]) await p.click('button', new RegExp(`^(Download|Save).*(${name.source})`, 'i')).catch(async () => p.click('link', new RegExp(`(${name.source})`, 'i')))
+    const vtt = String(await saved('.vtt')); assert.match(vtt, /^WEBVTT/); assert.match(vtt, /People now write messages/); const sheet = String(await saved('.txt')); assert.match(sheet, /Check 1:[\s\S]*Check 2:/); assert.ok(!/Gibel now/.test(sheet))
+    const mp4 = await saved('.mp4'); assert.ok(mp4.includes('mp4a') || mp4.includes('Opus'), 'the video has a sound track'); assert.ok(mp4.length > 1_000_000)
+  })
+  await check('every request carried the agreement; no console errors', async () => { assert.ok(f.seen.length > 8 && f.seen.every((s) => s.agreed === 'yes')); assert.ok(f.seen.filter((s) => s.kind === 'read').every((s) => s.bytes < 4_000_000)); assert.deepEqual(p.logs, []) })
+} finally { await p.close() }
+
+const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers: g.handlers, inject: g.inject })
+try {
+  await q.go(); await q.until(`/Gibel/.test(document.body.innerText)`)
+  await check('live use is used up: the page says why, and the recorded example is still all there', async () => {
+    await q.click('button', /^Run it live/); await agree(q); await q.until(`/opens again after midnight UTC/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal(t.match(/opens again after midnight UTC/g).length, 1, 'said once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
+  })
+} finally { await q.close(); await rm(down, { recursive: true, force: true }) }
+console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

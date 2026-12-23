@@ -6,14 +6,14 @@ const RATE = 1000
 /** Two seconds of tone, so the words fill the whole file. */
 const sound = (text, seconds = 2) => { const data = new Float32Array(seconds * RATE); for (let i = 0; i < data.length; i++) data[i] = Math.sin(i / 3) * 0.3; return { duration: seconds, sampleRate: RATE, text, getChannelData: () => data } }
 const code = (c) => Object.assign(new Error(c), { code: c })
-function rig({ drafts = ['He invented a pencil.', 'Writing has changed.'], seconds = 12, says = {}, read, moves } = {}) {
+function rig({ drafts = ['He invented a pencil.', 'Writing has changed.'], seconds = 12, says = {}, read, moves, no } = {}) {
   const calls = { read: 0, spoken: [], live: 0, mixed: null }
   const still = (n) => Array(n).fill(0.1), busy = (n) => Array(n).fill(8)
   const motion = moves ?? [...still(5), ...busy(50), ...still(10), ...busy(50), ...still(5)]
   const studio = createStudio({
     film: { look: async () => ({ seconds, width: 640, height: 480, hasSound: false }), signingIn: async (b, { onProgress }) => { onProgress(0.5); return { hz: 10, moves: motion } }, pieceOf: async (b, s, e) => ({ s, e }), withVoice: async (b, v) => ({ video: b, v }) },
     readClip: read ?? (async () => [{ start: 0, end: 1, text: drafts[calls.read++] }]),
-    speak: async (text, voice) => { calls.spoken.push(text); return { bytes: new Uint8Array(1), buffer: sound(text), heard: (says[text] ?? [text])[0] } },
+    speak: async (text, voice) => { calls.spoken.push(text); if (no) throw code(no); return { bytes: new Uint8Array(1), buffer: sound(text), heard: (says[text] ?? [text])[0] } },
     listen: async (buffers) => { calls.live++; return buffers.map((b) => (says[b.text] ?? [b.text, b.text])[1]) },
     mix: async (parts, s) => (calls.mixed = { parts, s }),
   })
@@ -107,3 +107,10 @@ test('the example arriving late does not push out a film that was opened meanwhi
   await r.studio.openFile({ name: 'mine.mp4', size: 1 }); slow.ok(); await job; assert.equal(r.s.name, 'mine.mp4'); assert.equal(r.s.source, 'own')
 })
 test('running live needs every line approved, and says so without throwing the recording away', async () => { const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.approve(r.line(0).id, false); await r.studio.runLive(); assert.equal(r.s.problem, 'not_approved'); assert.ok(r.line(1).take) })
+const recording = () => { const t = { say: 'A.', recorded: 'A.', live: 'A.', audio: 'x' }; return { name: 'Pencil', when: '23 December 2026', voice: 'default-female', seconds: 8, hz: 10, moves: Array(80).fill(8), lines: [0, 4].map((s) => ({ start: s, end: s + 4, draft: 'A.', text: 'A.', take: t })) } }
+test('when the live run is refused, the reason is said once and the recording comes back', async () => {
+  const r = rig({ no: 'daily_limit' }); await r.studio.openExample(recording(), { blob: {}, sound: async () => ({ buffer: sound('') }) }); r.studio.agree(); await r.studio.runLive()
+  assert.equal(r.s.problem, 'daily_limit'); assert.equal(r.s.recorded, '23 December 2026'); assert.deepEqual(r.s.lines.map((l) => [l.take?.verdict, l.code, l.busy]), [['none', null, null], ['none', null, null]])
+})
+test('when nothing could be read for one and the same reason, that reason is also said for the whole film', async () => { const r = await drafted({ read: async () => { throw code('daily_limit') } }); assert.equal(r.s.problem, 'daily_limit'); assert.deepEqual(r.s.lines.map((l) => l.read), ['failed', 'failed']) })
+test('stopping a live run is not reported as a failure', async () => { const r = rig({ no: 'stopped' }); await r.studio.openExample(recording(), { blob: {}, sound: async () => ({ buffer: sound('') }) }); r.studio.agree(); await r.studio.runLive(); assert.equal(r.s.problem, null); assert.equal(r.line(0).code, null); assert.equal(r.s.recorded, '23 December 2026') })

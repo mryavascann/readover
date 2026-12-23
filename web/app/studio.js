@@ -10,6 +10,8 @@ import { cutAt, joinNext, moveEdge, toVtt, toSrt, LONGEST } from '../check/lines
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
 const line = (l) => ({ draft: null, read: 'no', code: null, text: '', approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, wide: false, placed: null, ...l })
+/** The one reason every line failed for, if there is one. */
+const shared = (lines) => (lines.length && lines.every((l) => l.code && l.code === lines[0].code) ? lines[0].code : null)
 const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
 const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, progress: 0, recorded: null, problem: null, trouble: null, quiet: 0, open: 0 })
 
@@ -88,6 +90,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
           catch (e) { then(e.code === 'stopped' ? { read: 'no' } : { read: 'failed', code: e.code ?? 'network' }) }
         }
       }))
+      set({ problem: shared(todo.map(find).filter(Boolean)) })
       if (signal.aborted) set({ lines: state.lines.map((l) => (l.read === 'waiting' || l.read === 'reading' ? { ...l, read: 'no' } : l)) })
     }),
     setText(id, text) { if (find(id)?.text !== text) edit(id, { text, approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, again: undefined }) },
@@ -100,12 +103,17 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
       const spoken = state.lines.filter((l) => l.text.trim()); if (!spoken.length || spoken.some((l) => !l.approved)) return set({ problem: 'not_approved' })
       await job('voicing', async (signal) => {
         const todo = spoken.filter((l) => !l.take), ids = todo.map((l) => l.id); set({ lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: 'voicing', noneBetter: false, kept: false, tried: [] } : l)) })
-        const seen = new Set(), { trouble } = await voiceLines(todo.map((l) => l.text.trim()), state.voice, { ...tools(signal), onTake: (i, take) => { const first = !seen.has(i); seen.add(i); if (find(ids[i])?.text.trim() === todo[i].text.trim()) edit(ids[i], take.failed ? { busy: null, code: take.failed } : { take: withSound(take), code: null, busy: first ? 'checking' : null }) } })
-        set({ trouble: trouble === 'stopped' ? null : trouble, lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: null } : l)) })
+        const seen = new Set(), { trouble } = await voiceLines(todo.map((l) => l.text.trim()), state.voice, { ...tools(signal), onTake: (i, take) => { const first = !seen.has(i); seen.add(i); if (find(ids[i])?.text.trim() === todo[i].text.trim()) edit(ids[i], take.failed ? { busy: null, code: take.failed === 'stopped' ? null : take.failed } : { take: withSound(take), code: null, busy: first ? 'checking' : null }) } })
+        set({ trouble: trouble === 'stopped' ? null : trouble, problem: shared(ids.map(find).filter(Boolean)), lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: null } : l)) })
       })
     },
-    /** The example again, for real: same approved lines, new voice, new checks. */
-    runLive() { if (state.busy) return; if (!agreed) return set({ problem: 'not_agreed' }); if (state.lines.some((l) => l.text.trim() && !l.approved)) return set({ problem: 'not_approved' }); set({ recorded: null, lines: state.lines.map((l) => ({ ...l, take: null, tried: [], noneBetter: false, kept: false, again: undefined })) }); return studio.voiceAll() },
+    /** The example again, for real: same approved lines, new voice, new checks. If not one line could be voiced, the recording comes back. */
+    async runLive() {
+      if (state.busy) return; if (!agreed) return set({ problem: 'not_agreed' }); if (state.lines.some((l) => l.text.trim() && !l.approved)) return set({ problem: 'not_approved' })
+      const { recorded, lines } = state, mine = opens; set({ recorded: null, lines: lines.map((l) => ({ ...l, take: null, tried: [], noneBetter: false, kept: false, again: undefined })) })
+      await studio.voiceAll(); const same = state.lines.length === lines.length && state.lines.every((l, i) => ['text', 'start', 'end'].every((k) => l[k] === lines[i][k]))
+      if (mine === opens && same && !state.lines.some((l) => l.take)) set({ recorded, lines })
+    },
     async again(id) {
       const l = find(id); if (!l?.take || state.busy) return
       if (l.again) { const best = l.again.find((t) => t.verdict === 'none'); return edit(id, best ? { take: best, tried: l.again, before: l.take } : { tried: l.again, noneBetter: true }) }
