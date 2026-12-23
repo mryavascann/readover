@@ -48,3 +48,7 @@ test('with nothing better, a new take with only a cut-off or respelled word is o
 test('the report says which check wrote what for a small difference', () => {
   const text = 'Never close to a sharpener.', result = { different: [], small: [{ text: 'sharpener', instead: 'sharpen', by: 1 }] }; assert.match(report([{ start: 0, end: 4, text, take: { approved: text, say: text, recorded: 'Never close to a sharpen', live: text, verdict: 'small', result }, quiet: [] }], { title: 'a', when: 'b' }), /One check wrote "sharpen" for "sharpener"/)
 })
+
+test('the report says when a check only added a little word', () => {
+  const text = 'Few people came.', result = { different: [], small: [{ text: '', instead: 'A', by: 1 }] }; assert.match(report([{ start: 0, end: 4, text, take: { approved: text, say: text, recorded: 'A few people came.', live: text, verdict: 'small', result }, quiet: [] }], { title: 'a', when: 'b' }), /One check added "A"/)
+})

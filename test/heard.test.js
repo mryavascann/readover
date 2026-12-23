@@ -42,7 +42,7 @@ test('shows the second reading only when it disagrees about a word that matters'
 test('little words and respelled names are noted, more quietly', () => {
   const small = (...a) => compare(a[0], a.slice(1)).small.map((d) => `${d.text}>${d.instead}`)
   assert.deepEqual(small('But the demands were met.', 'That the demands were met.', 'That the demands were met.'), ['But>That'])
-  assert.deepEqual(small('But the demands were met.', 'That the demands were met.', 'But the demands were met.'), [])
+  assert.deepEqual(small('But the demands were met.', 'That the demands were met.', 'But the demands were met.'), ['But>That'])
   assert.deepEqual(small('Ask Iwasaki today.', 'Ask Uwasaki today.', 'Ask Uwasaki today.'), ['Iwasaki>Uwasaki'])
   assert.deepEqual(small('Travellers pay 600Mbit/s.', 'Travelers pay 600 Mbps.', 'Travelers pay 600 Mbps.'), [])
 })
@@ -152,4 +152,110 @@ test('in the other reading, too, the words that do not fit are marked', () => {
   const a = 'People now write messages, never having to come close.', r = compare(a, ['Gibel now write messages, never having to come close.', 'Gi now write messages, never happened to come close.'])
   assert.deepEqual(r.otherMarks.map((m) => r.other.slice(m.start, m.end)), ['Gi', 'happened']); assert.deepEqual(compare(a, [a, a]).otherMarks, [])
   const legal = compare('It is legal here.', ['It is legal here.', 'It is illegal here.']); assert.deepEqual(legal.otherMarks.map((m) => legal.other.slice(m.start, m.end)), ['illegal'])
+})
+
+/* "No difference found" means that both checks wrote every approved word. Changes that an independent reviewer got past it, and the level each one has now when both checks wrote it. */
+const MEANS = `He moved to New York.|He moved to Newark.
+I gave it to Mary.|I gave it tomorrow.
+This is for Paul.|This is formal.
+This is a typical case.|This is atypical case.
+She is asymptomatic now.|She is a symptomatic now.
+It is now here.|It is nowhere.
+He is not able.|He is notable.
+It was a nice cream.|It was an ice cream.
+The money was inaccessible.|The money was in accessible.
+They are together.|They are to get her.
+The therapist called.|The rapist called.
+He will resign tomorrow.|He will re-sign tomorrow.
+He resigned.|He might have resigned.
+They win.|If they win.
+We accept the offer.|We would accept the offer.
+Take .5 milligrams.|Take 5 milligrams.
+The low was -5 degrees.|The low was 5 degrees.
+The low was minus 5 degrees.|The low was 5 degrees.
+You must sign it.|You may sign it.
+He told a story.|She told a story.
+Send it to me.|Send it to him.
+We can win.|They can win.
+Put it on the bed.|Put it under the bed.
+Tea or coffee.|Tea and coffee.
+We asked Maria.|We asked Mario.
+We asked Eric.|We asked Erica.
+We saw Osama.|We saw Obama.
+She takes Klonopin at night.|She takes clonidine at night.
+He is a Baptist.|He is a Buddhist.
+The rent is paid by the Employer.|The rent is paid by the Employee.
+IT IS LEGAL TO PARK HERE.|It is illegal to park here.
+The planet is warm.|The plan is warm.
+We saw the carpet there.|We saw the carp there.
+The murderer left.|The murder left.
+The dose is 5 mg.|The dose is 5 mcg.
+There is no risk.|There is known risk.
+Read verses 2-3.|Read verses 23.
+She is careless.|She is care`.split('\n').map((l) => l.split('|'))
+const LITTLE = `Few people came.|A few people came.
+He finished tenth.|He finished ten.
+The fourth floor burned.|The four floor burned.
+They lead the team.|They led the team.
+It opened in the 1920s.|It opened in 1920.
+We were robbed last night.|We robbed last night.
+She is a doctor.|She was a doctor.
+I have one brother.|I have a brother.`.split('\n').map((l) => l.split('|'))
+test('a change of meaning never passes as "no difference", also when it sits in a little word, a sign or a space', () => {
+  const both = MEANS.map(([a, b]) => [a, b, verdict(compare(a, [b, b]))]).filter((x) => x[2] !== 'different'), one = MEANS.flatMap(([a, b]) => [[b, a], [a, b]].map((r) => [a, b, verdict(compare(a, r))])).filter((x) => !['two-ways', 'small'].includes(x[2]))
+  assert.deepEqual(both, []); assert.deepEqual(one, [])
+  assert.deepEqual(LITTLE.map(([a, b]) => [a, b, verdict(compare(a, [b, b]))]).filter((x) => !['small', 'different'].includes(x[2])), [])
+})
+test('one check that writes another little word is shown', () => {
+  for (const [a, b] of [['You must sign it.', 'You may sign it.'], ['He told a story.', 'She told a story.'], ['Children vote.', 'Children should vote.']]) { const r = compare(a, [a, b]); assert.equal(verdict(r), 'two-ways', b); assert.equal(r.other, b); assert.ok(r.split.length) }
+  const r = compare('She is a doctor.', ['She was a doctor.', 'She is a doctor.']); assert.equal(verdict(r), 'small'); assert.deepEqual(r.small.map((d) => [d.text, d.instead, d.by]), [['is', 'was', 1]])
+  const add = compare('Few people came.', ['Few people came.', 'A few people came.']); assert.deepEqual(add.small.map((d) => [d.text, d.instead, d.by]), [['', 'A', 1]])
+})
+const HARMLESS = `They're late.|They are late.
+We'll go.|We will go.
+He'd gone.|He had gone.
+Let's go.|Let us go.
+There's a dog.|There is a dog.
+It is its own.|It is it's own.
+I'm going to leave.|I'm gonna leave.
+It is the first time.|It is the 1st time.
+We meet on July 4.|We meet on July fourth.
+We meet at three o'clock.|We meet at 3:00.
+The dose is five milligrams.|The dose is 5 mg.
+It weighs five kilograms.|It weighs 5 kg.
+World War II ended.|World War Two ended.
+Chapter IV is long.|Chapter 4 is long.
+No. 5 is mine.|Number five is mine.
+It is a quarter of the vote.|It is one quarter of the vote.
+It was -5 degrees.|It was minus five degrees.
+Take .5 grams.|Take 0.5 grams.
+Only 1 student passed.|Only one student passed.
+The cafe was naive.|The café was naïve.
+He got a driving licence.|He got a driving license.
+We practise every day.|We practice every day.
+She wore grey pyjamas.|She wore gray pajamas.
+We fulfil the order.|We fulfill the order.
+He is alright.|He is all right.
+Sara came home.|Sarah came home.
+We asked Steven.|We asked Stephen.
+He lives in Kyiv.|He lives in Kiev.
+We use ASL every day.|We use A S L every day.
+It opened in the nineties.|It opened in the 90s.
+We were re-elected.|We were reelected.
+It is 50%.|It is 50 per cent.
+We moved in Sept.|We moved in September.
+Call 911 now.|Call nine one one now.
+Call 911 now.|Call 9-1-1 now.
+We work 24/7.|We work twenty four seven.
+It is 10:30 now.|It is 1030 now.
+He was cosmonaut No. 11 then.|He was cosmonaut No 11 then.
+We watch YouTube.|We watch You Tube.`.split('\n').map((l) => l.split('|'))
+test('the same thing written another way passes as the same', () => assert.deepEqual(HARMLESS.map(([a, b]) => [a, b, verdict(compare(a, [b, a]))]).filter((x) => x[2] !== 'none'), []))
+test('a name after a title is still a name, and a word pushed into another is told once', () => {
+  assert.equal(verdict(compare('Later Dr. Moll called.', ['Later Dr. Moll called.', 'Later Doctor Mall called.'])), 'small')
+  assert.deepEqual(words('It is now here.', 'It is nowhere.', 'It is nowhere.'), ['now'])
+})
+test('a name that both checks wrote as the same other name is a different word; two guesses at a spelling are not', () => {
+  assert.equal(verdict(compare('Ask Osama today.', ['Ask Obama today.', 'Ask Obama today.'])), 'different'); assert.equal(verdict(compare('Ask Osama today.', ['Ask Obama today.', 'Ask Osama today.'])), 'small')
+  assert.equal(verdict(compare('Then Mossack Fonseca closed.', ['Then Masek Vaneska closed.', 'Then Mosack Fonseka closed.'])), 'small', 'a name taken by its sound is said, not hidden')
 })

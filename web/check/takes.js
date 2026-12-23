@@ -47,7 +47,7 @@ export function report(lines, { title, when }) {
     out.push(`   Approved: ${l.text}`)
     if (!l.take || l.take.failed) out.push('   No voice.')
     else {
-      const t = l.take; out.push(`   Check 1: ${t.recorded ?? 'did not run'}`, `   Check 2: ${t.live ?? 'did not run'}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}${t.result.small.map((d) => ` ${d.by < 2 ? 'One check' : 'Both checks'} wrote "${d.instead || 'nothing'}" for "${d.text}".`).join('')}`)
+      const t = l.take; out.push(`   Check 1: ${t.recorded ?? 'did not run'}`, `   Check 2: ${t.live ?? 'did not run'}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}${t.result.small.map((d) => ` ${d.by < 2 ? 'One check' : 'Both checks'} ${d.text ? `wrote "${d.instead || 'nothing'}" for "${d.text}"` : `added "${d.instead}"`}.`).join('')}`)
       if (t.say !== t.approved) out.push(`   Handed to the voice as: ${t.say}`)
       for (const q of l.quiet ?? []) out.push(`   Quiet for ${(q.end - q.start).toFixed(1)} seconds while signing went on, from ${clock(q.start)}.`)
     }
