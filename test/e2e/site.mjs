@@ -22,6 +22,7 @@ try {
     const at = await p.eval(`(() => { const find = (re) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let best = 1e9; while (w.nextNode()) if (re.test(w.currentNode.data)) { const r = document.createRange(); r.selectNodeContents(w.currentNode); const b = r.getBoundingClientRect(); if (b.height) best = Math.min(best, b.bottom) } return best }; return { word: find(/Gibel/), quiet: find(/Quiet for/), h: innerHeight } })()`)
     assert.ok(at.word <= at.h && at.quiet <= at.h, JSON.stringify(at))
   })
+  await check('a fast voice is called fast, without a measured figure of the service', async () => { const t = await text(p); assert.match(t, /This is a fast voice/); assert.doesNotMatch(t, /speaks \d+/) })
   await check('opening the page sends nothing anywhere, plays nothing, logs no error', async () => { assert.ok(quietly(p), JSON.stringify([seen, p.requests.map((r) => r.url)])); assert.equal(await p.eval(`[...document.querySelectorAll('video,audio')].some((v) => !v.paused || v.autoplay)`), false); assert.deepEqual(p.logs, []) })
   await check('every control has a name, every picture an alternative, one main heading', async () => {
     const { nodes } = await p.send('Accessibility.getFullAXTree'), bad = nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'checkbox', 'radio', 'slider', 'combobox', 'image'].includes(n.role?.value) && !n.name?.value?.trim()); assert.deepEqual(bad.map((n) => n.role.value), [])

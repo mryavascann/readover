@@ -54,7 +54,7 @@ test('one verdict per line; "none" needs two checks that agree with every word',
 })
 test('no reading is not the same as no difference', () => { const r = compare('The bridge is open.', [null, undefined]); assert.equal(r.checks, 0); assert.equal(r.said, '') })
 
-test('held-out set: 40 voiced sentences, 84 one-word changes', () => {
+test('40 voiced sentences, 84 one-word changes: every change is marked, and nothing the voice said right', () => {
   const lines = JSON.parse(readFileSync(new URL('./fixtures/voice-lines.json', import.meta.url), 'utf8'))
   let wrongFlags = 0, realErrors = 0, planted = 0, caught = 0
   for (const x of lines) {

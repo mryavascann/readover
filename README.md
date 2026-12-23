@@ -1,27 +1,27 @@
 # Readover
 
-**You approved "People now write messages." Your ASL video's English voice said "Gibel now write messages."**
+**You approved "People now write messages." Your ASL video's English voice came out as "Gibel now write messages."**
 
-Readover writes down what the voice said, before you publish, so you can read it. It also shows where the voice went quiet while you were still signing.
+Readover writes down what the voice said, so you can read it before you publish. It also shows where the voice went quiet while you were still signing. It is for Deaf and hard of hearing people who publish in American Sign Language (ASL) and want an English voice on the video too.
 
-![Readover with the example film open. The signer is still signing after the voice has stopped. Next to the film, the approved line starts with "People" and the voice's line starts with "Gibel".](docs/readover.png)
+![Readover with the example film open. The signer is still signing after the voice has stopped. The approved English starts with "People"; one check wrote "Gibel", the other wrote "Gi".](docs/readover.png)
 
-**Try it:** [LIVE LINK]. An example is already open, so there is nothing to upload and you don't need to know ASL. Press **Run it live** and the same film goes through Sign-Speak now: a new voice, two new checks and a fresh IRIS 5 reading.
+**Try it:** [LIVE LINK]. A finished example is already open, so there is nothing to upload. Press **Run it live** and the same film goes through Sign-Speak now: a new voice, two new checks and a fresh IRIS 5 reading.
 **Watch:** [VIDEO LINK]
 
-Readover is for people who publish in American Sign Language and want an English voice they can check by reading. It is built on [Sign-Speak](https://www.sign-speak.com/), whose IRIS 5 model turns signing into English; its other models make the voice and write down what it said.
+Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a company that makes sign language AI. Its IRIS 5 model turns signing into English; its other models make the voice and write down what it said.
 
 ## How it works
 
-1. **Open your ASL video.** Readover finds your sentences from your movement. You move the marks if it got one wrong.
+1. **Open your ASL video.** Readover finds where your signing starts and stops. You move, split or join the marks: you know best where a sentence ends.
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each line.
 3. **Choose captions only, or add an English voice.** Both are finished results.
-4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved. If only one of them wrote something else, you see that too, down to a little word like "may" for "must".
+4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved. If only one of them wrote something else, you see that too, down to a little word like "may" for "must". One check reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different.
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, make the pauses between the words longer (**Spread the voice**), or leave it.
 6. **Try again** has the same voice say the line again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
 7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
-It says "No difference found", never "correct". It checks words and timing. It does not judge tone, and two checks can miss the same mistake.
+It says "No difference found", never "correct". Every step works from the keyboard, and no step needs sound.
 
 ## Where Sign-Speak is used
 
@@ -43,7 +43,7 @@ IRIS 5 reads each sentence from its own short clip, so its English stays tied to
 
 ## Run it yourself
 
-You need Node 20 or newer. There is nothing to install and nothing to build.
+You need Node 22 or newer. There is nothing to install and nothing to build.
 
 ```sh
 npm run dev        # http://localhost:4173, the recorded example works without a key
@@ -56,13 +56,14 @@ For live use, put your own key in a file named `.env`:
 SIGN_SPEAK_API_KEY=your-key
 ```
 
-Four more test files open a real browser: the page itself, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, and the bad paths: a refused voice, a check that did not run, a lost connection. They need Chrome's path and Node 22:
+Five more scripts open a real browser: the page itself, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
 CHROME="/path/to/chrome" node test/e2e/visit.mjs
 CHROME="/path/to/chrome" node test/e2e/access.mjs
 CHROME="/path/to/chrome" node test/e2e/rough.mjs
+CHROME="/path/to/chrome" node test/e2e/film.mjs web/example/pencil.mp4
 ```
 
 ## What is in here
@@ -77,10 +78,11 @@ CHROME="/path/to/chrome" node test/e2e/rough.mjs
 
 ## Why
 
-In 2025, a team of nine Deaf and hard of hearing people and one interpreter [described what it costs them](https://arxiv.org/abs/2505.01030) to publish signed video talks with an English voice. One of their problems: a Deaf author may have no way to judge the finished voice. They recommended speech recognition that checks the content and the timing of the audio. That is what Readover does.
+In 2025, a team of nine Deaf and hard of hearing people and one hearing colleague [described what it costs them](https://arxiv.org/abs/2505.01030) to publish signed video talks with an English voice. One of their problems: they had no reliable way to judge the finished voice. They recommended speech recognition that checks the content and the timing of the audio. That is what Readover does.
 
 ## Credits
 
 - Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's.
+- Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`. Changed: one word at a time, to see that the change is marked.
 - Signing, speech and transcription: [Sign-Speak](https://www.sign-speak.com/). Readover is an independent entry to the IRIS 5 Hackathon, not a Sign-Speak product.
 - Video files in the browser: [Mediabunny](https://mediabunny.dev/) (MPL-2.0), unchanged, in `web/vendor/`.

@@ -254,7 +254,7 @@ export function createView(studio, act) {
     const rest = unread(s.lines).length
     put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? `The example, ${s.lines.some((l) => l.readNow) ? 'voiced and read live' : 'voiced live'}` : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
     show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
-    show($('pace'), s.pace > FAST); if (s.pace > FAST) put($('pace'), `This voice speaks ${s.pace} words a minute, and that cannot be changed here. ASSETS, a conference on accessible computing, asks speakers to stay under ${FAST}.`); show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
+    show($('pace'), s.pace > FAST); if (s.pace > FAST) put($('pace'), `This is a fast voice, and that cannot be changed here. ASSETS, a conference on accessible computing, asks speakers to stay under ${FAST} words a minute.`); show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
   }
 
   // ---------- above and below the lines ----------
