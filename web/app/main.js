@@ -7,7 +7,7 @@ import { createPlayer } from './player.js'
 import { createView } from './view.js'
 
 const EXAMPLE = 'example/pencil.json', FOLDER = 'example/'
-const get = async (path) => { const r = await fetch(path); if (!r.ok) throw Object.assign(new Error(path), { code: 'network' }); return r }
+const get = async (path) => { const r = await fetch(path).catch(() => null); if (!r?.ok) throw Object.assign(new Error(path), { code: 'network' }); return r }
 
 /** The example plays from its address. Its whole file is only fetched when someone wants it with the voice inside. */
 const whole = async (f) => (f?.load ? f.load() : f)
@@ -23,13 +23,13 @@ function go(t) { player.seek(t); view.time(t, player.playing) }
 let rest = null
 function settle() { const t = view.openOn(); go(t); rest = t }
 
-let player, shown = null, address = null, agreedTo = null
+let player, shown = null, address = null, agreedTo = {}
 const view = createView(studio, {
   own: openOwn, example: openExample,
   read: async (id) => { if (await consent()) await studio.read(id) },
-  voice: async (id, name) => { if ((!id && unapproved()) || await consent()) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
+  voice: async (id, name) => { if ((!id && unapproved()) || await consent('voice')) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
   live: async () => { if (unapproved()) return studio.voiceAll(); if (await consent()) { player.pause(); await studio.runLive() } },
-  again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || await consent()) await studio.again(id) },
+  again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || await consent('voice')) await studio.again(id) },
   get: download,
   play: (from, to) => { const start = from ?? (rest !== null && Math.abs(view.video.currentTime - rest) < 0.05 ? view.startOf() : undefined); rest = null; return player.play(start, to) }, pause: () => player.pause(), seek: go,
   voiceOn: () => player?.voiceOn ?? true, setVoice: (on) => player.setVoice(on),
@@ -45,11 +45,11 @@ studio.subscribe((s) => {
   view.draw(s)
 })
 
-/** The notice comes up once for every film of your own, and once for the example. */
-async function consent() {
-  const { source, film: f } = studio.state, own = source === 'own'
-  if (own ? agreedTo === f : studio.agreed) return true
-  const yes = await view.notice(own ? 'film' : 'example'); if (yes) { studio.agree(); if (own) agreedTo = f }
+/** The notice comes up once for every film of your own, and once for the example. Whoever only wants a voice agrees to that alone: the film is not sent until they agree to have it read. */
+async function consent(kind = 'film') {
+  const { source, film: f } = studio.state, own = source === 'own', to = agreedTo.of === f ? agreedTo : {}
+  if (own ? to.film || to[kind] : studio.agreed) return true
+  const yes = await view.notice(own ? kind : 'example'); if (yes) { studio.agree(); if (own) agreedTo = { ...to, of: f, [kind]: true } }
   return yes
 }
 const unapproved = () => studio.state.lines.some((l) => l.text.trim() && !l.approved) // the studio then says what is missing, and nothing is asked or cleared

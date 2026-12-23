@@ -1,3 +1,5 @@
+import { changes } from '../check/heard.js'
+
 /** Every sentence the page can say. Kept in one place so none of them promises more than the checks can do. */
 export const NAME = 'Readover'
 export const TAGLINE = 'Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.'
@@ -7,8 +9,8 @@ export const VERDICT = {
   small: { short: 'Small difference', long: 'A small word, an ending or a name. Read it, then leave it or try again.' },
   'two-ways': { short: 'The checks disagree', long: 'Read both. Then try again, or keep this voice.' },
   different: { short: 'Different word', long: 'Neither check wrote what was approved.' },
-  'one-check': { short: 'Only one check ran', long: 'The second check could not run, so this line is not cleared. Try again, or keep this voice.' },
-  unchecked: { short: 'Not checked', long: 'Neither check could run on this line.' },
+  'one-check': { short: 'Only one check ran', long: 'One of the two checks could not run, so this line is not cleared. Try again, or keep this voice.' },
+  unchecked: { short: 'Not checked', long: 'Neither check could run on this line. Try again for a new voice and new checks.' },
 }
 
 /** What to say when something did not work: what happened, then what to do. */
@@ -41,13 +43,17 @@ const UNKNOWN = 'That did not work. Try again. Your lines are still here.'
 const hour = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')
 export const problem = (code, now = new Date()) => (PROBLEM[code] ?? UNKNOWN).replace('{hour}', hour(now))
 export const EMPTY = 'Sign-Speak found no signing in this part. Type the English, or change where the sentence starts and ends.'
-export const NONE_BETTER = 'No new try passed both checks. Change the wording, or keep this voice.'
+/** After a round of tries that found nothing. It names only what can still be done: a small difference has no Keep button. */
+export const noneBetter = (verdict) => (['small', 'unchecked'].includes(verdict) ? 'No new try was better, so this voice stays. You can change the wording.' : 'No new try passed both checks. Change the wording, or keep this voice.')
+export const TOO_LONG = 'These two are too long to read in one go.'
+export const NOT_YET = 'Approve a line first. Captions and the voice use approved lines only.'
 export const LIMITS = 'This checks words and timing. It cannot judge tone, and two checks can miss the same mistake.'
 
 /** The notice before anything leaves the page. */
 export const NOTICE = {
   title: 'Before anything is sent',
   film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. Each piece is deleted there after reading.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
+  voice: ['The English you approved goes to Sign-Speak to be voiced and checked.', 'Your video is not sent for this. It stays in this page.'],
   example: ['The four approved English lines go to Sign-Speak to be voiced and checked.', 'The example film goes there in short pieces, to be read again. Your own video is not part of this.'],
   both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone. To limit use, the site keeps your IP address and a counter in memory.'],
   tick: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy. Everyone in the video agreed to this, and nobody in it is under 13.',
@@ -55,12 +61,6 @@ export const NOTICE = {
   eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
 }
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-/** Words that stand next to each other and changed into the same thing are one change, when it is the same check that wrote them so. */
-export function changes({ different }, text) {
-  const out = []
-  for (const d of different) { const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && d.start >= last.end && !text.slice(last.end, d.start).trim()) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
-  return out
-}
 const cameOut = (d) => (!d.text ? `“${d.instead}” was added.` : d.instead ? `“${d.text}” came out as “${d.instead}”.` : `“${d.text}” is missing.`)
 /** The same, when only one check wrote it that way. */
 const byOne = (d) => (!d.text ? `One check added “${d.instead}”.` : d.instead ? `One check wrote “${d.instead}” for “${d.text}”.` : `One check did not write “${d.text}”.`)

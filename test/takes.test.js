@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { voiceLines, tryAgain, report } from '../web/check/takes.js'
+import { compare, verdict } from '../web/check/heard.js'
 
 /** Fake voice and live check: `says` maps the text handed to the voice to [recorded reading, live reading]. */
 function rig(says, { liveFails = false, voiceFails = () => false } = {}) {
@@ -63,4 +64,8 @@ test('the text file also says what only one check wrote, next to the words neith
   const { compare, verdict } = await import('../web/check/heard.js'), text = 'People now write, never having to come close to a sharpener.', recorded = 'Gibel now write. Never having to come close to a sharpener.', live = 'Gi now write, never happened to come close to a sharpen', result = compare(text, [recorded, live])
   const out = report([{ start: 0, end: 4, text, take: { approved: text, say: text, recorded, live, verdict: verdict(result), result }, quiet: [] }], { title: 'a', when: 'b' })
   assert.match(out, /Different words\. "People" was heard as "Gibel"\. One check wrote "happened" for "having"\. One check wrote "sharpen" for "sharpener"\./)
+})
+test('the text file says neighbouring words as one change, and which voice was kept by choice', () => {
+  const text = 'When something newer comes along, we change.', result = compare(text, [text, 'When we change.']), t = { approved: text, say: text, recorded: text, live: 'When we change.', result, verdict: verdict(result) }
+  const out = report([{ start: 0, end: 3, text, approved: true, kept: true, take: t }], { title: 'x', when: 'y' }); assert.match(out, /One check wrote "nothing" for "something newer comes along"/); assert.match(out, /kept by choice/)
 })

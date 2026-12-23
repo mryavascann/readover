@@ -184,6 +184,13 @@ export function compare(approved, readings) {
   return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, other: other?.text ?? null, otherMarks: other ? wrongIn(other) : [], split }
 }
 
+/** Words that stand next to each other and changed into the same thing are one change, when it is the same check that wrote them so. */
+export function changes({ different }, text) {
+  const out = []
+  for (const d of different) { const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && d.start >= last.end && !text.slice(last.end, d.start).trim()) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
+  return out
+}
+
 /** One word for the state of a line. "none" is only given when two separate checks both wrote every word that was approved. */
 export function verdict({ checks, different, other, small }) {
   if (!checks) return 'unchecked'

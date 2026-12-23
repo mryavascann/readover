@@ -235,3 +235,10 @@ test('one line that cannot get the new voice does not take the others back', asy
   let n = 0; const s = createStudio({ film: {}, readClip: async () => [], listen: async (b) => b.map(() => 'A.'), speak: async (t) => { if (n++) throw code('too_long'); return { bytes: [], buffer: sound(t), heard: t } } })
   await s.openExample(recording(), taped()); s.agree(); await s.revoice('default-male'); assert.equal(s.state.voice, 'default-male'); assert.equal(s.state.lines.filter((l) => l.take).length, 1); assert.equal(s.state.back, false)
 })
+test('an approval that is missing is named before the notice, and the message goes when it is given', async () => {
+  const r = await open(); for (const l of r.s.lines) r.studio.setText(l.id, 'Typed.'); r.studio.approve(r.line(0).id); await r.studio.revoice('default-male'); assert.equal(r.s.problem, 'not_approved'); r.studio.approveAll(); assert.equal(r.s.problem, null)
+})
+test('the recorded tries of the example are used once; the next press is a real one', async () => {
+  const e = recording(), good = { say: 'A.', recorded: 'A.', live: 'A.', audio: 'x' }, bad = { ...good, recorded: 'B.', live: 'B.' }; e.lines[0].take = bad; e.lines[0].again = [good]; const r = rig(); await r.studio.openExample(e, taped()); const id = r.line(0).id
+  await r.studio.again(id); assert.equal(r.line(0).take.verdict, 'none'); assert.equal(r.line(0).again, undefined); assert.equal(r.calls.spoken.length, 0)
+})

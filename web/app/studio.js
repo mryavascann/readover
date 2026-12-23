@@ -32,7 +32,8 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
 
   /** Every change goes through here: the voice is laid out again and the view is told. */
   function set(change = {}) {
-    state = { ...state, ...('lines' in change ? { undo: null, touched: true } : {}), ...change } // an undo only ever takes back the very last thing
+    state = { ...state, ...('lines' in change ? { undo: null, touched: true, back: false } : {}), ...change } // an undo only ever takes back the very last thing
+    if (state.problem === 'not_approved' && !('problem' in change) && toVoice()) state.problem = null // the reason is gone
     const { lines, signing } = state, placed = layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(l.take.sound, l.end - l.start, l.wide) : null)), signing)
     state.lines = lines.map((l, i) => ({ ...l, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late, pace: placed[i].pace } : null }))
     const spoken = state.lines.filter((l) => l.placed?.pace), minutes = spoken.reduce((n, l) => n + wordCount(l.text) / l.placed.pace, 0); state.pace = minutes ? Math.round(spoken.reduce((n, l) => n + wordCount(l.text), 0) / minutes) : 0
@@ -79,7 +80,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   }
   /** Voices every line from the start, then goes on with `next`, all as one job. If that is stopped, runs into a limit, or gives no voice at all, what was there comes back (`back`): a film half in one voice helps nobody. */
   async function anew(change, next) {
-    if (state.busy) return; if (!agreed) return set({ problem: 'not_agreed' }); if (!toVoice()) return set({ problem: 'not_approved' })
+    if (state.busy) return; if (!toVoice()) return set({ problem: 'not_approved' }); if (!agreed) return set({ problem: 'not_agreed' })
     const { recorded, lines, voice, touched, live } = state, mine = opens
     await job('voicing', async (signal) => {
       set({ ...change, recorded: null, lines: lines.map((l) => ({ ...l, ...unheard })) }); await voiceParts(toVoice(), signal)
@@ -156,7 +157,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     runLive: () => anew({}, async (signal) => { set({ busy: 'reading', step: 2 }); await readParts(state.lines.map((l) => l.id), signal) }),
     async again(id) {
       const l = find(id); if (!l?.take || state.busy) return
-      if (l.again) { const best = bestOf(l.again, l.take); return edit(id, best ? { take: best, wide: false, tried: l.again, before: l.take } : { tried: l.again, noneBetter: true }) }
+      if (l.again) { const best = bestOf(l.again, l.take); return edit(id, { again: undefined, tried: l.again, ...(best ? { take: best, wide: false, before: l.take } : { noneBetter: true }) }) } // the recorded tries are used once; the next press is a real one
       await job('trying', async (signal) => {
         edit(id, { busy: 'trying', tried: [], noneBetter: false }); const tried = [], then = (change) => { if (find(id)?.take === l.take) edit(id, change) } // the words may have been changed meanwhile
         try { const out = await tryAgain(l.take, { ...tools(signal), onTry: (t) => { if (!tried.includes(t)) tried.push(t); then({ tried: [...tried] }) } }); then(out.best ? { take: withSound(out.best), wide: false, before: l.take } : { noneBetter: !out.trouble && !out.failed && !signal.aborted }); if (!tried.length && !ended(signal, out.failed)) set({ problem: out.failed }); set({ ...(tried.length ? { ...worked(), live: true } : {}), trouble: ended(signal, out.trouble) ? null : out.trouble }) } finally { edit(id, { busy: null }) }

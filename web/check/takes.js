@@ -2,7 +2,7 @@
  * A take is one voicing of one approved line, together with what two separate speech-to-text checks wrote down from it.
  * `speak` and `listen` are passed in, so this file knows nothing about the network or the page.
  */
-import { compare, verdict } from './heard.js'
+import { compare, verdict, changes } from './heard.js'
 import { waysToSay } from './ways.js'
 
 const judge = (take) => { const result = compare(take.approved, [take.recorded, take.live].filter((t) => t != null)); return Object.assign(take, { result, verdict: verdict(result) }) }
@@ -48,7 +48,8 @@ export function report(lines, { title, when }) {
     out.push(`   Approved: ${l.text}`)
     if (!l.take || l.take.failed) out.push('   No voice.')
     else {
-      const t = l.take; out.push(`   Check 1: ${wrote(t.recorded)}`, `   Check 2: ${wrote(t.live)}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}${[...(t.result.split ?? []).map((d) => ({ ...d, by: 1 })), ...t.result.small].map((d) => ` ${d.by < 2 ? 'One check' : 'Both checks'} ${d.text ? `wrote "${d.instead || 'nothing'}" for "${d.text}"` : `added "${d.instead}"`}.`).join('')}`)
+      const t = l.take; out.push(`   Check 1: ${wrote(t.recorded)}`, `   Check 2: ${wrote(t.live)}`, `   ${SAYS[t.verdict]}${changes(t.result, l.text).map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}${[...changes({ different: t.result.split ?? [] }, l.text).map((d) => ({ ...d, by: 1 })), ...t.result.small].map((d) => ` ${d.by < 2 ? 'One check' : 'Both checks'} ${d.text ? `wrote "${d.instead || 'nothing'}" for "${d.text}"` : `added "${d.instead}"`}.`).join('')}`)
+      if (l.kept) out.push('   This voice was kept by choice.')
       if (t.say !== t.approved) out.push(`   Handed to the voice as: ${t.say}`)
       for (const q of l.quiet ?? []) out.push(`   Quiet for ${(q.end - q.start).toFixed(1)} seconds while signing went on, from ${clock(q.start)}.`)
     }
