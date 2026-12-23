@@ -46,7 +46,12 @@ Call nine one one. > Call nine one two.
 Each one 120 dollars. > Each one 20 dollars.
 Meet on Sat. morning. > Meet on Sunday morning.
 Vitamin B6 helps. > Vitamin B12 helps.
-Email sam@deaf.org. > Email pam@deaf.org.`.split('\n').map((l) => l.split(' > '))
+Email sam@deaf.org. > Email pam@deaf.org.
+Water is H₂O. > Water is HO.
+We write C# here. > We write C here.
+We write C++ here. > We write C here.
+The sum is A$50 + €20. > The sum is A$50 €20.
+The sum is x + y. > The sum is x y.`.split('\n').map((l) => l.split(' > '))
 /** The same thing written another way. */
 const same = `Take ½ tablet. > Take 1/2 tablet.
 Take ½ tablet. > Take one half tablet.
@@ -103,7 +108,11 @@ I did NOT go. > I did not go.
 The IT desk is open. > The IT desk is open.
 I love you ❤ so much. > I love you so much.
 The test was 1:40 long. > The test was 1:40 long.
-Meet at 6:30. > Meet at 6 30.`.split('\n').map((l) => l.split(' > '))
+Meet at 6:30. > Meet at 6 30.
+It is full of CO₂. > It is full of CO2.
+We write C# here. > We write C sharp here.
+We write C++ here. > We write C plus plus here.
+The room is 30 m². > The room is 30 m2.`.split('\n').map((l) => l.split(' > '))
 const said = (a, ...r) => verdict(compare(a, r))
 
 test('a sign or a short form that changed is never passed in silence, whichever check wrote it', () => {
