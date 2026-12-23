@@ -30,7 +30,7 @@ It says "No difference found", never "correct". It checks words and timing. It d
 | First check of the voice | `/v1/audio/transcriptions` | `asr.1` |
 | Second check, live over WebRTC | `/v1/realtime/client_secrets`, `/v1/realtime/calls` | `asr.1` |
 
-IRIS 5 ties each English sentence to its place in the signing. That link is what makes the timing check possible. The two checks are never told what the text should have been.
+IRIS 5 reads each sentence from its own short clip, so its English stays tied to that stretch of signing. The timing check builds on that: your browser finds where you are moving and compares it with where the voice sounds. The two checks are never told what the text should have been.
 
 ## Your video
 
