@@ -3,15 +3,16 @@ export function createPlayer(video, studio, onTime = () => {}) {
   let audio, node = null, voiceOn = true, stopAt = null, made = null, key = '', frame = 0, turn = 0, asked = 0
   const signature = (s) => s.lines.map((l) => l.placed?.voice?.parts.map((p) => `${p.at}:${p.from}:${p.to}`).join() + `#${l.placed ? l.take.n : ''}`).join('|')
 
+  const spoken = () => studio.state.lines.some((l) => l.placed?.voice)
   /** The whole voice as one sound, rebuilt only when a line or its place changed. */
   async function voice() {
-    const now = signature(studio.state); if (now !== key) { made = studio.state.lines.some((l) => l.placed?.voice) ? await studio.sound() : null; key = now }
+    const now = signature(studio.state); if (now !== key) { made = spoken() ? await studio.sound() : null; key = now }
     return made
   }
-  /** Opens the sound card before the film moves: opened after, the first word was lost. One that never answers does not hold the film back, and is waited for only once. */
+  /** Opens the sound card before the film moves: opened after, the first word was lost. It is asked for in the press itself, because some browsers allow sound only then. One that never answers does not hold the film back, and is waited for only once. */
   const card = async () => { audio ??= new AudioContext(); await audio.resume() }
   let mute = false
-  const open = async () => { if (!mute) mute = (await Promise.race([card().catch(() => {}), new Promise((ok) => setTimeout(ok, 500, 'late'))])) === 'late' }
+  const open = async () => { const opened = card().catch(() => {}); if (!mute) mute = (await Promise.race([opened, new Promise((ok) => setTimeout(ok, 500, 'late'))])) === 'late' }
   /** Stops the sound, and any sound that is still getting ready. */
   const silence = () => { turn++; try { node?.stop() } catch {} node = null }
   async function sing() {
@@ -29,7 +30,7 @@ export function createPlayer(video, studio, onTime = () => {}) {
   studio.subscribe((s) => { const now = signature(s); if (now === laid) return; laid = now; if (!video.paused) sing(); else silence() }) // what is heard is always what the page shows
   return {
     /** Plays from the current place, or just one stretch. */
-    async play(from, to = null) { const mine = ++asked, sound = await voice().catch(() => null); if (sound && voiceOn) await open(); if (mine !== asked) return; if (from !== undefined) video.currentTime = from; stopAt = to; return video.play().catch(() => {}) },
+    async play(from, to = null) { const mine = ++asked, opened = voiceOn && spoken() ? open() : null; await voice().catch(() => null); await opened; if (mine !== asked) return; if (from !== undefined) video.currentTime = from; stopAt = to; return video.play().catch(() => {}) },
     pause() { asked++; stopAt = null; video.pause() },
     seek(t) { asked++; stopAt = null; video.currentTime = Math.max(0, Math.min(t, video.duration || t)) },
     get voiceOn() { return voiceOn },

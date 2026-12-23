@@ -48,3 +48,7 @@ test('pause pressed while the sound card opens: the film neither starts nor move
 test('a sound card that did not answer once is not waited for again', async () => {
   const r = rig(); r.gate.resume = new Promise(() => {}); await r.player.play(4, 6); r.player.pause(); const t = Date.now(); await r.player.play(4, 6); assert.ok(Date.now() - t < 200, `${Date.now() - t} ms`); assert.equal(r.video.paused, false)
 })
+test('the sound card is asked for in the press itself, at every press: some browsers allow sound only then', async () => {
+  const r = rig(); let asked = 0; const Card = globalThis.AudioContext; globalThis.AudioContext = class extends Card { resume() { asked++; return new Promise(() => {}) } }
+  const a = r.player.play(4, 6); assert.equal(asked, 1, 'before anything is waited for'); await a; r.player.pause(); const before = asked; const b = r.player.play(4, 6); assert.equal(asked, before + 1, 'also when it was silent before'); await b; assert.equal(r.video.paused, false)
+})
