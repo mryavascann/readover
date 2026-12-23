@@ -1,6 +1,6 @@
 /** Plays the film with the voice laid under it. Nothing plays until someone presses play. */
 export function createPlayer(video, studio, onTime = () => {}) {
-  let audio, node = null, voiceOn = true, stopAt = null, made = null, key = '', frame = 0
+  let audio, node = null, voiceOn = true, stopAt = null, made = null, key = '', frame = 0, turn = 0, asked = 0
   const signature = (s) => s.lines.map((l) => l.placed?.voice?.parts.map((p) => `${p.at}:${p.from}:${p.to}`).join() + `#${l.placed ? l.take.n : ''}`).join('|')
 
   /** The whole voice as one sound, rebuilt only when a line or its place changed. */
@@ -8,12 +8,12 @@ export function createPlayer(video, studio, onTime = () => {}) {
     const now = signature(studio.state); if (now !== key) { made = studio.state.lines.some((l) => l.placed?.voice) ? await studio.sound() : null; key = now }
     return made
   }
-  const silence = () => { try { node?.stop() } catch {} node = null }
+  /** Stops the sound, and any sound that is still getting ready. */
+  const silence = () => { turn++; try { node?.stop() } catch {} node = null }
   async function sing() {
     silence(); if (!voiceOn || video.paused) return
-    const buffer = await voice(); if (!buffer || video.paused || !voiceOn) return
-    audio ??= new AudioContext(); await audio.resume(); silence()
-    if (video.currentTime >= buffer.duration) return
+    const mine = turn, late = () => mine !== turn || video.paused || !voiceOn, buffer = await voice().catch(() => null); if (!buffer || late()) return
+    audio ??= new AudioContext(); await audio.resume(); if (late() || video.currentTime >= buffer.duration) return
     node = audio.createBufferSource(); node.buffer = buffer; node.connect(audio.destination); node.start(0, video.currentTime)
   }
   const tick = () => { onTime(video.currentTime, !video.paused); if (stopAt !== null && video.currentTime >= stopAt) { stopAt = null; video.pause() } if (!video.paused) frame = requestAnimationFrame(tick) }
@@ -21,11 +21,13 @@ export function createPlayer(video, studio, onTime = () => {}) {
   for (const e of ['playing', 'seeked']) video.addEventListener(e, sing)
   for (const e of ['pause', 'seeking', 'waiting', 'ended']) video.addEventListener(e, silence)
   for (const e of ['play', 'seeked', 'pause', 'loadeddata']) video.addEventListener(e, () => { cancelAnimationFrame(frame); tick() })
+  let laid = signature(studio.state)
+  studio.subscribe((s) => { const now = signature(s); if (now === laid) return; laid = now; if (!video.paused) sing(); else silence() }) // what is heard is always what the page shows
   return {
     /** Plays from the current place, or just one stretch. */
-    async play(from, to = null) { await voice().catch(() => null); if (from !== undefined) video.currentTime = from; stopAt = to; return video.play().catch(() => {}) },
-    pause() { stopAt = null; video.pause() },
-    seek(t) { stopAt = null; video.currentTime = Math.max(0, Math.min(t, video.duration || t)) },
+    async play(from, to = null) { const mine = ++asked; await voice().catch(() => null); if (mine !== asked) return; if (from !== undefined) video.currentTime = from; stopAt = to; return video.play().catch(() => {}) },
+    pause() { asked++; stopAt = null; video.pause() },
+    seek(t) { asked++; stopAt = null; video.currentTime = Math.max(0, Math.min(t, video.duration || t)) },
     get voiceOn() { return voiceOn },
     setVoice(on) { voiceOn = on; if (on) sing(); else silence() },
     get playing() { return !video.paused },

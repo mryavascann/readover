@@ -5,6 +5,7 @@
 import * as words from './words.js'
 import { cues } from '../check/lines.js'
 import { FAST } from '../check/timing.js'
+import { unread } from './studio.js'
 
 const $ = (id) => document.getElementById(id)
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text }
@@ -205,7 +206,7 @@ export function createView(studio, act) {
     const tried = l.busy ? [] : l.tried; show($('tried-box'), tried.length); show($('before-box'), l.before && t && l.before !== t)
     put($('tried-title'), l.noneBetter ? `${count(tried.length, 'new take')} tried. None passed` : `${count(tried.length, 'new take')} tried`)
     fill($('tried'), JSON.stringify([l.noneBetter, tried.map((k) => [k.result.said, k.verdict])]), () => [...(l.noneBetter ? [make('li', 'fine', words.NONE_BETTER)] : []), ...tried.map((k) => { const li = make('li'), p = make('p', 'quote'), v = make('p', 'fine', `${words.VERDICT[k.verdict].short}${k.result.different.length ? `. ${changes(k.result, k.approved ?? l.text).map(cameOut).join(' ')}` : ''}`); marked(p, k.result.said || 'The checks wrote nothing.', joined(k.result.saidMarks, k.result.said)); li.append(p, v); return li })])
-    if (l.before && l.before.result) fill($('before'), JSON.stringify([l.before.result.said]), () => { const i = document.createElement('i'); marked(i, l.before.result.said, joined(l.before.result.saidMarks, l.before.result.said)); put($('before-more'), `${words.VERDICT[l.before.verdict].short}. ${changes(l.before.result, l.before.approved ?? l.text).map(cameOut).join(' ')}`); return i.childNodes })
+    if (l.before && l.before.result) fill($('before'), JSON.stringify([l.before.result.said, l.before.result.saidMarks, l.before.verdict, l.before.approved]), () => { const i = document.createElement('i'); marked(i, l.before.result.said, joined(l.before.result.saidMarks, l.before.result.said)); put($('before-more'), `${words.VERDICT[l.before.verdict].short}. ${changes(l.before.result, l.before.approved ?? l.text).map(cameOut).join(' ')}`); return i.childNodes })
     show($('draft-box'), !mark && l.draft && l.draft !== l.text); put($('draft'), l.draft ?? '')
 
     show($('marks'), s.source === 'own' && !s.busy); if (mark) $('marks').open = true
@@ -227,15 +228,15 @@ export function createView(studio, act) {
       if (box.children[i] !== row.li) box.insertBefore(row.li, box.children[i] ?? null)
     })
     for (const [id, r] of rows) if (!keep.has(id)) { r.li.remove(); rows.delete(id) }
-    const rest = s.lines.filter((l) => l.read === 'no').length
-    put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}` : s.source === 'example' ? 'The example, run live' : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
+    const rest = unread(s.lines).length
+    put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? 'The example, run live' : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
     show($('live'), s.source === 'example' && s.recorded && !s.busy); show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
     show($('pace'), s.pace > FAST); if (s.pace > FAST) put($('pace'), `This voice speaks ${s.pace} words a minute. The ASSETS 2026 guide for video talks asks for under ${FAST}.`); show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
   }
 
   // ---------- above and below the lines ----------
   function drawAround() {
-    const s = state, own = s.source === 'own', filled = s.lines.filter((l) => l.text.trim()), voiced = s.lines.filter((l) => l.take).length, missing = filled.filter((l) => !l.take).length
+    const s = state, own = s.source === 'own', filled = s.lines.filter((l) => l.text.trim()), voiced = s.lines.filter((l) => l.placed).length, missing = filled.filter((l) => !l.placed).length
     document.body.dataset.phase = loading ? 'loading' : s.phase
     show($('empty'), !loading && s.phase === 'empty'); show(video, s.phase !== 'empty' || loading); show($('tracks'), s.moves.length); $('play').disabled = s.phase === 'empty' || s.phase === 'opening'
     if (s.phase === 'empty') { put($('cap'), loading ? 'Opening the recorded example…' : 'No video is open.'); put($('now-text'), '') }
@@ -294,13 +295,15 @@ export function createView(studio, act) {
     time(now.t, now.playing); tell(before, s)
     if (inLine && (was.offsetParent === null || was.disabled) && !$('line').hidden) $('line').focus({ preventScroll: true })
   }
+  /** How the voicing ended: ready, partly, or not at all. */
+  const made = (s) => { const all = s.lines.filter((l) => l.text.trim()).length, n = s.lines.filter((l) => l.placed).length; return !n ? 'No voice was made.' : n < all ? `${n} of ${count(all, 'line')} have a voice.` : `The voice is ready. ${s.open ? `${count(s.open, 'line')} with a different word.` : 'No different word found.'}` }
   /** Says aloud, for a screen reader, what a sighted visitor sees change. */
   function tell(a, s) {
     if (a === s) return
     if (s.problem && s.problem !== a.problem) say(words.problem(s.problem)); if (s.trouble && s.trouble !== a.trouble) say(noSecond(s.trouble))
     if (s.phase !== a.phase) say({ opening: 'Opening your video.', marking: `${count(s.lines.length, 'stretch', 'stretches')} of signing found. Check the marks.`, editing: s.source === 'example' ? `The recorded example is open. ${s.lines.map((l) => (l.take ? changes(l.take.result, l.text).map(cameOut).join(' ') : '')).filter(Boolean).join(' ')} ${s.quiet ? `The voice is quiet for ${seconds(s.quiet)} while the signing goes on.` : ''}` : '' }[s.phase])
     if (a.film !== s.film || a.phase !== s.phase) return
-    if (a.busy && !s.busy) say({ reading: `Reading ended. ${count(s.lines.filter((l) => l.text).length, 'line')} to check.`, voicing: `The voice is ready. ${count(s.open, 'line')} with a different word.`, trying: '' }[a.busy])
+    if (a.busy && !s.busy) say({ reading: `Reading ended. ${count(s.lines.filter((l) => l.text).length, 'line')} to check.`, voicing: made(s), trying: '' }[a.busy])
     for (const l of s.lines) {
       const o = a.lines.find((k) => k.id === l.id); if (!o) continue; const where = `${clock(l.start)}:`
       if (l.read !== o.read && ['done', 'failed', 'empty'].includes(l.read)) say(`${where} ${standing(l, s).short}.`)
@@ -325,7 +328,7 @@ export function createView(studio, act) {
   on('alarm-close', () => { const back = $('line').hidden ? $('own') : $('line'); hush(); back.focus({ preventScroll: true }) })
   on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live())
   on('line-play', () => { const l = line(); act.play(l.start, l.end) })
-  on('text', (e) => { const flat = e.target.value.replace(/\s*\n+\s*/g, ' '); if (flat !== e.target.value) { const at = e.target.selectionStart; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
+  on('text', (e) => { const one = (t) => t.replace(/\s*\n+\s*/g, ' ').trimStart(), flat = one(e.target.value); if (flat !== e.target.value) { const at = one(e.target.value.slice(0, e.target.selectionStart)).length; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
   on('approve', () => { const l = line(); if (l.approved) return studio.approve(l.id, false); studio.approve(l.id); if (state.source === 'own') { const next = toApprove(); say(next ? `Approved. Next, ${clock(next.start)}.` : 'Approved. Every line is approved.') } })
   on('approve-all', () => studio.approveAll()); on('again', () => act.again(open)); on('keep', () => studio.keep(open, !line().kept)); on('spread', () => studio.spread(open, !line().wide))
   on('marks', () => draw(state), 'toggle')

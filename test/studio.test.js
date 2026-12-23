@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStudio } from '../web/app/studio.js'
+import { createStudio, unread } from '../web/app/studio.js'
 
 const RATE = 1000
 /** Two seconds of tone, so the words fill the whole file. */
@@ -121,4 +121,33 @@ test('someone who would rather write the English can skip the reading, and nothi
 })
 test('the speed of the voice is said once for the whole film', async () => {
   const r = await drafted(); assert.equal(r.s.pace, 0); r.studio.approveAll(); await r.studio.voiceAll(); const [a, b] = r.s.lines.map((l) => l.placed.pace); assert.ok(r.s.pace >= Math.min(a, b) && r.s.pace <= Math.max(a, b), `${r.s.pace} between ${a} and ${b}`)
+})
+test('the same words with a space more or less stay approved; the marks stay on the right letters', async () => {
+  const says = { 'red car': ['bed car', 'bed car'] }, r = await drafted({ drafts: ['red car', 'Fine.'], says }); r.studio.approveAll(); await r.studio.voiceAll(); const id = r.line(0).id
+  r.studio.setText(id, 'red car '); assert.equal(r.line(0).approved, true); assert.ok(r.line(0).take); r.studio.setText(id, '  red car'); assert.equal(r.line(0).text, 'red car'); const [d] = r.line(0).take.result.different; assert.equal(r.line(0).text.slice(d.start, d.end), 'red')
+  r.studio.setText(id, 'red car '); assert.match(r.studio.captions('srt'), /red car\n/)
+})
+test('a voice that arrives for a line whose approval was taken back is not kept', async () => {
+  const hold = later(), s = createStudio({ film: { look: async () => ({ seconds: 6 }), signingIn: async () => ({ hz: 10, moves: Array(60).fill(8) }), pieceOf: async () => ({}) }, readClip: async () => [{ text: 'Stop.' }], speak: async (t) => { await hold.p; return { bytes: [], buffer: sound(t), heard: t } }, listen: async (b) => b.map(() => 'Stop.') })
+  await s.openFile({ name: 'a', size: 1 }); s.agree(); await s.read(); s.approveAll(); const job = s.voiceAll(); await tick(); s.approve(1, false); hold.ok(); await job; assert.equal(s.state.lines[0].take, null); assert.equal(s.state.live, false)
+})
+test('words approved while the part was being read are not replaced by the draft', async () => {
+  const hold = later(), r = await open({ read: () => hold.p }); r.studio.write(); r.studio.agree(); const id = r.line(0).id; r.studio.setText(id, 'We met.'); const job = r.studio.read(id); await tick(); r.studio.approve(id); hold.ok([{ text: 'We meet.' }]); await job
+  assert.equal(r.line(0).text, 'We met.'); assert.equal(r.line(0).approved, true); assert.equal(r.line(0).draft, 'We meet.')
+})
+test('the parts still to be read are exactly the parts that will be sent', async () => {
+  let n = 0; const r = await open({ read: async () => { if (++n === 1) throw code('unreadable'); return n === 2 ? [] : [{ text: 'Read.' }] } }); r.studio.cut(3); r.studio.write(); r.studio.agree(); const [a, b, c] = r.s.lines
+  r.studio.setText(a.id, 'Mine.'); await r.studio.read(b.id); await r.studio.read(c.id); assert.deepEqual(r.s.lines.map((l) => l.read), ['no', 'failed', 'empty']); assert.deepEqual(unread(r.s.lines).map((l) => l.id), [b.id]); await r.studio.read(); assert.equal(n, 3); assert.deepEqual(r.s.lines.map((l) => l.text), ['Mine.', 'Read.', ''])
+})
+test('work that would be lost is counted: marks, words, and paid results, in the example too', async () => {
+  const r = await open(); assert.equal(r.s.edits, 0); r.studio.move(r.line(0).id, 'end', -0.1); assert.equal(r.s.edits, 1); r.studio.cut(3); r.studio.join(r.line(0).id); assert.equal(r.s.edits, 3); const n = r.s.edits; r.studio.agree(); await r.studio.read(); assert.ok(r.s.edits > n)
+  const e = rig(); await e.studio.openExample(recording(), { blob: {}, sound: async () => ({ buffer: sound('') }) }); assert.equal(e.s.edits, 0); e.studio.setText(1, 'B.'); assert.equal(e.s.edits, 1)
+})
+test('picking another voice does not make the example "run live"; a voice that was made does', async () => {
+  const r = rig(); await r.studio.openExample(recording(), { blob: {}, sound: async () => ({ buffer: sound('') }) }); r.studio.setVoice('default-male'); assert.equal(r.s.recorded, null); assert.equal(r.s.live, false); r.studio.agree(); await r.studio.voiceAll(); assert.equal(r.s.live, true)
+  const text = 'People now write.', a = await drafted({ drafts: [text, 'Fine.'], says: { [text]: ['Gibel now write.', 'Gi now write.'] } }); a.studio.approveAll(); await a.studio.voiceAll(); const n = a.s.edits; await a.studio.again(a.line(0).id); assert.ok(a.s.edits > n, 'a new try is work too')
+})
+test('the reading before this one belongs to the same words and the same voice', async () => {
+  const text = 'People now write.', says = { [text]: ['Gibel now write.', 'Gi now write.'] }, r = await drafted({ drafts: [text, 'Fine.'], says }); r.studio.approveAll(); await r.studio.voiceAll(); const id = r.line(0).id; await r.studio.again(id); assert.ok(r.line(0).before)
+  r.studio.setText(id, 'Something else.'); assert.equal(r.line(0).before, null); await (async () => { r.studio.setText(id, text); r.studio.approveAll(); await r.studio.voiceAll(); await r.studio.again(id) })(); assert.ok(r.line(0).before); r.studio.setVoice('default-male'); assert.equal(r.line(0).before, null)
 })

@@ -34,7 +34,7 @@ player = createPlayer(view.video, studio, view.time)
 
 studio.subscribe((s) => {
   if (s.film !== shown) { // a new film, or none
-    shown = s.film; view.video.pause(); if (address) URL.revokeObjectURL(address); address = s.film && !s.film.load ? URL.createObjectURL(s.film) : null
+    shown = s.film; player.pause(); if (address) URL.revokeObjectURL(address); address = s.film && !s.film.load ? URL.createObjectURL(s.film) : null
     const src = s.film?.src ?? address; if (src) view.video.src = src; else { view.video.removeAttribute('src'); view.video.load() }
     view.video.setAttribute('aria-label', s.source === 'example' ? 'Example film: one person signing in ASL' : `Your film, ${s.name}`)
   }
@@ -49,7 +49,7 @@ async function consent() {
   return yes
 }
 const unapproved = () => studio.state.lines.some((l) => l.text.trim() && !l.approved) // the studio then says what is missing, and nothing is asked or cleared
-const working = () => studio.state.source === 'own' && studio.state.lines.some((l) => l.text)
+const working = () => studio.state.edits > 0
 let turn = 0 // the last film someone asked for wins, also when an earlier one finishes loading later
 async function openOwn(file) {
   if (studio.state.busy || (working() && !(await view.leaving()))) return
@@ -63,10 +63,10 @@ async function sound(name) {
 }
 async function openExample() {
   if (studio.state.busy || (working() && !(await view.leaving()))) return
-  const mine = ++turn; player.pause()
+  const mine = ++turn, { edits } = studio.state; player.pause()
   try {
     const example = await (await get(EXAMPLE)).json(), src = FOLDER + example.film, names = example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio); let file = null
-    const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine !== turn) return
+    const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return // someone may have kept typing meanwhile
     await studio.openExample(example, { sound: async (n) => sounds[n], blob: { src, load: () => (file ??= get(src).then((r) => r.blob()).catch((e) => { file = null; throw e })) } })
     go(view.openOn())
   } catch (e) { if (mine === turn) view.fail(e.code ?? 'network') }

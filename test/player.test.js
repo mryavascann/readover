@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createPlayer } from '../web/app/player.js'
+
+const tick = () => new Promise((r) => setTimeout(r, 5))
+/** A film element and a sound card that only write down what they were asked. */
+function rig() {
+  const video = Object.assign(new EventTarget(), { paused: true, currentTime: 0, duration: 20, play: async () => { video.paused = false; video.dispatchEvent(new Event('play')); video.dispatchEvent(new Event('playing')) }, pause: () => { if (video.paused) return; video.paused = true; video.dispatchEvent(new Event('pause')) } })
+  const sounds = [], gate = { resume: null, sound: null }
+  globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = () => {}
+  globalThis.AudioContext = class { destination = {}; async resume() { await gate.resume } createBufferSource() { const n = { playing: false, buffer: null, connect() {}, start(_, at) { n.playing = true; n.at = at }, stop() { n.playing = false } }; sounds.push(n); return n } }
+  const watchers = [], line = (n) => ({ take: { n }, placed: { voice: { parts: [{ at: 0, from: 0, to: 2 }] } } })
+  const studio = { state: { lines: [line(1), line(2)] }, subscribe: (w) => { watchers.push(w); w(studio.state) }, sound: async () => { await gate.sound; return { duration: 10, of: studio.state.lines.map((l) => l.take?.n ?? null).join() } } }
+  const change = (lines) => { studio.state = { ...studio.state, lines }; for (const w of watchers) w(studio.state) }
+  return { video, studio, sounds, gate, change, line, player: createPlayer(video, studio), heard: () => sounds.filter((n) => n.playing).map((n) => n.buffer.of) }
+}
+
+test('a line that loses its voice, or gets a new one, is heard that way at once', async () => {
+  const r = rig(); await r.player.play(0); await tick(); assert.deepEqual(r.heard(), ['1,2'])
+  r.change([r.line(1), { take: null, placed: null }]); assert.deepEqual(r.heard(), [], 'the old sound stops right away'); await tick(); assert.deepEqual(r.heard(), ['1,'])
+  r.change([r.line(1), r.line(3)]); await tick(); assert.deepEqual(r.heard(), ['1,3'])
+  r.change([...r.studio.state.lines]); assert.deepEqual(r.heard(), ['1,3'], 'a change that touches no voice does not interrupt')
+})
+for (const [name, act] of [['pause', (r) => r.player.pause()], ['voice off', (r) => r.player.setVoice(false)]]) test(`${name} pressed while the sound is still opening wins`, async () => {
+  const r = rig(); let go; r.gate.resume = new Promise((ok) => (go = ok)); await r.player.play(0); act(r); go(); await tick(); assert.deepEqual(r.heard(), [])
+})
+test('a play that was still getting ready does not start after pause or another film', async () => {
+  const r = rig(); let go; r.gate.sound = new Promise((ok) => (go = ok)); const p = r.player.play(4, 6); r.player.pause(); go(); await p; await tick(); assert.equal(r.video.paused, true); assert.equal(r.video.currentTime, 0)
+})
+test('two presses: only the last stretch plays', async () => {
+  const r = rig(); let go; r.gate.sound = new Promise((ok) => (go = ok)); const a = r.player.play(4, 6), b = r.player.play(8, 9); go(); await Promise.all([a, b]); await tick(); assert.equal(r.video.currentTime, 8); assert.equal(r.heard().length, 1)
+})
