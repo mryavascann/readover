@@ -5,7 +5,6 @@
 import * as words from './words.js'
 import { changes } from '../check/heard.js'
 import { cues, hurried } from '../check/lines.js'
-import { FAST } from '../check/timing.js'
 import { unread } from './studio.js'
 
 const $ = (id) => document.getElementById(id)
@@ -182,7 +181,7 @@ export function createView(studio, act) {
     put($('time'), `${clock(t)} / ${clock(total)}`); put($('play-word'), playing ? 'Pause' : 'Play'); $('play-shape').setAttribute('d', playing ? 'M4 2h4v16H4zM12 2h4v16h-4z' : 'M4 2 18 10 4 18Z')
     if (captions.of !== s.lines) captions = { of: s.lines, list: cues(s.lines) }
     const cue = captions.list.find((c) => t >= c.start && t < c.end); put($('cap'), cue ? cue.text.replace('\n', ' ') : s.phase === 'marking' || !captions.list.length ? 'Captions show here once there is English.' : '')
-    const [loud, from] = spoken(t), odd = from?.take.verdict === 'unchecked' ? 'This voice was not checked.' : DECIDE.includes(from?.take.verdict) ? differs(from.take.result, from.text) : '', q = quiets().find((g) => t >= g.start && t < g.end), any = s.lines.some((l) => l.placed)
+    const [loud, from] = spoken(t), odd = from?.take.verdict === 'unchecked' ? 'This voice was not checked.' : DECIDE.includes(from?.take.verdict) ? words.brief(from.take.result, from.text) : '', q = quiets().find((g) => t >= g.start && t < g.end), any = s.lines.some((l) => l.placed)
     const [kind, text] = q ? ['quiet', `Voice quiet for ${seconds(long(q))}. The signing goes on.`] : loud && playing ? (act.voiceOn() ? ['loud', odd || 'The voice is playing now.'] : ['', 'The voice is off.']) : loud ? ['', odd || 'The voice speaks here.'] : ['', any ? 'No voice here.' : '']
     if ($('now').dataset.kind !== kind) $('now').dataset.kind = kind; put($('now-text'), text)
     if (kind === 'loud' && !slow.matches) [...$('meter').children].forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, loud * [0.7, 1, 0.85, 0.5][i]))})` })
@@ -249,14 +248,14 @@ export function createView(studio, act) {
       if (!row) { const li = make('li'), b = button('row-line'); const at = make('span', 'at'), text = make('span', 'text'), st = make('span', 'state'), ic = make('span', 'icon'), sh = make('span', 'short'), more = make('span', 'more'); st.append(ic, sh, more); b.append(at, text, st); li.append(b); b.addEventListener('click', () => pick(l.id, { seek: true, look: true })); row = { li, b, at, text, ic, sh, more }; rows.set(l.id, row) }
       const st = standing(l, s), quiet = (l.placed?.quiet ?? []).reduce((n, q) => n + long(q), 0)
       put(row.at, s.phase === 'marking' ? `${exact(l.start)} to ${exact(l.end)}` : clock(l.start)); put(row.text, s.phase === 'marking' ? '' : l.text || 'No English yet.'); row.text.classList.toggle('none', !l.text); setIcon(row.ic, st.bars ?? null)
-      put(row.sh, s.phase === 'marking' ? `${seconds(l.end - l.start)} long` : l.kept ? `${st.short}, kept` : st.short); put(row.more, [l.busy || !l.take ? '' : differs(l.take.result, l.text), quiet ? `Quiet for ${seconds(quiet)}.` : '', s.recorded && l.take && !l.take.taped ? 'Voiced live.' : '', l.take && ['waiting', 'reading'].includes(l.read) ? 'Being read again.' : l.take && l.readNow && s.source === 'example' ? 'Read live.' : ''].filter(Boolean).join(' '))
+      put(row.sh, s.phase === 'marking' ? `${seconds(l.end - l.start)} long` : l.kept ? `${st.short}, kept` : st.short); put(row.more, [l.busy || !l.take ? '' : words.brief(l.take.result, l.text), quiet ? `Quiet for ${seconds(quiet)}.` : '', s.recorded && l.take && !l.take.taped ? 'Voiced live.' : '', l.take && ['waiting', 'reading'].includes(l.read) ? 'Being read again.' : l.take && l.readNow && s.source === 'example' ? 'Read live.' : ''].filter(Boolean).join(' '))
       row.b.classList.toggle('timed', s.phase === 'marking'); if (l.id === line()?.id) row.b.setAttribute('aria-current', 'true'); else row.b.removeAttribute('aria-current')
       if (box.children[i] !== row.li) box.insertBefore(row.li, box.children[i] ?? null)
     })
     const rest = unread(s.lines).length
     put($('all-title'), s.phase === 'marking' ? 'All sentences' : 'All lines'); put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? `The example, ${s.lines.some((l) => l.readNow) ? 'voiced and read live' : 'voiced live'}` : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
     show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
-    show($('pace'), s.pace > FAST); if (s.pace > FAST) put($('pace'), `This is a fast voice, and that cannot be changed here. ASSETS, a conference on accessible computing, asks speakers to stay under ${FAST} words a minute.`); show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
+    show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
   }
 
   // ---------- above and below the lines ----------
@@ -300,7 +299,7 @@ export function createView(studio, act) {
   for (const c of ['not_a_video', 'cannot_open', 'film_too_long', 'film_too_big']) NEXT[c] = ['Choose another video', () => $('file').click()]
   function drawAlarm() {
     const code = local ?? state.problem ?? (state.trouble === quietTrouble ? null : state.trouble); if (code !== named) { named = code; unseen = Boolean(code) } show($('alarm'), code); if (!code) return
-    const second = code !== local && code !== state.problem, next = second || (state.recorded && NEXT[code]?.[0] === 'Open the example') ? null : NEXT[code]; put($('alarm-text'), second ? noSecond(code) : why(code, state)); show($('alarm-act'), next); if (next) put($('alarm-act'), next[0]); $('alarm-act').onclick = next ? () => { hush(); next[1]() } : null
+    const second = code !== local && code !== state.problem, next = second || (state.recorded && NEXT[code]?.[0] === 'Open the example') ? null : NEXT[code]; put($('alarm-text'), second ? noSecond(code) : code === local ? words.problem(code) : why(code, state)); show($('alarm-act'), next); if (next) put($('alarm-act'), next[0]); $('alarm-act').onclick = next ? () => { hush(); next[1]() } : null
   }
   const sticks = (el) => getComputedStyle(el).position === 'sticky'
   let named = null, unseen = false // the warning that is up, and whether it still has to be brought into sight
@@ -383,7 +382,7 @@ export function createView(studio, act) {
   on('example', () => act.example()); on('play', () => (now.playing ? act.pause() : act.play())); video.addEventListener('click', () => (now.playing ? act.pause() : act.play()))
   on('voice-on', () => { act.setVoice(!act.voiceOn()); drawAround(); time(now.t, now.playing) })
   on('alarm-close', () => { const back = $('line').hidden ? $('own') : $('line'), far = !sticks($('alarm')); hush(); back.focus({ preventScroll: true }); if (far) reveal(back) })
-  on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live())
+  on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live(chosen ?? undefined))
   on('line-play', () => { const l = line(); act.play(l.start, l.end) })
   on('text', (e) => { const one = (t) => t.replace(/\s*\n+\s*/g, ' ').trimStart(), flat = one(e.target.value); if (flat !== e.target.value) { const at = one(e.target.value.slice(0, e.target.selectionStart)).length; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
   $('approve').addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault() }); $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault() }) // one press, one line

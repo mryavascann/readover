@@ -51,7 +51,7 @@ const TURNS = new Set(list('polish reading job nice august mobile lima tangier')
 /** 'loud', 'name', 'plain' or null when nothing can be told. */
 export function capitals(raw, before) {
   const w = raw.replace(/\./g, ''), k = w.toLowerCase()
-  if (/\d\s?$/.test(before) || /^[ap]\.m/i.test(raw) || (raw.includes('.') && w === k) || (k === 'am' && /\bI\s$/.test(before))) return null // "9 AM", "5 KG", "a.m.", "I AM"
+  if (/\d\s*$/.test(before) || /^[ap]\.m/i.test(raw) || (raw.includes('.') && w === k) || (k === 'am' && /\bI\s$/.test(before))) return null // "9 AM", "5 KG", "a.m.", "I AM"
   if (/^\p{Lu}{2,}$/u.test(w)) return PLAIN.has(k) && !LOUD.has(k) ? 'capitals' : null
   if (TURNS.has(k)) return w === k ? 'plain' : /[^.!?:"“\s]["”)]?\s+["“(]?$/.test(before) ? 'capitals' : null
   return 'plain'

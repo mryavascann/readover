@@ -81,6 +81,11 @@ export function differs(r, text, then = '') {
   const main = changes(r, text).map(r.checks > 1 ? cameOut : byOne), rest = [...blank, ...alone.map(byOne), ...minor], shown = Math.max(0, 3 - main.length), left = Math.max(0, main.length - 3) + Math.max(0, rest.length - shown)
   return [...main.slice(0, 3), main.length ? then : '', ...rest.slice(0, shown), left ? `${count(left, 'more word')} ${left === 1 ? 'differs' : 'differ'}.` : '', main.length ? '' : then].filter(Boolean).join(' ')
 }
+/** The same for the list and under the film: only what neither check wrote. The rest is told where the line is opened. */
+export function brief(r, text) {
+  const main = r.empty && r.empty === r.checks ? [] : changes(r, text); if (!main.length) return differs(r, text)
+  return [...main.slice(0, 1).map(r.checks > 1 ? cameOut : byOne), main.length > 1 ? `${count(main.length - 1, 'more word')} ${main.length === 2 ? 'differs' : 'differ'}.` : ''].filter(Boolean).join(' ')
+}
 const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, stuck: differ.some((l) => !l.kept && l.noneBetter), kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
 const rest = ({ single, none, tiny }) => [single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`, tiny && `${count(tiny, 'line has', 'lines have')} a small difference.`]
 /** What to know before downloading: every line that is not clear, or nothing. */

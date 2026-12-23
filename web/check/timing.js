@@ -1,9 +1,7 @@
-/** Where the voice sits against the signing: when it is quiet while someone is still signing, when it runs late, when it talks too fast. */
+/** Where the voice sits against the signing: when it is quiet while someone is still signing and when it runs late. */
 export const QUIET = 2      // seconds of silence, while the signing goes on, before it is worth showing
-export const FAST = 180     // words per minute; above this a listener struggles to follow
 const GAP = 0.15            // breath between two lines
 const round = (x) => Math.round(x * 1000) / 1000
-export const wordCount = (text) => text.match(/[\p{L}\p{N}][\p{L}\p{N}.,'’-]*/gu)?.length ?? 0
 
 /** The parts of [from, to] that fall inside `spans`. */
 const inside = (from, to, spans) => spans.map((s) => ({ start: Math.max(from, s.start), end: Math.min(to, s.end) })).filter((s) => s.end > s.start)
@@ -16,12 +14,11 @@ const inside = (from, to, spans) => spans.map((s) => ({ start: Math.max(from, s.
 export function layOut(lines, voices, signing = lines) {
   let free = 0
   const placed = lines.map((line, i) => {
-    const pieces = voices[i]; if (!pieces?.length) return { ...line, voice: null, quiet: [], late: 0, pace: 0 }
+    const pieces = voices[i]; if (!pieces?.length) return { ...line, voice: null, quiet: [], late: 0 }
     const start = Math.max(line.start, free, pieces[0].from); let at = start // room for the silence the file opens with
     const parts = pieces.map((p) => { at += p.wait ?? 0; const part = { at: round(at), from: p.from, to: p.to }; at += p.to - p.from; return part })
     free = at + GAP
-    const spoken = pieces.reduce((n, p) => n + p.to - p.from, 0)
-    return { ...line, voice: { start: round(start), end: round(at), parts }, late: round(start - line.start), pace: Math.round(wordCount(line.text) / spoken * 60) }
+    return { ...line, voice: { start: round(start), end: round(at), parts }, late: round(start - line.start) }
   })
   const spoken = placed.flatMap((p, i) => p.voice?.parts.flatMap((v, k) => sounding(v, voices[i][k].pauses ?? [])) ?? [])
   return placed.map((p) => (p.voice ? { ...p, quiet: quietIn(p, spoken, signing) } : p))

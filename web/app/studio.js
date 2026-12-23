@@ -5,7 +5,7 @@
 import { signingSpans } from '../check/cuts.js'
 import { voiceLines, tryAgain, bestOf, report } from '../check/takes.js'
 import { compare, verdict } from '../check/heard.js'
-import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake, wordCount } from '../check/timing.js'
+import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake } from '../check/timing.js'
 import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines.js'
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
@@ -35,8 +35,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     state = { ...state, ...('lines' in change ? { undo: null, touched: true, back: false } : {}), ...change } // an undo only ever takes back the very last thing
     if (state.problem === 'not_approved' && !('problem' in change) && toVoice()) state.problem = null // the reason is gone
     const { lines, signing } = state, placed = layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(l.take.sound, l.end - l.start, l.wide) : null)), signing)
-    state.lines = lines.map((l, i) => ({ ...l, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late, pace: placed[i].pace } : null }))
-    const spoken = state.lines.filter((l) => l.placed?.pace), minutes = spoken.reduce((n, l) => n + wordCount(l.text) / l.placed.pace, 0); state.pace = minutes ? Math.round(spoken.reduce((n, l) => n + wordCount(l.text), 0) / minutes) : 0
+    state.lines = lines.map((l, i) => ({ ...l, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late } : null }))
     state.quiet = totalQuiet(placed); state.open = state.lines.filter((l) => l.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept).length; if (state.phase !== 'opening') settled = state
     for (const w of watchers) w(state)
   }
@@ -103,7 +102,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     get agreed() { return agreed },
     subscribe(w) { watchers.add(w); w(state); return () => watchers.delete(w) },
     agree() { agreed = true; if (state.problem === 'not_agreed') set({ problem: null }) },
-    dismiss() { set({ problem: null }) },
+    dismiss() { set({ problem: null, unread: null }) },
     stop() { stopper?.abort() },
 
     async openFile(file) {
@@ -163,7 +162,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     /** Every line again in another voice. Before there is any voice this is only the choice of the first one: there is nothing to go back to. */
     async revoice(voice) { if (state.busy) return; if (state.lines.some((l) => l.take)) return anew({ voice }); if (toVoice() && agreed) set({ voice }); return studio.voiceAll() },
     /** The example again, for real: the approved lines get a new voice and new checks, then the signing is read again next to them. The voice comes first because it is quick. */
-    runLive: () => anew({}, async (signal) => { set({ busy: 'reading', step: 2 }); await readParts(state.lines.map((l) => l.id), signal) }),
+    runLive: (voice = state.voice) => anew({ voice }, async (signal) => { set({ busy: 'reading', step: 2 }); await readParts(state.lines.map((l) => l.id), signal) }),
     async again(id) {
       const l = find(id); if (!l?.take || state.busy) return
       if (l.again) { const best = bestOf(l.again, l.take); return edit(id, { again: undefined, tried: l.again, ...(best ? { take: best, wide: false, before: l.take } : { noneBetter: true }) }) } // the recorded tries are used once; the next press is a real one

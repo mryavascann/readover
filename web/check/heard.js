@@ -8,7 +8,7 @@ import { soundOf, alike } from './sounds.js'
 import { stands, one, known, ending } from './spelling.js'
 import { LONG, ALSO, DAYS, short, inFull, capitals, recast, road } from './short.js'
 import { between } from './signs.js'
-import { MONTHS, datesIn } from './dates.js'
+import { MONTHS, datesIn, slashes } from './dates.js'
 
 const list = (s) => s.split(' ')
 /** Little words. A voice swallows them and a check guesses them, so a lost one is a small difference. "must", "may", "if" and "or" are not among them: they carry the meaning. */
@@ -66,8 +66,8 @@ export function units(raw, facing = '') {
   const without = (t, some) => some.reduce((x, f) => x.slice(0, f.start) + ' '.repeat(f.end - f.start) + x.slice(f.end), t), place = (m) => ({ start: m.index, end: m.index + m[0].length })
   const always = PAIRS.flatMap(([written, spoken, shown]) => (!(written === '9/11' && /\bsept?(?:ember)?\.? (?:the )?(?:11|eleven)/i.test(facing)) && [text, facing].some((t) => (shown ? shown.test(t) : t.includes(written))) ? [...text.matchAll(spoken)].map((m) => ({ ...place(m), value: written })) : [])), spelled = [...without(text, always).matchAll(SPELLED)].map((m) => { const digits = m[0].toLowerCase().split(/[ -]/).map(digit).join(''); return { ...place(m), value: Number(digits), digits, spelled: digits } }) // "nine one one"
   const dated = datesIn(without(text, [...always, ...spelled]), raw, facing) // "12/5" and "December 5th"
-  const plain = without(text, [...always, ...spelled, ...dated]), parts = fractions(plain)
-  const found = [...always, ...spelled, ...dated, ...numbers(without(plain, parts), facing), ...parts.map((f) => ({ ...f, value: f.whole ? f.value : `${f.top}/${f.low}`, part: !f.whole && !f.share && f.top < f.low && f.value, day: /\b(?:due|on|by|until|since|before|after)\s$/i.test(text.slice(0, f.start)) && /\//.test(f.text), told: /[a-z]/i.test(f.text) }))].sort((a, b) => a.start - b.start)
+  const plain = without(text, [...always, ...spelled, ...dated]), parts = fractions(plain), dates = new Map(slashes(plain).map((d) => [d.end, d.kind]))
+  const found = [...always, ...spelled, ...dated, ...numbers(without(plain, parts), facing), ...parts.map((f) => ({ ...f, value: f.whole ? f.value : `${f.top}/${f.low}`, part: !f.whole && !f.share && f.top < f.low && f.value, day: !f.whole && /\//.test(f.text) && dates.get(f.end), told: /[a-z]/i.test(f.text) && !f.share }))].sort((a, b) => a.start - b.start)
   for (let i = found.length - 1; i > 0; i--) { const [n, f] = [found[i - 1], found[i]]; if (f.part && Number.isInteger(n.value) && !n.unit && !n.ordinal && /^ and $/i.test(text.slice(n.end, f.start))) found.splice(i - 1, 2, { ...n, digits: undefined, value: n.value + f.part, end: f.end }) } // "three and a quarter"
   for (const n of found) {
     words(at, n.start); at = n.end
@@ -87,12 +87,13 @@ function stand(a, b) {
     if (a.plural && b.plural) { const [x, y] = [a.value, b.value].sort((p, q) => p - q); return x === y || (x < 100 && x === y % 100 && y >= 1900 && y < 2000) ? 'same' : x < 100 && x === y % 100 && y >= 2000 ? 'near' : null } // "the 1990s" and "the nineties"
     if ([a, b].some((n) => n.unit === 'cent') && [a, b].some((n) => n.unit === 'USD') && Math.round(a.value * (a.unit === 'USD' ? 100 : 1)) === Math.round(b.value * (b.unit === 'USD' ? 100 : 1))) return 'same' // "$0.50" and "50 cents"
     if (a.value !== b.value || (a.unit !== b.unit && !([a.unit, b.unit].includes('pound') && [a.unit, b.unit].some((x) => x === 'lb' || x === 'GBP')))) return null // "pounds" can be money and weight
-    if ((a.day && b.told) || (b.day && a.told)) return 'near' // "due 3/4" is a date, not three fourths
+    if (a.day && b.told) { if (a.day === 'date') return null; if (a.day === 'either') return 'near' } // "due 3/4" is a date, not three quarters
+    if (b.day === 'date' && a.told) return 'near'
     const [x, y] = [a, b].map((n) => (n.digits ?? '').replace(/^0(?=\.)/, '')), zero = /^0\d/ // the same worth, other figures: "0472" and "472", "version 3.10" and "3.1"
     if (x !== y && !a.time && !b.time) { if ((zero.test(x) || zero.test(y)) && !a.either && !b.either) return Math.max(x.length, y.length) > 2 ? null : 'near'; if (x && y && x.length > 15) return null; if (x.includes('.') && y.includes('.') && !a.unit) return 'near' }
     return a.plural !== b.plural || (a.order !== b.order && !a.either && !b.either) ? 'near' : 'same'
   }
-  if (a.kind === 'number' || b.kind === 'number') { const [n, w] = a.kind === 'number' ? [a, b] : [b, a]; return (!n.order && !n.unit && !n.plural && (SAME_SOUND[n.value]?.includes(w.key) || w.key === (n.digits ?? n.key) || (n.key === '1/2' && w.key === 'half'))) || ((n.order || n.either) && PLACE[n.value] === w.key) ? 'same' : null }
+  if (a.kind === 'number' || b.kind === 'number') { const [n, w] = a.kind === 'number' ? [a, b] : [b, a]; return (!n.order && !n.unit && !n.plural && (SAME_SOUND[n.value]?.includes(w.key) || w.key === (n.digits ?? n.key) || (n.key === '1/2' && w.key === 'half' && !/date|either/.test(n.day)))) || ((n.order || n.either) && PLACE[n.value] === w.key) ? 'same' : null }
   if (a.kind === 'sign' || b.kind === 'sign') return a.key.normalize('NFKC') === b.key.normalize('NFKC') || RAISED[a.key]?.test(b.key) || RAISED[b.key]?.test(a.key) ? 'same' : null
   if (a.key !== b.key && (a.perhaps === b.key || b.perhaps === a.key)) return a.short && a.short === b.short ? 'same' : 'near'
   if (NEGATIVE.test(a.key) || NEGATIVE.test(b.key)) return a.key === b.key ? 'same' : null

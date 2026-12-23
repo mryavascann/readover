@@ -113,6 +113,13 @@ See you 3/4. > See you March 4th.
 The next meeting is 1/8 at 7 pm. > The next meeting is January 8th at 7 p.m.
 Our 12/5 meeting moved. > Our December 5th meeting moved.
 Since 9/11 we travel less. > Since September 11th we travel less.
+The deadline is 3/4. > The deadline is March 4th.
+My birthday is 5/10. > My birthday is May 10th.
+Our next event is 3/4. > Our next event is March 4th.
+Save the date: 4/12. > Save the date: April 12th.
+We are closed 1/1. > We are closed January 1st.
+My appointment is 1/8. > My appointment is January 8th.
+We open at 9:00am. > We open at 9:00 AM.
 It is 6 in. wide. > It is six inches wide.
 It is 6 in wide. > It is six inches wide.
 I am 5 ft 6 in tall. > I am five feet six inches tall.
@@ -192,6 +199,19 @@ Mix 1/2 and 1/3. > Mix January 2nd and January 3rd.
 The tank is 3/4 full. > The tank is March 4th full.
 Cut the dose by 1/2. > Cut the dose by January 2nd.
 She rated it 10/10. > She rated it October 10th.
+Join us 3/4. > Join us three quarters.
+Join us 1/2. > Join us half.
+We meet Friday, 1/8. > We meet Friday, one eighth.
+My birthday is 1/4. > My birthday is one fourth.
+The deadline is 3/4. > The deadline is three quarters.
+Register by 1/2. > Register by one half.
+Open from 3/4 to 3/8. > Open from three quarters to three eighths.
+Trim it by 1/2 in. > Trim it by January 2nd in.
+Trim the board from 1/2 to 3/4. > Trim the board from January 2nd to March 4th.
+Dose: 1/2 at noon. > Dose: January 2nd at noon.
+Stop after 1/2. > Stop after January 2nd.
+We need 500-1000 Deaf students. > We need 500 1000 Deaf students.
+Reach 500-1000 Deaf students. > Reach 500 1000 Deaf students.
 He scored 7/10 there. > He scored July 10th there.
 About 1 in 4 adults smoke. > About 1 inch 4 adults smoke.
 One in five adults smoke. > One inch five adults smoke.
@@ -213,7 +233,13 @@ Your blood pressure is 120/80. > Your blood pressure is one twenty over ninety.`
 
 /** A date can be read as a part of something, and the other way round: said as a small thing at least, never passed over. */
 const either = pairs(`Sales fell by 1/2. > Sales fell by January 2nd.
-Prices are up by 1/4. > Prices are up by January 4th.`)
+Prices are up by 1/4. > Prices are up by January 4th.
+The fair is 1/2. > The fair is January 2nd.
+The fair is 1/2. > The fair is one half.
+It moved to 3/4. > It moved to March 4th.
+It moved to 3/4. > It moved to three quarters.
+Stop after 1/2. > Stop after one half.
+Dose: 1/2 at noon. > Dose: one half at noon.`)
 
 /** Two people have these names or only one: the page says how it was written, as a small thing. */
 const names = pairs(`My name is Ana. > My name is Anna.
@@ -244,6 +270,9 @@ test('written another way, said the same: no difference', () => {
 })
 test('something lost or changed is on the page, whichever check wrote it', () => {
   assert.deepEqual(lost.filter(([a, b]) => [said(a, b, b), said(a, a, b), said(a, b, a)].includes('none')).map(([a, b]) => `${a} > ${b} = ${said(a, b, b)}`), [])
+})
+test('where it can be both, no verdict is made: it is a small thing, not a different word', () => {
+  assert.deepEqual(either.filter(([a, b]) => said(a, b, b) !== 'small').map(([a, b]) => `${a} > ${b} = ${said(a, b, b)}`), [])
 })
 test('a part that could be a date is never passed over', () => {
   assert.deepEqual(either.filter(([a, b]) => [said(a, b, b), said(a, a, b), said(a, b, a)].includes('none')).map(([a, b]) => `${a} > ${b}`), [])

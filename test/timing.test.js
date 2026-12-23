@@ -18,9 +18,6 @@ test('a long voice pushes the next line late', () => {
 test('a line that is still voiced by the line before it is not quiet', () => {
   const [, b] = layOut([line(0, 3), line(3, 9)], [whole(6), whole(2)]); assert.deepEqual(b.quiet, [])
 })
-test('pace is words per minute of speech, not counting pauses', () => {
-  const [a] = layOut([line(0, 9, 'one two three four five six')], [[{ from: 0, to: 1, wait: 0 }, { from: 1, to: 2, wait: 3 }]]); assert.equal(a.pace, 180)
-})
 test('a line without a voice is left alone', () => { const [a, b] = layOut([line(0, 5), line(5, 9)], [null, whole(3)]); assert.equal(a.voice, null); assert.equal(b.voice.start, 5) })
 test('finds the pause inside a sentence, not the silence around it', () => {
   const rate = 8000, s = new Float32Array(rate * 3); for (let i = 0; i < s.length; i++) { const t = i / rate; if ((t > 0.3 && t < 1.2) || (t > 1.5 && t < 2.6)) s[i] = Math.sin(t * 900) * 0.4 }

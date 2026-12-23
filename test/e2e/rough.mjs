@@ -166,6 +166,19 @@ await using(await page({ fail: (kind) => (kind === 'read' ? 'busy' : undefined) 
     await press(p, /^Run it live/); await agree(p); await p.wait(400); await p.until(idle, 60); await p.wait(300); const a = await words(p, '#alarm-text'); assert.match(a, /signing could not be read/); assert.match(a, /start the example over/); assert.ok(!/Try again/.test(a), a); assert.ok(await p.eval(`document.querySelector('#example').checkVisibility() && document.querySelector('#example').innerText === 'Start the example over'`))
   })
 })
+await using(await page(), async (p) => {
+  await check('the connection drops while reading, and again when the example is opened: each warning is about its own', async () => {
+    await p.eval(`{ const real = window.fetch; window.gone = /api.read/; window.fetch = (u, o) => (window.gone?.test(String(u?.url ?? u)) ? Promise.reject(new TypeError('gone')) : real(u, o)) }`)
+    await press(p, /^Run it live/); await agree(p); await p.wait(400); await p.until(idle, 60); await p.wait(300); assert.match(await words(p, '#alarm-text'), /signing could not be read/)
+    await p.eval(`window.gone = /pencil/`); await press(p, /^Start the example over/); await p.wait(300); await p.eval(`document.querySelector('#leave').open && document.querySelector('#leave-yes').click()`); await p.wait(700); const a = await words(p, '#alarm-text'); assert.match(a, /connection dropped/); assert.doesNotMatch(a, /signing could not be read/)
+  })
+})
+await using(await page(), async (p) => {
+  await check('the example run live uses the voice that was chosen', async () => {
+    await retype(p, /^0:07 .+/, 'Pencils are not used as much now.'); await press(p, /^Approve$/); await p.wait(200); if (!(await p.eval(seen('#voices')))) await press(p, /^Add an English voice/); await pick(p); await p.wait(200); p.sent.length = 0; await press(p, /^Run it live/); await agree(p); await p.wait(400); await p.until(idle, 60)
+    assert.deepEqual([...new Set(p.sent.filter((x) => x.kind === 'voice').map((x) => x.voice))], ['default-male'])
+  })
+})
 for (const [name, view, zoom] of [['a low window', { width: 720, height: 450 }], ['a phone with text at 200%', { width: 390, height: 664, mobile: true, scale: 2 }, true]]) {
   let no = null
   await using(await page({ fail: (kind, n) => (kind === 'voice' ? no?.(n) : undefined) }, view), async (p) => {

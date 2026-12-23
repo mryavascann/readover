@@ -27,7 +27,7 @@ const DAY = /^(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep
 const figure = (u) => u?.kind === 'number' || u?.key === 'one', ranges = (u) => figure(u) || (u?.kind === 'word' && (DAY.test(u.key) || HOUR.test(u.key)))
 const PHONE = /\b(?:call|text|phone|fax|tel|telephone|dial|ring|number|vp|videophone|hotline|voice|reach|contact|sms)\b/i
 /** A telephone number or a whole date: seven figures or more, however they are grouped. Two years are not, and neither is "500-1000 mg". */
-const PEOPLE = /^\s*(?!(?:today|tonight|tomorrow|now|for|or|to|and|at|if|when|before|after|by|from|with|in|on|is|was|during|until|anytime|instead|then|so|because)\b)\p{Ll}/u // "reach 500-1000 families"
+const PEOPLE = /^\s*(?!(?:today|tonight|tomorrow|now|for|or|to|and|at|if|when|before|after|by|from|with|in|on|is|was|during|until|anytime|instead|then|so|because)\b)(?:\p{Ll}|Deaf\b)/u // "reach 500-1000 families"
 function many(text, from, to) { while (from > 0 && /[\d\-–./ ]/.test(text[from - 1])) from--; while (to < text.length && /[\d\-–./ ]/.test(text[to])) to++; const row = text.slice(from, to).trim().replace(/\.$/, ''); if (/^\d{1,2}([-/.])\d{1,2}\1\d{2,4}$/.test(row)) return true
   const groups = row.match(/\d+/g) ?? [], [p, q] = groups; if (/[,$€£%]/.test(row) || groups.join('').length < 7) return false
   if (groups.length !== 2) return true

@@ -16,6 +16,11 @@ test('fractions, codes and units are written out', () => {
   assert.ok(ways('The 802.11n standard is faster.', 'The eight hundred two eleven standard is faster.').some((w) => /eight zero two point one one N/.test(w)))
   assert.ok(ways('It holds 1,600 people.', 'It holds six hundred people.').some((w) => /one thousand six hundred people/.test(w)))
 })
+test('a date in figures is never written out as a part of something', () => {
+  assert.ok(ways('The deadline is 3/4.', 'The deadline is three quarters.').includes('The deadline is March 4th.')); assert.ok(ways('Join us 12/22!', 'Join us twelve twenty.').includes('Join us December 22nd!'))
+  for (const [a, h] of [['The deadline is 3/4.', 'The deadline is May 4th.'], ['The fair is 1/2.', 'The affair is 1/2.'], ['It moved to 3/4 there.', 'It moved there.']]) for (const w of ways(a, h)) assert.doesNotMatch(w, /quarter|half|three.four|one.two/, w)
+  assert.ok(ways('Add 3/4 cup.', 'Add four cup.').some((w) => /three quarters of a cup/.test(w)))
+})
 test('every way still says the approved words', () => {
   for (const [a, h] of [['People now write messages.', 'Gibel now write messages.'], ['It is 5 mm (1/5 inch) deep.', 'It is five millimeters one five inch deep.'], ['She paid $16,500 in 1998.', 'She paid $11,000 in 1998.'], ['Two thirds of 3/4 inch.', 'Two of three four inch.']]) {
     const list = ways(a, h); assert.ok(list.length >= 1 && list.length <= 4, a); for (const w of list) assert.deepEqual(compare(a, [w.replace(/^\.\.\. /, '')]).different.map((d) => d.text), [], `${a} → ${w}`)

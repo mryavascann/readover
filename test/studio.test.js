@@ -125,9 +125,6 @@ test('someone who would rather write the English can skip the reading, and nothi
   r.studio.setText(r.line(0).id, 'Typed by me.'); r.studio.approveAll(); assert.deepEqual(r.s.lines.map((l) => l.approved), [true, false])
   r.studio.agree(); await r.studio.read(); assert.equal(r.calls.read, 1); assert.equal(r.line(0).text, 'Typed by me.')
 })
-test('the speed of the voice is said once for the whole film', async () => {
-  const r = await drafted(); assert.equal(r.s.pace, 0); r.studio.approveAll(); await r.studio.voiceAll(); const [a, b] = r.s.lines.map((l) => l.placed.pace); assert.ok(r.s.pace >= Math.min(a, b) && r.s.pace <= Math.max(a, b), `${r.s.pace} between ${a} and ${b}`)
-})
 test('the same words with a space more or less stay approved; the marks stay on the right letters', async () => {
   const says = { 'red car': ['bed car', 'bed car'] }, r = await drafted({ drafts: ['red car', 'Fine.'], says }); r.studio.approveAll(); await r.studio.voiceAll(); const id = r.line(0).id
   r.studio.setText(id, 'red car '); assert.equal(r.line(0).approved, true); assert.ok(r.line(0).take); r.studio.setText(id, '  red car'); assert.equal(r.line(0).text, 'red car'); const [d] = r.line(0).take.result.different; assert.equal(r.line(0).text.slice(d.start, d.end), 'red')

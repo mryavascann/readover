@@ -3,6 +3,7 @@
  * numbers, fractions, codes and units written out, or a breath next to the word that was lost. Nobody has to spell a sound by ear.
  */
 import { numbers, fractions } from './numbers.js'
+import { MONTHS, slashes } from './dates.js'
 
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
 const TENS = ', ,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',')
@@ -15,12 +16,15 @@ export function inWords(n) {
   if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : '')
   for (const [size, name] of [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand'], [100, 'hundred']]) if (n >= size) return `${inWords(Math.floor(n / size))} ${name}${n % size ? ` ${inWords(n % size)}` : ''}`
 }
+const nth = (n) => `${n}${n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 const digits = (s) => [...s].map((c) => ONES[c]).join(' ')
 
-/** Fractions, codes such as 802.11n, and units, written the way they are said. */
+/** Fractions, dates in figures, codes such as 802.11n, and units, written the way they are said. What can be a date or a part stays as it is. */
 function spellOut(text) {
-  let out = text
-  for (const f of fractions(text).reverse()) if (f.top && PART[f.low] && /\//.test(f.text)) {
+  let out = text; const dates = slashes(text), day = new Set(dates.filter((d) => d.kind !== 'part').map((d) => d.end))
+  const parts = fractions(text).filter((f) => f.top && PART[f.low] && /\//.test(f.text) && !day.has(f.end)), sure = dates.filter((d) => d.kind === 'date')
+  for (const f of [...parts, ...sure].sort((a, b) => b.start - a.start)) {
+    if (f.date) { const [, month, date, year] = f.date, name = MONTHS[month - 1]; out = out.slice(0, f.start) + `${name[0].toUpperCase()}${name.slice(1)} ${nth(Number(date))}${year ? `, ${year}` : ''}` + out.slice(f.end); continue }
     const word = f.low === 2 && f.top > 1 ? 'halves' : PART[f.low] + (f.top > 1 ? 's' : ''), after = text.slice(f.end).match(/^\s*([a-z]+)/)?.[1] ?? ''
     out = out.slice(0, f.start) + `${inWords(f.top)} ${word}${EACH.test(after) ? (/^[aeiou]|^hour/.test(after) ? ' of an' : ' of a') : ''}` + out.slice(f.end)
   }
@@ -31,7 +35,7 @@ function spellOut(text) {
 /** Plain whole numbers in words; money, years, decimals and ordinals are left as written. */
 function numbersInWords(text) {
   let out = text
-  for (const n of numbers(text).reverse()) if (/^\d[\d,]*$/.test(n.text) && !n.unit && !n.ordinal && Number.isInteger(n.value) && (n.value < 1100 || n.value > 2100 || n.text.includes(','))) out = out.slice(0, n.start) + inWords(n.value) + out.slice(n.end)
+  for (const n of numbers(text).reverse()) if (/^\d[\d,]*$/.test(n.text) && text[n.start - 1] !== '/' && text[n.end] !== '/' && !n.unit && !n.ordinal && Number.isInteger(n.value) && (n.value < 1100 || n.value > 2100 || n.text.includes(','))) out = out.slice(0, n.start) + inWords(n.value) + out.slice(n.end)
   return out
 }
 

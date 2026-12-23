@@ -33,6 +33,13 @@ test('what differs is said word by word, big or small, and never as an empty quo
   assert.equal(said(a, a, ''), 'One check wrote nothing.'); assert.equal(said(a, '', ''), 'Neither check wrote anything.')
   assert.match(said('People love the sharpener.', 'Gibel love the sharpen.', 'Gibel love the sharpener.'), /“People” came out as “Gibel”.*One check wrote “sharpen” for “sharpener”/)
 })
+test('the short form says what neither check wrote; the rest is told where the line is opened', () => {
+  const brief = (a, ...r) => words.brief(compare(a, r), a), a = 'People love the sharpener.'
+  assert.equal(brief(a, 'Gibel love the sharpen.', 'Gibel love the sharpener.'), '“People” came out as “Gibel”.')
+  assert.equal(brief(a, a, a), ''); assert.equal(brief(a, '', ''), 'Neither check wrote anything.')
+  assert.equal(brief(a, 'People love the lamp.', a), said(a, 'People love the lamp.', a)); assert.match(brief(a, 'People love the lamp.', a), /One check wrote “lamp”/) // nothing both checks missed: the short form is the long one
+  const b = 'Anna sells seven green boats in Rome.'; assert.match(brief(b, 'Otto buys nine black cars at Paris.', 'Otto buys nine black cars at Paris.'), /came out as/); assert.ok(brief(b, 'Otto sells nine green cars in Rome.', 'Otto sells nine green cars in Rome.').endsWith('2 more words differ.'))
+})
 test('small differences are counted at the end too', () => {
   const l = (verdict) => ({ text: 'A.', placed: {}, take: { verdict } })
   assert.equal(words.outcome([l('small'), l('none')]), 'The voice is ready. 1 line has a small difference.'); assert.equal(words.outcome([l('small'), l('small'), l('different')]), 'The voice is ready. 1 line for you to decide. 2 lines have a small difference.')
