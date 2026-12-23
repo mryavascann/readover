@@ -2,7 +2,7 @@
 
 **Read what your ASL video's English voice really said, and where it went quiet while you were still signing.**
 
-![Readover with the example film open. The signer is still signing after the voice has stopped. Under it, the approved line starts with "People" and the voice's line starts with "Gibel".](docs/readover.png)
+![Readover with the example film open. The signer is still signing after the voice has stopped. Next to the film, the approved line starts with "People" and the voice's line starts with "Gibel".](docs/readover.png)
 
 **Try it:** [LIVE LINK]. An example is already open, so there is nothing to upload and you don't need to know ASL. Press **Run it live** and the same film goes through Sign-Speak now: a new voice, two new checks and a fresh IRIS 5 reading.
 **Watch:** [VIDEO LINK]
@@ -14,9 +14,9 @@ You approved "People now write messages". The voice said "Gibel now write messag
 1. **Open your ASL video.** Readover finds your sentences from your movement. You move the marks if it got one wrong.
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each line.
 3. **Choose captions only, or add an English voice.** Both are finished results.
-4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved.
+4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved. If only one of them wrote something else, you see that too, down to a little word like "may" for "must".
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, spread the voice over the line, or leave it.
-6. **Try again** voices the line again in the same voice, checks that twice too, and only replaces yours when neither check wrote a different word. **Keep this voice** keeps the one you have.
+6. **Try again** voices the line again in the same voice, checks that twice too, and replaces yours only when both checks wrote your words, apart from small differences that it shows you. **Keep this voice** keeps the one you have.
 7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
 It says "No difference found", never "correct". It checks words and timing. It does not judge tone, and two checks can miss the same mistake.
@@ -36,7 +36,7 @@ IRIS 5 reads each sentence from its own short clip, so its English stays tied to
 
 - Nothing is sent until you accept Sign-Speak's End User License Agreement and Privacy Policy.
 - Your video goes to Sign-Speak in short pieces, without sound. Each piece is deleted there after reading. Sign-Speak keeps the text and may use what it receives to improve its AI.
-- This site does not store your video or your text. The finished video is put together in your browser.
+- This site does not store your video or your text. To limit use, it keeps your IP address and a counter in memory. The finished video is put together in your browser.
 - The API key stays on the server. The browser only gets a short-lived session secret.
 
 ## Run it yourself
@@ -54,7 +54,7 @@ For live use, put your own key in a file named `.env`:
 SIGN_SPEAK_API_KEY=your-key
 ```
 
-Three more test files open a real browser: the page itself, one signer's whole visit, and a visit with only a keyboard, a screen reader's ear, large text or a small window. They need Chrome's path and Node 22:
+Three more test files open a real browser: the page itself, one signer's whole visit, and a visit with only a keyboard, with what a screen reader is told, with large text and in a small window. They need Chrome's path and Node 22:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs

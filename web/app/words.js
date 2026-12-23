@@ -49,7 +49,7 @@ export const NOTICE = {
   title: 'Before anything is sent',
   film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. Each piece is deleted there after reading.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
   example: ['The four approved English lines go to Sign-Speak to be voiced and checked.', 'The example film goes there in short pieces, to be read again. Your own video is not part of this.'],
-  both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone. To limit use, the site keeps your IP address and a counter in memory for up to a day.'],
+  both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone. To limit use, the site keeps your IP address and a counter in memory.'],
   tick: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy. Everyone in the video agreed to this, and nobody in it is under 13.',
   tickExample: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy.',
   eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
