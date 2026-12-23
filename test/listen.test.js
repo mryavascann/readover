@@ -24,6 +24,15 @@ test('a sound system that never wakes up can be stopped, and gives up on its own
     const stop = new AbortController(), job = listen([{ duration: 1 }], { signal: stop.signal }); setTimeout(() => stop.abort(), 20)
     await assert.rejects(job, { code: 'stopped' }); assert.deepEqual(closed.sort(), ['call', 'sound'])
     await assert.rejects(listen([{ duration: 1 }], { patience: 30 }), { code: 'no_second_check' }); assert.equal(closed.length, 4)
+    globalThis.fetch = () => new Promise(() => {}); await assert.rejects(listen([{ duration: 1 }], { patience: 30 }), { code: 'no_second_check' }) // the ticket never comes
+    const away = new AbortController(), asked = listen([{ duration: 1 }], { signal: away.signal }); setTimeout(() => away.abort(), 20); await assert.rejects(asked, { code: 'stopped' })
   } finally { Object.assign(globalThis, keep) }
 })
 test('a line with nothing written while later lines were written was heard as nothing', () => assert.deepEqual(shareOut([{ start: 0.6, end: 2.9, text: 'One.' }, { start: 10.6, end: 11.9, text: 'Three.' }], plan), ['One.', '', 'Three.']))
+test('Stop works at once while the call is being set up', async () => {
+  const keep = { AudioContext: globalThis.AudioContext, RTCPeerConnection: globalThis.RTCPeerConnection, fetch: globalThis.fetch }
+  globalThis.AudioContext = class { createMediaStreamDestination() { return { stream: { getAudioTracks: () => [] } } } async resume() {} async close() {} }
+  globalThis.RTCPeerConnection = class { createDataChannel() { return {} } async createOffer() { return {} } async setLocalDescription() {} close() {} }
+  globalThis.fetch = async () => Response.json({ secret: 's', iceServers: [] })
+  try { const stop = new AbortController(), from = Date.now(), job = listen([{ duration: 1 }], { signal: stop.signal }); setTimeout(() => stop.abort(), 30); await assert.rejects(job, { code: 'stopped' }); assert.ok(Date.now() - from < 500, `${Date.now() - from} ms`) } finally { Object.assign(globalThis, keep) }
+})

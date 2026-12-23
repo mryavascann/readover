@@ -15,25 +15,28 @@ export function createClient({ apiKey, fetch, now, sleep, log }) {
     log('call refused', path.split('/')[1], r.status, body?.error?.code)
     throw r.status === 402 ? new Trouble(503, 'out_of_credit') : r.status === 429 || r.status === 503 ? new Trouble(503, 'busy') : new Trouble(502, 'unavailable')
   }
-  async function until(path, first, going, end) { let x = first; while (going(x.status)) { if (now() > end) throw new Trouble(504, 'too_slow'); await sleep(700); x = await ask('GET', path) } return x }
+  /** No single call may outlast the time that is left for all of them. */
+  const rest = (end) => Math.min(60_000, Math.max(1000, end - now()))
+  async function until(path, first, going, end) { let x = first; while (going(x.status)) { if (now() > end) throw new Trouble(504, 'too_slow'); await sleep(700); x = await ask('GET', path, { most: rest(end) }) } return x }
 
-  /** Uploads a file, runs one job on it, and deletes the file whatever happened. Nothing paid starts once the time is up or the visitor has left. */
+  /** Uploads a file, runs one job on it, and deletes the file whatever happened. Nothing paid starts once the time is up or the visitor has left.
+   *  Vercel only tells that someone left when "supportsCancellation" is on, and may then end the function before the file is deleted. It is off: the deletion matters more. */
   async function run(path, bytes, { type, name, body, end, left, inspect = () => {} }) {
     let file, job; const worthIt = () => { if (left?.aborted) throw new Trouble(499, 'stopped'); if (now() > end) throw new Trouble(504, 'too_slow') }
     try {
-      const form = new FormData(); form.append('purpose', 'input'); form.append('file', new Blob([bytes], { type }), name) // purpose has to come first
-      file = await ask('POST', '/files', { form }); const ready = await until(`/files/${file.id}`, file, (s) => s === 'processing', end)
+      worthIt(); const form = new FormData(); form.append('purpose', 'input'); form.append('file', new Blob([bytes], { type }), name) // purpose has to come first
+      file = await ask('POST', '/files', { form, most: rest(end) }); const ready = await until(`/files/${file.id}`, file, (s) => s === 'processing', end)
       if (ready.status !== 'ready') throw new Trouble(422, 'unsupported_media')
       inspect(ready); worthIt()
-      job = await ask('POST', path, { json: { ...body, input: { file_id: file.id } } })
+      job = await ask('POST', path, { json: { ...body, input: { file_id: file.id } }, most: rest(end) })
       const done = await until(`${path}/${job.id}`, job, (s) => s === 'queued' || s === 'in_progress' || s === 'processing', end)
       if (done.status !== 'completed') log('job ended', path, done.status, done.error?.code)
       if (done.status !== 'completed') throw new Trouble(422, done.error?.code === 'unsupported_media' ? 'unsupported_media' : 'unreadable')
       return done
     } catch (e) {
-      if (e.code === 'too_slow' && job) await ask('POST', `${path}/${job.id}/cancel`, { json: {}, most: 10_000 }).catch(() => {})
+      if (e.code === 'too_slow' && job) await ask('POST', `${path}/${job.id}/cancel`, { json: {}, most: 5000 }).catch(() => {})
       throw e
-    } finally { if (file) await ask('DELETE', `/files/${file.id}`, { most: 10_000 }).catch(() => log('file not deleted', file.id)) }
+    } finally { if (file) await ask('DELETE', `/files/${file.id}`, { most: 5000 }).catch(() => log('file not deleted', file.id)) }
   }
   return { ask, run }
 }

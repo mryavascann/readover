@@ -37,7 +37,7 @@ export const reachedEnd = (segments, plan) => segments.length > 0 && Math.max(..
  */
 export async function listen(sounds, { headers = {}, onLine = () => {}, signal, patience = 25_000 } = {}) {
   if (!sounds.length) return []
-  const minted = await fetch('/api/session', { method: 'POST', headers, signal }).catch(() => { throw fail('network') }), ticket = await minted.json().catch(() => ({}))
+  const minted = await within(fetch('/api/session', { method: 'POST', headers, signal }).catch(() => { throw fail(signal?.aborted ? 'stopped' : 'network') }), patience, signal), ticket = await within(minted.json().catch(() => ({})), patience, signal)
   if (!minted.ok) throw fail(ticket.code ?? 'network')
 
   const audio = new AudioContext({ sampleRate: 48000 }), out = audio.createMediaStreamDestination(), call = new RTCPeerConnection({ iceServers: ticket.iceServers })
@@ -55,7 +55,7 @@ export async function listen(sounds, { headers = {}, onLine = () => {}, signal, 
     call.onconnectionstatechange = () => { if (call.connectionState === 'failed') broke = 'network' }
     out.stream.getAudioTracks().forEach((t) => call.addTrack(t, out.stream))
     await within(call.createOffer().then((offer) => call.setLocalDescription(offer)), patience, signal)
-    await Promise.race([new Promise((r) => { call.onicegatheringstatechange = () => call.iceGatheringState === 'complete' && r() }), wait(2500)])
+    await within(Promise.race([new Promise((r) => { call.onicegatheringstatechange = () => call.iceGatheringState === 'complete' && r() }), wait(2500)]), patience, signal)
     const answer = await within(fetch(`${API}/v1/realtime/calls`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/sdp' }, body: call.localDescription.sdp, signal }).catch(() => { throw fail('network') }), patience, signal)
     if (answer.status !== 201) throw fail((await answer.json().catch(() => ({})))?.error?.code ?? 'network')
     url = new URL(answer.headers.get('Location'), API)

@@ -14,8 +14,8 @@ const line = (l) => ({ draft: null, read: 'no', code: null, text: '', approved: 
 const unheard = { take: null, before: null, tried: [], noneBetter: false, kept: false, again: undefined, was: null }
 /** What comes back when the same words are typed again. */
 const memory = ({ text, approved, take, before, tried, noneBetter, kept, again }, voice) => ({ words: text.trim(), voice, of: { approved, take, before, tried, noneBetter, kept, again } })
-/** Reasons that stop everything after them as well. */
-const LIMITS = ['rate_limited', 'daily_limit', 'out_of_credit', 'closed']
+/** Reasons that lie in one line itself. Every other one is the service, the connection or a limit, and would stop the next line too. */
+const ITS_OWN = ['too_long', 'too_large', 'bad_request', 'unreadable']
 /** The one reason every line failed for, if there is one. */
 const shared = (lines) => (lines.length && lines.every((l) => l.code && l.code === lines[0].code) ? lines[0].code : null)
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
@@ -78,15 +78,19 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     const seen = new Set(), { trouble } = await voiceLines(todo.map((l) => l.text.trim()), state.voice, { ...tools(signal), onTake: (i, take) => { const first = !seen.has(i); seen.add(i); const now = find(ids[i]); if (!now?.approved || now.text.trim() !== todo[i].text.trim()) return; edit(ids[i], take.failed ? { busy: null, code: ended(signal, take.failed) ? null : take.failed } : { take: withSound(take), code: null, busy: first ? 'checking' : null }); if (!take.failed && first) set({ ...worked(), live: true }) } })
     set({ trouble: ended(signal, trouble) ? null : trouble, problem: signal.aborted ? null : shared(ids.map(find).filter(Boolean)), lines: state.lines.map((l) => (ids.includes(l.id) ? { ...l, busy: null } : l)) })
   }
-  /** Voices every line from the start, then goes on with `next`, all as one job. If that is stopped, runs into a limit, or gives no voice at all, what was there comes back (`back`): a film half in one voice helps nobody. */
+  /** Voices every line from the start, then goes on with `next`, all as one job. If that is stopped, or the service gives up on a line, what was there comes back (`back`): a film half in one voice helps nobody. What was changed in the meantime stays changed. */
   async function anew(change, next) {
     if (state.busy) return; if (!toVoice()) return set({ problem: 'not_approved' }); if (!agreed) return set({ problem: 'not_agreed' })
     const { recorded, lines, voice, touched, live } = state, mine = opens
     await job('voicing', async (signal) => {
       set({ ...change, recorded: null, lines: lines.map((l) => ({ ...l, ...unheard })) }); await voiceParts(toVoice(), signal)
-      if (mine !== opens || state.lines.length !== lines.length || !state.lines.every((l, i) => ['text', 'start', 'end'].every((k) => l[k] === lines[i][k]))) return // changed meanwhile
-      const limit = state.lines.find((l) => LIMITS.includes(l.code) && !l.take)?.code
-      if (signal.aborted || limit || !state.lines.some((l) => l.take)) return set({ recorded, lines, voice, touched, live, back: true, ...(limit && !signal.aborted && { problem: limit }) })
+      if (mine !== opens) return // another film
+      const old = (l) => lines.find((o) => o.id === l.id), same = (l, o) => Boolean(o) && ['text', 'start', 'end'].every((k) => l[k] === o[k])
+      const lost = state.lines.filter((l) => !l.take && l.text.trim() && same(l, old(l))), cut = lost.filter((l) => !ITS_OWN.includes(l.code)), why = cut.find((l) => l.code)?.code, whole = state.lines.length === lines.length && state.lines.every((l, i) => l.id === lines[i].id && same(l, lines[i]))
+      if (signal.aborted || cut.length || (lost.length && !state.lines.some((l) => l.take))) {
+        const kept = state.lines.map((l) => { const o = old(l); return !o ? l : same(l, o) ? o : l.text === o.text ? { ...o, start: l.start, end: l.end } : { ...l, busy: null, code: null, was: memory(o, voice) } })
+        return set({ recorded: whole ? recorded : null, lines: whole ? lines : kept, voice, touched: touched || !whole, live, back: lines.some((l) => l.take), ...(why && !signal.aborted && { problem: why }) })
+      }
       if (next && !signal.aborted && !state.problem) await next(signal)
     }, next ? 1 : null)
   }

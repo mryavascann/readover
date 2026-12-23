@@ -55,7 +55,7 @@ test('one visitor can have only so many seconds of film read per day; the file i
   assert.equal((await r.call({ headers: { 'x-forwarded-for': '8.8.8.8' } })).status, 200)
 })
 test('no paid work starts after the time is up', async () => {
-  const h = rig({ config: { maxWait: -1 } }); const res = await h.call(); assert.equal(res.status, 504); assert.equal(h.did('POST', '/sign/translations').length, 0); assert.equal(h.did('DELETE', '/files/file_1').length, 1)
+  const h = rig({ config: { maxWait: -1 } }); const res = await h.call(); assert.equal(res.status, 504); assert.equal(h.did('POST', '/sign/translations').length, 0); assert.equal(h.did('POST', '/files').length, 0, 'the clip does not even leave')
 })
 test('an upload that took all the time, or a visitor who left, starts no paid reading', async () => {
   for (const [name, change, code] of [['late', (r) => { r.jump = 241_000 }, 504], ['left', (r) => { r.leave.abort() }, 499]]) {

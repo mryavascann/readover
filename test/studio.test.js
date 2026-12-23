@@ -242,3 +242,23 @@ test('the recorded tries of the example are used once; the next press is a real 
   const e = recording(), good = { say: 'A.', recorded: 'A.', live: 'A.', audio: 'x' }, bad = { ...good, recorded: 'B.', live: 'B.' }; e.lines[0].take = bad; e.lines[0].again = [good]; const r = rig(); await r.studio.openExample(e, taped()); const id = r.line(0).id
   await r.studio.again(id); assert.equal(r.line(0).take.verdict, 'none'); assert.equal(r.line(0).again, undefined); assert.equal(r.calls.spoken.length, 0)
 })
+test('a voice change that the service cannot finish brings the old voices back, whatever the passing reason', async () => {
+  for (const why of ['busy', 'network', 'unavailable', 'too_slow']) {
+    let n = 0; const s = createStudio({ film: {}, readClip: async () => [], listen: async (b) => b.map(() => 'A.'), speak: async (t) => { if (n++) throw code(why); return { bytes: [], buffer: sound(t), heard: t } } })
+    await s.openExample(recording(), taped()); s.agree(); const old = s.state.lines.map((l) => l.take); await s.revoice('default-male')
+    assert.deepEqual(s.state.lines.map((l) => l.take), old, why); assert.equal(s.state.voice, 'default-female', why); assert.equal(s.state.back, true, why); assert.equal(s.state.problem, why); assert.deepEqual(s.state.lines.map((l) => l.code), [null, null], why)
+  }
+})
+test('typing in one line while the voices change does not cost the other lines their voice', async () => {
+  const slow = () => createStudio({ film: {}, readClip: async () => [], speak: async (t) => ({ bytes: [], buffer: sound(t), heard: t }), listen: () => new Promise((ok, x) => setTimeout(() => x(code('network')), 20)) })
+  const s = slow(); await s.openExample(recording(), taped()); s.agree(); const [a, b] = s.state.lines.map((l) => l.take), words = s.state.lines[0].text, job = s.revoice('default-male'); await tick(); s.setText(s.state.lines[0].id, 'New words.'); s.stop(); await job
+  assert.equal(s.state.lines[1].take, b); assert.equal(s.state.voice, 'default-female'); assert.equal(s.state.back, true); assert.equal(s.state.lines[0].text, 'New words.'); assert.equal(s.state.lines[0].approved, false); assert.equal(s.state.lines[0].take, null); assert.equal(s.state.touched, true)
+  s.setText(s.state.lines[0].id, words); assert.equal(s.state.lines[0].take, a, 'the old words bring their old voice back')
+  const c = slow(); await c.openExample(recording(), taped()); c.agree(); const last = c.state.lines[1].take, change = c.revoice('default-male'); await tick(); c.remove(c.state.lines[0].id); c.stop(); await change
+  assert.equal(c.state.lines.length, 1); assert.equal(c.state.lines[0].take, last); assert.equal(c.state.voice, 'default-female')
+})
+test('a voice change that worked keeps the new voices, also when one line was typed in meanwhile', async () => {
+  const s = createStudio({ film: {}, readClip: async () => [], speak: async (t) => ({ bytes: [], buffer: sound(t), heard: t }), listen: (b) => new Promise((ok) => setTimeout(() => ok(b.map(() => 'A.')), 20)) })
+  await s.openExample(recording(), taped()); s.agree(); const old = s.state.lines[1].take, job = s.revoice('default-male'); await tick(); s.setText(s.state.lines[0].id, 'New words.'); await job
+  assert.equal(s.state.voice, 'default-male'); assert.equal(s.state.back, false); assert.equal(s.state.lines[0].take, null); assert.ok(s.state.lines[1].take && s.state.lines[1].take !== old)
+})

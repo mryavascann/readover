@@ -9,13 +9,16 @@ const VOICES = ['default-female', 'default-male']
 
 export function createVoiceHandler({
   apiKey, open = true, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.error,
-  allowedOrigins, perVisitor = 120, windowSeconds, reserveSeconds, budget, longest = 600, maxWait = 40_000,
+  allowedOrigins, perVisitor = 120, windowSeconds, reserveSeconds, budget, longest = 600, maxWait = 45_000, // for the voice and its check together: the platform ends a request after 60 seconds
 }) {
   const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds, budget }), { reply, refuse } = gate
   const { ask, run } = createClient({ apiKey, fetch, now, sleep, log })
 
-  async function speak(input, voice) {
-    for (let i = 0; ; i++) try { return await ask('POST', '/audio/speech', { json: { model: 'tts.1', input, voice }, raw: true }) } catch (e) { if (e.code !== 'busy' || i === 3) throw e; await sleep(600 * 2 ** i) }
+  async function speak(input, voice, end, left) {
+    for (let i = 0; ; i++) {
+      if (left?.aborted) throw new Trouble(499, 'stopped')
+      try { return await ask('POST', '/audio/speech', { json: { model: 'tts.1', input, voice }, raw: true, most: Math.max(1000, end - now()) }) } catch (e) { if (e.code !== 'busy' || i === 3 || now() + 600 * 2 ** i > end) throw e; await sleep(600 * 2 ** i) }
+    }
   }
   return async function handle(request) {
     const no = gate.door(request) ?? gate.agreed(request); if (no) return no
@@ -25,8 +28,8 @@ export function createVoiceHandler({
     if (!text || !VOICES.includes(body.voice)) return refuse(400, 'bad_request'); if (text.length > longest) return refuse(413, 'too_large')
     const wait = await gate.spend(request, 0.05); if (wait) return wait
     try {
-      const sound = await speak(text, body.voice)
-      const heard = await run('/audio/transcriptions', sound, { type: 'audio/mpeg', name: 'voice.mp3', body: { model: 'asr.1' }, end: now() + maxWait, left: request.signal }).then((d) => (typeof d.text === 'string' ? d.text.trim() : null)).catch((e) => { log('check failed', e.code ?? e.name); return null })
+      const end = now() + maxWait, sound = await speak(text, body.voice, end, request.signal)
+      const heard = await run('/audio/transcriptions', sound, { type: 'audio/mpeg', name: 'voice.mp3', body: { model: 'asr.1' }, end, left: request.signal }).then((d) => (typeof d.text === 'string' ? d.text.trim() : null)).catch((e) => { log('check failed', e.code ?? e.name); return null })
       return reply(200, { audio: Buffer.from(sound).toString('base64'), heard })
     } catch (e) { if (e instanceof Trouble) return refuse(e.status, e.code); log('voice broke', e?.name); return refuse(502, 'unavailable') }
   }
