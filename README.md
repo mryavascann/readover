@@ -16,7 +16,7 @@ You approved "People now write messages". The voice said "Gibel now write messag
 3. **Choose captions only, or add an English voice.** Both are finished results.
 4. **Two separate speech-to-text checks write down what the voice said.** A word that neither check wrote is marked, next to the word you approved. If only one of them wrote something else, you see that too, down to a little word like "may" for "must".
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, spread the voice over the line, or leave it.
-6. **Try again** voices the line again in the same voice, checks that twice too, and replaces yours only when neither check wrote a different word. **Keep this voice** keeps the one you have.
+6. **Try again** voices the line again in the same voice, checks that twice too, and replaces yours only when neither check wrote a different word. At most an ending can still differ, and the page writes it out. **Keep this voice** keeps the one you have.
 7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
 It says "No difference found", never "correct". It checks words and timing. It does not judge tone, and two checks can miss the same mistake.
