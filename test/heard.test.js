@@ -65,3 +65,16 @@ test('held-out set: 40 voiced sentences, 84 one-word changes', () => {
   }
   assert.deepEqual({ wrongFlags, realErrors, planted, caught }, { wrongFlags: 0, realErrors: 2, planted: 84, caught: 83 })
 })
+test('two checks that each lost a different word are not "no difference"', () => {
+  const r = compare('Do not drive.', ['Do not.', 'Do drive.']); assert.notEqual(verdict(r), 'none'); assert.ok(r.other)
+  assert.equal(verdict(compare('Bring water and bread.', ['Bring water.', 'Bring bread.'])), 'two-ways')
+})
+test('words the voice added are noticed', () => {
+  const both = compare('Take 2 tablets.', ['Take 2 tablets every 2 hours.', 'Take two tablets every two hours.']); assert.equal(verdict(both), 'different'); assert.match(both.different[0].instead, /every 2 hours/); assert.ok(both.saidMarks.length)
+  assert.equal(verdict(compare('Take 2 tablets.', ['Take 2 tablets.', 'Take 2 tablets every 2 hours.'])), 'two-ways')
+  assert.equal(verdict(compare('An inkjet printer.', ['An ink jet printer.', 'An ink-jet printer.'])), 'none')
+})
+test('the same number of something else is a different thing', () => {
+  assert.equal(verdict(compare('Pay 5 dollars.', ['Pay 5 euros.', 'Pay five euros.'])), 'different'); assert.equal(verdict(compare('It rose 5%.', ['It rose 5 dollars.', 'It rose $5.'])), 'different')
+  assert.equal(verdict(compare('Pay $5.', ['Pay five dollars.', 'Pay 5 dollars.'])), 'none'); assert.equal(verdict(compare('It weighs 5 lbs.', ['It weighs five pounds.', 'It weighs 5 pounds.'])), 'none')
+})

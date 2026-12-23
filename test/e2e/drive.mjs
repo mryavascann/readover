@@ -8,7 +8,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const KEYS = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, Backspace: 8 }
 
 /** `handlers`: fake answers for /api/*. `url`: drive a deployed site instead of a local one. */
-export async function drive({ width = 1440, height = 900, scale = 1, mobile = false, handlers = {}, url, args = [] } = {}) {
+export async function drive({ width = 1440, height = 900, scale = 1, mobile = false, handlers = {}, inject, url, args = [] } = {}) {
   const server = url ? null : await createDevServer(handlers); if (server) await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const site = url ?? `http://127.0.0.1:${server.address().port}/`, profile = await mkdtemp(join(tmpdir(), 'drive-'))
   const chrome = spawn(process.env.CHROME, ['--headless=new', '--disable-gpu', '--mute-audio', '--no-first-run', '--force-color-profile=srgb', '--remote-debugging-port=0', `--window-size=${width},${height}`, `--user-data-dir=${profile}`, ...args, 'about:blank'], { stdio: 'ignore' })
@@ -19,6 +19,7 @@ export async function drive({ width = 1440, height = 900, scale = 1, mobile = fa
   const send = (method, params = {}) => new Promise((ok, no) => { open.set(++id, { ok, no }); ws.send(JSON.stringify({ id, method, params })) })
   on.set('Runtime.exceptionThrown', (p) => logs.push(`exception: ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`)); on.set('Log.entryAdded', (p) => { if (p.entry.level === 'error') logs.push(`${p.entry.text} ${p.entry.url ?? ''}`) }); on.set('Runtime.consoleAPICalled', (p) => { if (p.type === 'error') logs.push(p.args.map((a) => a.value ?? a.description).join(' ')) }); on.set('Network.requestWillBeSent', (p) => requests.push({ method: p.request.method, url: p.request.url }))
   for (const d of ['Page', 'Runtime', 'Log', 'Network', 'DOM', 'Accessibility']) await send(`${d}.enable`)
+  if (inject) await send('Page.addScriptToEvaluateOnNewDocument', { source: inject })
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true })
   const page = {
     send, on, logs, requests, wait, site,

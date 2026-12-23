@@ -77,3 +77,33 @@ test('the example opens finished, from a recording, and says so; running it live
   await r.studio.again(r.line(0).id); assert.equal(r.line(0).take.verdict, 'none'); assert.equal(r.calls.spoken.length, 0, 'the recorded second take is used')
   r.studio.agree(); await r.studio.runLive(); assert.equal(r.s.recorded, null); assert.deepEqual(r.calls.spoken, ['People now write.', 'Fine.'])
 })
+const later = () => { let ok, no; const p = new Promise((a, b) => { ok = a; no = b }); return { p, ok, no } }
+const tick = () => new Promise((r) => setTimeout(r, 5))
+test('a check that finishes after the words were changed does not vouch for the new words', async () => {
+  const r = await drafted(), hold = later(); r.studio.approveAll(); const listen = r.calls; let job
+  const slow = createStudio({ film: { look: async () => ({ seconds: 12 }), signingIn: async () => ({ hz: 10, moves: [...Array(60).fill(8), ...Array(60).fill(8)] }), pieceOf: async () => ({}) }, readClip: async () => [{ text: 'Stop.' }], speak: async (t) => ({ bytes: [], buffer: sound(t), heard: t }), listen: async (b) => { await hold.p; return b.map((x) => x.text) }, mix: async () => {} })
+  await slow.openFile({ name: 'a', size: 1 }); slow.agree(); await slow.read(); slow.approveAll(); job = slow.voiceAll(); await tick(); const id = slow.state.lines[0].id; slow.setText(id, 'Go.'); slow.approve(id); hold.ok(); await job
+  assert.equal(slow.state.lines[0].take, null); assert.ok(!/Go\.[\s\S]*No difference found/.test(slow.sheet().split('2. ')[0])); assert.ok(listen)
+})
+test('a line that is no longer approved is not in the voice, the captions or the sheet', async () => {
+  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.approve(r.line(0).id, false); await r.studio.sound(); assert.equal(r.calls.mixed.parts.length, 1); assert.equal(r.line(0).placed, null); assert.ok(!r.studio.captions('srt').includes('invented')); r.studio.approve(r.line(0).id); assert.ok(r.line(0).placed, 'the checked take is still there when it is approved again')
+})
+test('the film gets the whole checked take', async () => { const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); await r.studio.sound(); for (const p of r.calls.mixed.parts) { assert.equal(p.from, 0); assert.equal(p.to, 2) } })
+test('a late draft never lands on a part that was cut, and never replaces typed words', async () => {
+  const holds = [later(), later()]; let n = 0; const r = await open({ read: () => holds[n++].p }); r.studio.agree(); const job = r.studio.read(); await tick()
+  r.studio.cut(3); r.studio.setText(r.line(0).id, 'My own words.'); const second = r.s.lines.at(-1).id; r.studio.setText(second, 'Typed while waiting.'); holds[0].ok([{ text: 'Too late.' }]); holds[1].ok([{ text: 'Second draft.' }]); await job
+  assert.equal(r.line(0).text, 'My own words.'); assert.equal(r.line(0).draft, null); assert.equal(r.s.lines.at(-1).text, 'Typed while waiting.'); assert.equal(r.s.lines.at(-1).draft, 'Second draft.')
+})
+test('parts the signer typed are not sent to be read', async () => { const r = await open(); r.studio.agree(); r.studio.setText(r.line(0).id, 'Mine.'); await r.studio.read(); assert.equal(r.calls.read, 1); assert.equal(r.line(0).text, 'Mine.') })
+test('of two films opened quickly, only the last one counts; a film that cannot be used leaves the work alone', async () => {
+  const first = later(); let n = 0; const s = createStudio({ film: { look: async (f) => ({ seconds: f.seconds }), signingIn: async (f) => { if (!n++) await first.p; return { hz: 10, moves: Array(f.seconds * 10).fill(8) } } } })
+  const a = s.openFile({ name: 'a', size: 1, seconds: 10 }); await tick(); await s.openFile({ name: 'b', size: 1, seconds: 4 }); first.ok(); await a; assert.equal(s.state.name, 'b'); assert.equal(s.state.lines.at(-1).end, 4); assert.equal(s.state.phase, 'marking')
+  await s.openFile({ name: 'huge', size: 600_000_000 }); assert.equal(s.state.problem, 'film_too_big'); assert.equal(s.state.name, 'b'); assert.equal(s.state.lines.length, 1)
+})
+test('every take has its own number, so a player never keeps an old sound', async () => { const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); const old = r.line(0).take.n; r.studio.setVoice('default-male'); r.studio.approveAll(); await r.studio.voiceAll(); assert.ok(old && r.line(0).take.n && r.line(0).take.n !== old) })
+test('the example arriving late does not push out a film that was opened meanwhile', async () => {
+  const r = rig(), slow = later(), t = { say: 'A.', recorded: 'A.', live: 'A.', audio: 'x' }
+  const job = r.studio.openExample({ name: 'Pencil', voice: 'default-female', seconds: 4, hz: 10, moves: Array(40).fill(8), lines: [{ start: 0, end: 4, draft: 'A.', text: 'A.', take: t }] }, { blob: {}, sound: async () => { await slow.p; return { buffer: sound('') } } })
+  await r.studio.openFile({ name: 'mine.mp4', size: 1 }); slow.ok(); await job; assert.equal(r.s.name, 'mine.mp4'); assert.equal(r.s.source, 'own')
+})
+test('running live needs every line approved, and says so without throwing the recording away', async () => { const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.approve(r.line(0).id, false); await r.studio.runLive(); assert.equal(r.s.problem, 'not_approved'); assert.ok(r.line(1).take) })

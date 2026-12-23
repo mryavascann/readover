@@ -16,12 +16,12 @@ export function units(text) {
   const out = []; let at = 0
   const words = (from, to) => { for (const m of text.slice(from, to).matchAll(/[A-Za-zÀ-ɏ]+(?:\.[A-Za-z](?=\.|\b))*(?:'[A-Za-z]+)?|\d[\d.,]*/g)) { const key = m[0].toLowerCase().replace(/\./g, '').replace(/'s$/, ''); out.push({ kind: 'word', text: m[0], key, sound: soundOf(key), start: from + m.index, end: from + m.index + m[0].length }) } }
   const parts = fractions(text), rest = parts.reduce((t, f) => t.slice(0, f.start) + ' '.repeat(f.text.length) + t.slice(f.end), text)
-  for (const n of [...numbers(rest), ...parts.map((f) => ({ ...f, value: `${f.top}/${f.low}` }))].sort((a, b) => a.start - b.start)) { words(at, n.start); out.push({ kind: 'number', text: n.text.replace(/[,.]+$/, ''), value: n.value, key: String(n.value), sound: '', start: n.start, end: n.end }); at = n.end }
+  for (const n of [...numbers(rest), ...parts.map((f) => ({ ...f, value: `${f.top}/${f.low}` }))].sort((a, b) => a.start - b.start)) { words(at, n.start); out.push({ kind: 'number', text: n.text.replace(/[,.]+$/, ''), value: n.value, unit: n.unit, key: String(n.value), sound: '', start: n.start, end: n.end }); at = n.end }
   words(at, text.length); return out
 }
 
 function same(a, b) {
-  if (a.kind === 'number') return b.kind === 'number' ? a.value === b.value : Boolean(SAME_SOUND[a.value]?.includes(b.key))
+  if (a.kind === 'number') return b.kind === 'number' ? a.value === b.value && a.unit === b.unit : Boolean(SAME_SOUND[a.value]?.includes(b.key))
   if (b.kind === 'number') return Boolean(SAME_SOUND[b.value]?.includes(a.key))
   if (a.key === b.key) return true
   if (NEGATIVE.test(a.key) || NEGATIVE.test(b.key) || a.key.length < 3 || b.key.length < 3) return false
@@ -49,7 +49,7 @@ export const mend = (text) => text.replace(/\b(\d{1,3}(?:,\d{3})*)\. 0(?= [a-z])
   .replace(/\b(one|two|three|four|five|six|seven|eight|nine) 1(\d\d)(?= (?:years?|people|dollars|euros|pounds|percent|miles|kilomet\w+|met\w+|days|members|students)\b)/gi, (_, a, b) => `${DIGITS.indexOf(a.toLowerCase()) + 1}${b}`)
 
 function oneCheck(A, reading) {
-  const text = mend(reading), B = units(text), place = align(A, B), heard = place.map((p) => p >= 0), near = new Array(A.length), by = place.map((p) => B[p])
+  const text = mend(reading), B = units(text), place = align(A, B), heard = place.map((p) => p >= 0), near = new Array(A.length), by = place.map((p) => B[p]), used = new Set(place.map((p) => B[p]))
   for (let i = 0; i < A.length; i++) {
     if (heard[i]) continue
     let j = i; while (j + 1 < A.length && !heard[j + 1]) j++
@@ -60,20 +60,26 @@ function oneCheck(A, reading) {
       const some = missed.slice(a, a + size), x = joined(some), sound = some.some((u) => u.kind === 'number') || /\d/.test(x) ? '' : soundOf(x)
       const found = x.length > 1 && matches(gap, x, sound); if (!found) continue
       for (let t = 0; t < size; t++) heard[i + a + t] = true
+      for (const w of found) used.add(w)
       if (size === 1 && some[0].kind === 'word' && found.length === 1 && found[0].kind === 'word') by[i + a] = found[0]
       break
     }
     i = j
   }
-  const used = new Set(place), as = A.map((u, i) => (by[i] && u.kind === 'word' && by[i].kind === 'word' && (u.key[0] !== by[i].key[0] || alike(u.key, by[i].key) < 0.8) ? by[i].text : null))
-  return { text, heard, near, as, added: B.filter((u, j) => !used.has(j) && NEGATIVE.test(u.key)) }
+  const as = A.map((u, i) => (by[i] && u.kind === 'word' && by[i].kind === 'word' && (u.key[0] !== by[i].key[0] || alike(u.key, by[i].key) < 0.8) ? by[i].text : null))
+  // Words the voice put in on its own. Next to a missed word they are what was said instead of it, so they are not counted twice.
+  const instead = new Set(near.flatMap((gap, i) => (gap && !heard[i] ? gap : [])))
+  return { text, heard, near, as, added: B.filter((u) => !used.has(u) && (NEGATIVE.test(u.key) || (matters(u) && !instead.has(u)))) }
 }
+/** The words in `gap` that say `x`: the same letters if there are any, otherwise the closest sound. */
 function matches(gap, x, sound) {
+  let found = null, best = 0
   for (let b = 0; b < gap.length; b++) for (let size = 1; size <= 7 && b + size <= gap.length; size++) {
-    const y = joined(gap.slice(b, b + size))
-    if (x === y || (x.length > 4 && sound.length > 2 && sound === soundOf(y)) || (x.length > 5 && sound.length > 3 && alike(sound, soundOf(y)) >= 0.75)) return gap.slice(b, b + size)
+    const y = joined(gap.slice(b, b + size)); if (x === y) return gap.slice(b, b + size)
+    const near = sound.length > 2 && x.length > 4 ? alike(sound, soundOf(y)) : 0
+    if ((near === 1 || (near >= 0.75 && x.length > 5 && sound.length > 3)) && near > best) { best = near; found = gap.slice(b, b + size) }
   }
-  return null
+  return found
 }
 const matters = (u) => u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has(u.key)
 
@@ -81,9 +87,9 @@ const matters = (u) => u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has
  * @param {string} approved
  * @param {string[]} readings what each separate check wrote down
  * @returns {{ checks: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null }}
- *   `different`: approved words no check heard, with `instead` = what was heard in their place.
+ *   `different`: approved words no check heard, with `instead` = what was heard in their place; and words every check heard that nobody approved.
  *   `small`: little words no check wrote, and words every check spelled differently.
- *   `said`: the reading closest to the approved line. `other`: a second reading, when it disagrees with the first about a word that matters.
+ *   `said`: the reading closest to the approved line. `other`: a second reading, when the checks do not agree about a word that matters.
  */
 export function compare(approved, readings) {
   const A = units(approved), R = readings.filter((t) => t?.trim()).map((t) => oneCheck(A, t))
@@ -91,18 +97,20 @@ export function compare(approved, readings) {
   const misses = (r) => A.filter((u, i) => matters(u) && !r.heard[i]).length + r.added.length
   const order = [...R].sort((a, b) => misses(a) - misses(b)), best = order[0], different = []
   A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) different.push({ text: u.text, start: u.start, end: u.end, kind: u.kind, instead: (best.near[i] ?? []).map((w) => w.text).join(' ') }) })
-  const addedByAll = R.every((r) => r.added.length) && !different.some((d) => NEGATIVE.test(d.text.toLowerCase()))
-  if (addedByAll) different.push({ text: '', start: approved.length, end: approved.length, kind: 'added', instead: best.added[0].text })
+  const lost = (i) => R.every((r) => !r.heard[i]), extra = (r) => r.added.filter((w) => !(NEGATIVE.test(w.key) && different.some((d) => NEGATIVE.test(d.text.toLowerCase()))))
+  const addedByAll = R.every((r) => extra(r).length)
+  if (addedByAll) { const list = extra(best), from = list[0].start, to = list.at(-1).end; different.push({ text: '', start: approved.length, end: approved.length, kind: 'added', instead: best.text.slice(from, to) }) }
   const marks = new Map()
   A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) for (const w of best.near[i] ?? []) marks.set(w.start, { start: w.start, end: w.end }) })
-  if (addedByAll) for (const w of best.added) marks.set(w.start, { start: w.start, end: w.end })
+  if (addedByAll) for (const w of extra(best)) marks.set(w.start, { start: w.start, end: w.end })
   // Quieter notes: little words no check wrote, and words every check spelled another way (often a name). Shown, but not counted as a different word.
   const small = A.flatMap((u, i) => {
     const at = { text: u.text, start: u.start, end: u.end }
     if (!matters(u) && (u.key.length > 1 || /^[ai]$/.test(u.key)) && R.every((r) => !r.heard[i])) return [{ ...at, instead: (best.near[i] ?? []).map((w) => w.text).join(' ') }]
     return R.every((r) => r.as[i]) ? [{ ...at, instead: best.as[i] }] : []
   })
-  const other = order.slice(1).find((r) => misses(r) > misses(best))
+  const alone = (r) => A.some((u, i) => matters(u) && !r.heard[i] && !lost(i)) || (!addedByAll && extra(r).length > 0)
+  const other = order.length > 1 && order.some(alone) ? order[1] : null
   return { checks: R.length, different, small, said: best.text, saidMarks: [...marks.values()].sort((a, b) => a.start - b.start), other: other?.text ?? null }
 }
 

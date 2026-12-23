@@ -26,7 +26,7 @@ export function createVoiceHandler({
     const wait = await gate.spend(request, 0.05); if (wait) return wait
     try {
       const sound = await speak(text, body.voice)
-      const heard = await run('/audio/transcriptions', sound, { type: 'audio/mpeg', name: 'voice.mp3', body: { model: 'asr.1' }, end: now() + maxWait }).then((d) => d.text?.trim() ?? '').catch((e) => { log('check failed', e.code ?? e.name); return null })
+      const heard = await run('/audio/transcriptions', sound, { type: 'audio/mpeg', name: 'voice.mp3', body: { model: 'asr.1' }, end: now() + maxWait, left: request.signal }).then((d) => d.text?.trim() ?? '').catch((e) => { log('check failed', e.code ?? e.name); return null })
       return reply(200, { audio: Buffer.from(sound).toString('base64'), heard })
     } catch (e) { if (e instanceof Trouble) return refuse(e.status, e.code); log('voice broke', e?.name); return refuse(502, 'unavailable') }
   }

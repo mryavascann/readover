@@ -10,21 +10,27 @@ const inside = (from, to, spans) => spans.map((s) => ({ start: Math.max(from, s.
 
 /**
  * @param {{start:number,end:number,text:string}[]} lines signed lines, in order
- * @param {{from:number,to:number,wait:number}[][]} voices per line: pieces of its audio, each after `wait` seconds of silence; null when the line has no voice
+ * @param {{from:number,to:number,wait:number,pauses?:{start:number,end:number}[]}[][]} voices per line: pieces of its audio, each after `wait` seconds of silence, with the silent stretches inside them; null when the line has no voice
  * @param {{start:number,end:number}[]} [signing] when hands were moving; the lines themselves when unknown
  */
 export function layOut(lines, voices, signing = lines) {
   let free = 0
   const placed = lines.map((line, i) => {
     const pieces = voices[i]; if (!pieces?.length) return { ...line, voice: null, quiet: [], late: 0, pace: 0 }
-    const start = Math.max(line.start, free); let at = start
+    const start = Math.max(line.start, free, pieces[0].from); let at = start // room for the silence the file opens with
     const parts = pieces.map((p) => { at += p.wait ?? 0; const part = { at: round(at), from: p.from, to: p.to }; at += p.to - p.from; return part })
     free = at + GAP
     const spoken = pieces.reduce((n, p) => n + p.to - p.from, 0)
     return { ...line, voice: { start: round(start), end: round(at), parts }, late: round(start - line.start), pace: Math.round(wordCount(line.text) / spoken * 60) }
   })
-  const spoken = placed.flatMap((p) => p.voice?.parts.map((v) => ({ start: v.at, end: v.at + v.to - v.from })) ?? [])
+  const spoken = placed.flatMap((p, i) => p.voice?.parts.flatMap((v, k) => sounding(v, voices[i][k].pauses ?? [])) ?? [])
   return placed.map((p) => (p.voice ? { ...p, quiet: quietIn(p, spoken, signing) } : p))
+}
+/** One placed piece without the silent stretches inside it. */
+function sounding({ at, from, to }, pauses) {
+  const out = []; let last = from
+  for (const p of [...pauses.filter((p) => p.end > from && p.start < to), { start: to, end: to }]) { if (p.start > last) out.push({ start: at + last - from, end: at + p.start - from }); last = Math.max(last, p.end) }
+  return out
 }
 function quietIn(line, spoken, signing) {
   const out = []; let at = line.start
@@ -65,7 +71,9 @@ export function audible(samples, rate, { pad = 0.05, step = 0.01 } = {}) {
 }
 /** A voiced line as pieces for `layOut`. `sound`: { from, to, pauses } inside its file; `room`: seconds of signing it belongs to. */
 export function piecesOf(sound, room, wide) {
-  const whole = [{ from: sound.from, to: sound.to, wait: 0 }]; if (!wide) return whole
-  const inner = sound.pauses.filter((p) => p.start > sound.from && p.end < sound.to).map((p) => ({ start: p.start - sound.from, end: p.end - sound.from }))
-  return spread(sound.to - sound.from, room, inner)?.map((p) => ({ ...p, from: round(p.from + sound.from), to: round(p.to + sound.from) })) ?? whole
+  const pauses = sound.pauses.filter((p) => p.start > sound.from && p.end < sound.to), whole = [{ from: sound.from, to: sound.to, wait: 0, ...(pauses.length && { pauses }) }]; if (!wide) return whole
+  const inner = pauses.map((p) => ({ start: p.start - sound.from, end: p.end - sound.from }))
+  return spread(sound.to - sound.from, room, inner)?.map((p) => ({ ...p, from: round(p.from + sound.from), to: round(p.to + sound.from), pauses })) ?? whole
 }
+/** The same placed pieces, now with the very start and end of the file: what goes into the film is the whole sound that was checked. */
+export const wholeTake = (parts, seconds) => parts.map((p, i) => ({ at: i ? p.at : round(p.at - p.from), from: i ? p.from : 0, to: i === parts.length - 1 ? seconds : p.to }))

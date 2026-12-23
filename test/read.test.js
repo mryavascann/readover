@@ -54,3 +54,20 @@ test('one visitor can have only so many seconds of film read per day; the file i
   const r = rig({ config: { perVisitorSeconds: 20 } }); assert.equal((await r.call()).status, 200); assert.equal((await r.call()).status, 200); const res = await r.call(); assert.equal(res.status, 429); assert.equal((await res.json()).code, 'rate_limited'); assert.equal(r.did('POST', '/sign/translations').length, 2); assert.equal(r.did('DELETE', '/files/file_1').length, 3)
   assert.equal((await r.call({ headers: { 'x-forwarded-for': '8.8.8.8' } })).status, 200)
 })
+test('no paid work starts after the time is up', async () => {
+  const h = rig({ config: { maxWait: -1 } }); const res = await h.call(); assert.equal(res.status, 504); assert.equal(h.did('POST', '/sign/translations').length, 0); assert.equal(h.did('DELETE', '/files/file_1').length, 1)
+})
+test('an upload that took all the time, or a visitor who left, starts no paid reading', async () => {
+  for (const [name, change, code] of [['late', (r) => { r.jump = 241_000 }, 504], ['left', (r) => { r.leave.abort() }, 499]]) {
+    let now = Date.UTC(2027, 0, 2, 12); const r = { leave: new AbortController(), jump: 0 }, sent = []
+    const handler = createReadHandler({ apiKey: KEY, now: () => now, sleep: async (ms) => { now += ms }, log: () => {}, fetch: async (url, init = {}) => {
+      const path = String(url).replace('https://api.sign-speak.com/v1', ''); sent.push(`${init.method} ${path}`)
+      if (path.startsWith('/usage')) return Response.json({ data: [], quota: { input_seconds: { limit_seconds: 36000, used_seconds: 0 } } })
+      if (init.method === 'DELETE') return new Response(null, { status: 204 })
+      if (path === '/files') { change(r); now += r.jump; return Response.json({ id: 'file_1', status: 'ready', duration_sec: 9 }, { status: 201 }) }
+      return Response.json({ id: 'trn_1', status: 'completed', segments: [] })
+    } })
+    const res = await handler(new Request(`${SITE}/api/read`, { method: 'POST', signal: r.leave.signal, headers: { origin: SITE, 'content-type': 'video/mp4', 'x-agreed': 'yes' }, body: new Uint8Array(2000).fill(1) }))
+    assert.equal(res.status, code, name); assert.ok(!sent.includes('POST /sign/translations'), name); assert.ok(sent.includes('DELETE /files/file_1'), name)
+  }
+})

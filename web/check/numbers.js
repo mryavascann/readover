@@ -4,7 +4,7 @@ const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy:
 const SCALE = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 }
 const ORDINAL = { fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20, thirtieth: 30 }
 const ORDINAL_TAIL = { first: 1, second: 2, third: 3, ...ORDINAL } // only inside "twenty first"
-const MONEY = { dollar: 'USD', dollars: 'USD', buck: 'USD', bucks: 'USD', euro: 'EUR', euros: 'EUR', pound: 'GBP', pounds: 'GBP', percent: '%', '%': '%', cents: 'cent' }
+const MONEY = { dollar: 'USD', dollars: 'USD', buck: 'USD', bucks: 'USD', euro: 'EUR', euros: 'EUR', pound: 'GBP', pounds: 'GBP', lb: 'GBP', lbs: 'GBP', percent: '%', '%': '%', cents: 'cent' }
 const SIGN = { $: 'USD', '€': 'EUR', '£': 'GBP' }
 
 const PARTS = { half: 2, halves: 2, third: 3, thirds: 3, quarter: 4, quarters: 4, fourth: 4, fourths: 4, fifth: 5, fifths: 5, sixth: 6, sixths: 6, seventh: 7, sevenths: 7, eighth: 8, eighths: 8, ninth: 9, ninths: 9, tenth: 10, tenths: 10 }

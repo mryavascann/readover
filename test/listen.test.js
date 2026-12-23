@@ -14,3 +14,15 @@ test('waits for the tail of the last line, not just its first phrase', () => {
   const s = [{ start: 1.9, end: 4.4, text: 'One.' }, { start: 5.9, end: 10.3, text: 'Two.' }, { start: 11.9, end: 12.5, text: 'Three' }]
   assert.equal(reachedEnd(s, plan), false); assert.equal(reachedEnd([...s, { start: 12.6, end: 13.3, text: 'and more.' }], plan), true); assert.equal(reachedEnd([], plan), false)
 })
+import { listen } from '../web/check/listen.js'
+test('a sound system that never wakes up can be stopped, and gives up on its own; everything is closed', async () => {
+  const keep = { AudioContext: globalThis.AudioContext, RTCPeerConnection: globalThis.RTCPeerConnection, fetch: globalThis.fetch }, closed = []
+  globalThis.AudioContext = class { createMediaStreamDestination() { return { stream: { getAudioTracks: () => [] } } } resume() { return new Promise(() => {}) } async close() { closed.push('sound') } }
+  globalThis.RTCPeerConnection = class { createDataChannel() { return {} } close() { closed.push('call') } }
+  globalThis.fetch = async () => Response.json({ secret: 's', iceServers: [] })
+  try {
+    const stop = new AbortController(), job = listen([{ duration: 1 }], { signal: stop.signal }); setTimeout(() => stop.abort(), 20)
+    await assert.rejects(job, { code: 'stopped' }); assert.deepEqual(closed.sort(), ['call', 'sound'])
+    await assert.rejects(listen([{ duration: 1 }], { patience: 30 }), { code: 'no_second_check' }); assert.equal(closed.length, 4)
+  } finally { Object.assign(globalThis, keep) }
+})

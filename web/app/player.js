@@ -1,11 +1,11 @@
 /** Plays the film with the voice laid under it. Nothing plays until someone presses play. */
 export function createPlayer(video, studio, onTime = () => {}) {
   let audio, node = null, voiceOn = true, stopAt = null, made = null, key = '', frame = 0
-  const signature = (s) => s.lines.map((l) => l.placed?.voice?.parts.map((p) => `${p.at}:${p.from}:${p.to}`).join() + (l.take?.recorded ?? '')).join('|')
+  const signature = (s) => s.lines.map((l) => l.placed?.voice?.parts.map((p) => `${p.at}:${p.from}:${p.to}`).join() + `#${l.placed ? l.take.n : ''}`).join('|')
 
   /** The whole voice as one sound, rebuilt only when a line or its place changed. */
   async function voice() {
-    const now = signature(studio.state); if (now !== key) { key = now; made = studio.state.lines.some((l) => l.placed?.voice) ? await studio.sound() : null }
+    const now = signature(studio.state); if (now !== key) { made = studio.state.lines.some((l) => l.placed?.voice) ? await studio.sound() : null; key = now }
     return made
   }
   const silence = () => { try { node?.stop() } catch {} node = null }

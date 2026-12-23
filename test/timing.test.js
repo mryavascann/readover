@@ -30,13 +30,22 @@ test('spreading grows the pauses only as far as sounds natural', () => {
   assert.deepEqual(spread(4, 6, [{ start: 1.9, end: 2.1 }]), [{ from: 0, to: 2, wait: 0 }, { from: 2, to: 4, wait: 1.5 }])
   assert.equal(spread(4, 6, []), null); assert.equal(spread(4, 4.1, [{ start: 2, end: 2.2 }]), null)
 })
-import { audible, piecesOf } from '../web/check/timing.js'
+import { audible, piecesOf, wholeTake } from '../web/check/timing.js'
 test('silence around the spoken words does not count as voice', () => {
   const rate = 1000, s = new Float32Array(3000); for (let i = 500; i < 2200; i++) s[i] = Math.sin(i / 3) * 0.3
   const a = audible(s, rate); assert.ok(Math.abs(a.from - 0.45) < 0.03 && Math.abs(a.to - 2.25) < 0.03, JSON.stringify(a)); assert.deepEqual(audible(new Float32Array(1000), rate), { from: 0, to: 1 })
 })
 test('a line is played as one piece, or spread over its pauses when asked', () => {
   const v = { from: 0.05, to: 3.05, pauses: [{ start: 1, end: 1.2 }, { start: 2, end: 2.2 }] }
-  assert.deepEqual(piecesOf(v, 6, false), [{ from: 0.05, to: 3.05, wait: 0 }]); const p = piecesOf(v, 6, true); assert.equal(p.length, 3); assert.equal(p[0].from, 0.05); assert.equal(p.at(-1).to, 3.05); assert.ok(p[1].wait > 1)
+  assert.deepEqual(piecesOf(v, 6, false), [{ from: 0.05, to: 3.05, wait: 0, pauses: v.pauses }], 'its silent stretches come along, so they can be counted as quiet'); const p = piecesOf(v, 6, true); assert.equal(p.length, 3); assert.equal(p[0].from, 0.05); assert.equal(p.at(-1).to, 3.05); assert.ok(p[1].wait > 1)
   assert.deepEqual(piecesOf({ from: 0, to: 3, pauses: [] }, 6, true), [{ from: 0, to: 3, wait: 0 }])
+})
+test('nothing of the checked voice is cut off: the whole file is played, however faint it starts', () => {
+  const [p] = layOut([{ start: 5, end: 9, text: 'a' }], [[{ from: 0.4, to: 2, wait: 0 }]]); assert.equal(p.voice.start, 5); const whole = wholeTake(p.voice.parts, 2.3); assert.deepEqual(whole, [{ at: 4.6, from: 0, to: 2.3 }])
+  const [q] = layOut([{ start: 0.1, end: 9, text: 'a' }], [[{ from: 0.4, to: 2, wait: 0 }]]); assert.equal(q.voice.start, 0.4, 'a line at the very start waits for its own lead-in'); assert.equal(wholeTake(q.voice.parts, 2)[0].at, 0)
+  const two = wholeTake([{ at: 5, from: 0.4, to: 1 }, { at: 7, from: 1, to: 2 }], 2.3); assert.deepEqual(two, [{ at: 4.6, from: 0, to: 1 }, { at: 7, from: 1, to: 2.3 }])
+})
+test('a long silence inside the voice counts as quiet, also when spreading made it longer', () => {
+  const sound = { from: 0, to: 3, pauses: [{ start: 0.5, end: 2.5 }] }, line = [{ start: 0, end: 4.5, text: 'a b' }]
+  assert.deepEqual(layOut(line, [piecesOf(sound, 4.5, false)])[0].quiet, [{ start: 0.5, end: 2.5 }]); const [w] = layOut(line, [piecesOf(sound, 4.5, true)]); assert.equal(w.quiet.length, 1); assert.ok(w.quiet[0].end - w.quiet[0].start >= 3.4)
 })

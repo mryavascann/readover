@@ -5,6 +5,11 @@
 const API = 'https://api.sign-speak.com'
 const fail = (code) => Object.assign(new Error(code), { code })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+/** Waits for `p`, but not after a stop and not longer than `ms`. */
+const within = (p, ms, signal) => new Promise((ok, no) => {
+  const stop = () => no(fail('stopped')), clock = setTimeout(() => no(fail('no_second_check')), ms); if (signal?.aborted) stop(); signal?.addEventListener('abort', stop, { once: true })
+  Promise.resolve(p).then(ok, no).finally(() => { clearTimeout(clock); signal?.removeEventListener('abort', stop) })
+})
 const LEAD = 0.5, GAP = 1.5 // seconds of silence before the first line and between two lines
 
 /**
@@ -27,9 +32,9 @@ export const reachedEnd = (segments, plan) => segments.length > 0 && Math.max(..
 
 /**
  * @param {AudioBuffer[]} sounds one per line, in order
- * @param {{ headers?: object, onLine?: (index:number) => void, signal?: AbortSignal }} [options]
+ * @param {{ headers?: object, onLine?: (index:number) => void, signal?: AbortSignal, patience?: number }} [options] `patience`: the longest any one step of the connection may take, in ms
  */
-export async function listen(sounds, { headers = {}, onLine = () => {}, signal } = {}) {
+export async function listen(sounds, { headers = {}, onLine = () => {}, signal, patience = 25_000 } = {}) {
   if (!sounds.length) return []
   const minted = await fetch('/api/session', { method: 'POST', headers, signal }).catch(() => { throw fail('network') }), ticket = await minted.json().catch(() => ({}))
   if (!minted.ok) throw fail(ticket.code ?? 'network')
@@ -39,7 +44,7 @@ export async function listen(sounds, { headers = {}, onLine = () => {}, signal }
   let url = null, broke = null
   const alive = () => { if (signal?.aborted) throw fail('stopped'); if (broke) throw fail(broke) }
   try {
-    await audio.resume()
+    await within(audio.resume(), patience, signal)
     const ready = new Promise((resolve) => { channel.onmessage = (e) => {
       const m = JSON.parse(e.data)
       if (m.type === 'session.admitted') resolve()
@@ -48,23 +53,24 @@ export async function listen(sounds, { headers = {}, onLine = () => {}, signal }
     } })
     call.onconnectionstatechange = () => { if (call.connectionState === 'failed') broke = 'network' }
     out.stream.getAudioTracks().forEach((t) => call.addTrack(t, out.stream))
-    await call.setLocalDescription(await call.createOffer())
+    await within(call.createOffer().then((offer) => call.setLocalDescription(offer)), patience, signal)
     await Promise.race([new Promise((r) => { call.onicegatheringstatechange = () => call.iceGatheringState === 'complete' && r() }), wait(2500)])
-    const answer = await fetch(`${API}/v1/realtime/calls`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/sdp' }, body: call.localDescription.sdp, signal }).catch(() => { throw fail('network') })
+    const answer = await within(fetch(`${API}/v1/realtime/calls`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/sdp' }, body: call.localDescription.sdp, signal }).catch(() => { throw fail('network') }), patience, signal)
     if (answer.status !== 201) throw fail((await answer.json().catch(() => ({})))?.error?.code ?? 'network')
     url = new URL(answer.headers.get('Location'), API)
-    await call.setRemoteDescription({ type: 'answer', sdp: await answer.text() })
-    const limit = Date.now() + 25_000; let admitted = false; ready.then(() => { admitted = true })
+    await within(answer.text().then((sdp) => call.setRemoteDescription({ type: 'answer', sdp })), patience, signal)
+    const limit = Date.now() + patience; let admitted = false; ready.then(() => { admitted = true })
     while (!admitted) { alive(); if (Date.now() > limit) throw fail('no_second_check'); await wait(50) }
 
     const zero = audio.currentTime; let at = LEAD
     const plan = sounds.map((b) => { const s = audio.createBufferSource(); s.buffer = b; s.connect(out); s.start(zero + at); const p = { start: at, end: at + b.duration }; at = p.end + GAP; return p })
-    let playing = -1; const last = plan.at(-1).end
+    let playing = -1; const last = plan.at(-1).end, latest = Date.now() + (last + 20) * 1000 // by the clock on the wall, in case the sound clock stands still
     for (;;) {
       alive(); const t = audio.currentTime - zero, now = plan.findLastIndex((p) => t >= p.start)
       if (now !== playing) { playing = now; onLine(now) }
       if (t > last + 0.8 && reachedEnd(segments, plan)) { await wait(300); break }
       if (t > last + 7) break
+      if (Date.now() > latest) throw fail('no_second_check')
       await wait(100)
     }
     return shareOut(segments, plan)
