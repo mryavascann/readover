@@ -54,7 +54,7 @@ For live use, put your own key in a file named `.env`:
 SIGN_SPEAK_API_KEY=your-key
 ```
 
-Three more test files open a real browser: the page itself, one signer's whole visit, and a visit with only a keyboard, with what a screen reader is told, with large text and in a small window. They need Chrome's path and Node 22:
+Four more test files open a real browser: the page itself, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, and the bad paths: a refused voice, a check that did not run, a lost connection. They need Chrome's path and Node 22:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
