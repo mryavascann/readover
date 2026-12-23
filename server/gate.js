@@ -1,5 +1,5 @@
 /** What every route that spends credit checks first: right site, still open, not too often, enough left for everyone else. */
-export const API = 'https://api.sign-speak.com/v1'
+import { API } from './signspeak.js'
 
 export function createGate({ apiKey, open = true, fetch, now, log, allowedOrigins = [], perVisitor, windowSeconds = 3600, reserveSeconds = 1800 }) {
   const visits = new Map() // visitor → recent times; lives as long as the instance
@@ -33,6 +33,8 @@ export function createGate({ apiKey, open = true, fetch, now, log, allowedOrigin
       if (!origin || (origin !== new URL(request.url).origin && !allowedOrigins.includes(origin))) return refuse(403, 'wrong_site')
       if (!open || !apiKey) return refuse(503, 'closed')
     },
+    /** Sign-Speak's terms and privacy policy come first; the page sends this only after the visitor ticked the box. */
+    agreed(request) { if (request.headers.get('x-agreed') !== 'yes') return refuse(403, 'not_agreed') },
     /** Counts this visit, then looks at what the account has left. */
     async spend(request) {
       const wait = overLimit((request.headers.get('x-forwarded-for') ?? 'local').split(',')[0].trim())

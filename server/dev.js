@@ -5,17 +5,18 @@ import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSessionHandler } from './session.js'
 import { createReadHandler } from './read.js'
+import { createVoiceHandler } from './voice.js'
 
 const root = fileURLToPath(new URL('../web/', import.meta.url))
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.vtt': 'text/vtt', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.vtt': 'text/vtt', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8' }
 
-export async function createDevServer({ handler = createSessionHandler({ apiKey: process.env.SIGN_SPEAK_API_KEY }), read = createReadHandler({ apiKey: process.env.SIGN_SPEAK_API_KEY }), extra = {} } = {}) {
+export async function createDevServer({ handler = createSessionHandler({ apiKey: process.env.SIGN_SPEAK_API_KEY }), read = createReadHandler({ apiKey: process.env.SIGN_SPEAK_API_KEY }), voice = createVoiceHandler({ apiKey: process.env.SIGN_SPEAK_API_KEY }), extra = {} } = {}) {
   const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'))
   const headers = Object.fromEntries(config.headers[0].headers.map((h) => [h.key, h.value]))
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host}`)
-      const route = { '/api/session': handler, '/api/read': read }[url.pathname]
+      const route = { '/api/session': handler, '/api/read': read, '/api/voice': voice }[url.pathname]
       if (route) {
         const parts = []; for await (const c of req) parts.push(c)
         const answer = await route(new Request(url, { method: req.method, headers: req.headers, ...(req.method === 'POST' && { body: Buffer.concat(parts) }) }))

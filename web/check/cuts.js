@@ -4,7 +4,7 @@
  */
 const middle3 = (list, i) => [list[Math.max(0, i - 1)], list[i], list[Math.min(list.length - 1, i + 1)]].sort((a, b) => a - b)[1]
 
-/** `values`: motion percent per frame (see `motion` in live/pause.js). Returns [{ start, end }] in seconds. */
+/** `values`: motion percent per frame (see `motion`). Returns [{ start, end }] in seconds. */
 export function signingSpans(values, hz, { floor = 0.6, factor = 1.6, rest = 0.6, shortest = 0.8, longest = 24, edge = 0.3 } = {}) {
   if (!values.length) return []
   const m = values.map((_, i) => middle3(values, i)), total = values.length / hz
@@ -29,4 +29,11 @@ export function signingSpans(values, hz, { floor = 0.6, factor = 1.6, rest = 0.6
     for (let i = near; i <= far; i++) { let sum = 0; for (let k = -w; k <= w; k++) sum += m[Math.min(m.length - 1, i + k)]; if (sum < low) { low = sum; best = i } }
     return [{ ...r, to: best }, ...split({ from: best, to: r.to, joined: true })]
   }
+}
+
+/** Share of pixels (0–100) that changed between two frames. `step` is bytes per pixel: 4 for canvas RGBA. */
+export function motion(before, after, step = 4, threshold = 12) {
+  let all = 0, changed = 0
+  for (let i = 0; i < after.length; i += step) { all++; if (Math.abs(after[i] - before[i]) > threshold) changed++ }
+  return (100 * changed) / all
 }

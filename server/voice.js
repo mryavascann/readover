@@ -1,0 +1,33 @@
+/**
+ * Voices one approved line and has a separate speech-to-text job write down what the voice said.
+ * Both happen here, so this route can only ever transcribe sound it made itself. The check is never told what the line should say.
+ */
+import { createGate } from './gate.js'
+import { createClient, Trouble } from './signspeak.js'
+
+const VOICES = ['default-female', 'default-male']
+
+export function createVoiceHandler({
+  apiKey, open = true, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.error,
+  allowedOrigins, perVisitor = 80, windowSeconds, reserveSeconds, longest = 600, maxWait = 40_000,
+}) {
+  const gate = createGate({ apiKey, open, fetch, now, log, allowedOrigins, perVisitor, windowSeconds, reserveSeconds }), { reply, refuse } = gate
+  const { ask, run } = createClient({ apiKey, fetch, now, sleep, log })
+
+  async function speak(input, voice) {
+    for (let i = 0; ; i++) try { return await ask('POST', '/audio/speech', { json: { model: 'tts.1', input, voice }, raw: true }) } catch (e) { if (e.code !== 'busy' || i === 3) throw e; await sleep(600 * 2 ** i) }
+  }
+  return async function handle(request) {
+    const no = gate.door(request) ?? gate.agreed(request); if (no) return no
+    const raw = await request.text(); if (raw.length > 8192) return refuse(413, 'too_large')
+    let body; try { body = JSON.parse(raw) } catch { return refuse(400, 'bad_request') }
+    const text = typeof body?.text === 'string' ? body.text.replace(/\s+/g, ' ').trim() : ''
+    if (!text || !VOICES.includes(body.voice)) return refuse(400, 'bad_request'); if (text.length > longest) return refuse(413, 'too_large')
+    const wait = await gate.spend(request); if (wait) return wait
+    try {
+      const sound = await speak(text, body.voice)
+      const heard = await run('/audio/transcriptions', sound, { type: 'audio/mpeg', name: 'voice.mp3', body: { model: 'asr.1' }, end: now() + maxWait }).then((d) => d.text?.trim() ?? '').catch((e) => { log('check failed', e.code ?? e.name); return null })
+      return reply(200, { audio: Buffer.from(sound).toString('base64'), heard })
+    } catch (e) { if (e instanceof Trouble) return refuse(e.status, e.code); log('voice broke', e?.name); return refuse(502, 'unavailable') }
+  }
+}

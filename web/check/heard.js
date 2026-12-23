@@ -1,0 +1,97 @@
+/**
+ * Compares the English someone approved with what speech-to-text wrote down from the voice.
+ * A word is marked only when none of the separate checks heard it: a single check often mishears a name that was said correctly.
+ */
+import { numbers } from './numbers.js'
+import { soundOf, alike } from './sounds.js'
+
+const SMALL = new Set('a an the of and or for to in on at by with from as is was were be been are am has have had do does did will would can could should may might must that this these those there here it its he she they them his her their we our you your i my me us so then than but if when while who whom whose which what where how about into onto over under also just very s t re ve ll d m'.split(' '))
+const NEGATIVE = /^(?:not|no|none|nobody|nothing|nowhere|never|neither|nor|without|cannot|.*n't)$/
+const SPOKEN = { mph: 'miles per hour', kph: 'kilometers per hour', 'km/h': 'kilometers per hour', mm: 'millimeters', cm: 'centimeters', km: 'kilometers', kg: 'kilograms', ft: 'feet', sq: 'square', mi: 'miles', lb: 'pounds', lbs: 'pounds', am: 'am', pm: 'pm', st: 'saint', mt: 'mount', dr: 'doctor', mr: 'mister', mrs: 'missus', jr: 'junior', sr: 'senior', vs: 'versus', etc: 'et cetera', usd: 'dollars', '%': 'percent', '&': 'and' }
+const SAME_SOUND = { 1: ['won'], 2: ['to', 'too'], 4: ['for'], 8: ['ate'] }
+
+/** The words and numbers of a sentence, in order, with where they stand. */
+export function units(text) {
+  text = text.replace(/[’‘]/g, "'").replace(/(\d):00\b/g, '$1   ')
+  const out = []; let at = 0
+  const words = (from, to) => { for (const m of text.slice(from, to).matchAll(/[A-Za-zÀ-ɏ]+(?:\.[A-Za-z](?=\.|\b))*(?:'[A-Za-z]+)?|\d[\d.,]*/g)) { const key = m[0].toLowerCase().replace(/\./g, '').replace(/'s$/, ''); out.push({ kind: 'word', text: m[0], key, sound: soundOf(key), start: from + m.index, end: from + m.index + m[0].length }) } }
+  for (const n of numbers(text)) { words(at, n.start); out.push({ kind: 'number', text: n.text.replace(/[,.]+$/, ''), value: n.value, key: String(n.value), sound: '', start: n.start, end: n.end }); at = n.end }
+  words(at, text.length); return out
+}
+
+function same(a, b) {
+  if (a.kind === 'number') return b.kind === 'number' ? a.value === b.value : Boolean(SAME_SOUND[a.value]?.includes(b.key))
+  if (b.kind === 'number') return Boolean(SAME_SOUND[b.value]?.includes(a.key))
+  if (a.key === b.key) return true
+  if (NEGATIVE.test(a.key) || NEGATIVE.test(b.key) || a.key.length < 3 || b.key.length < 3) return false
+  return a.sound.length > 1 && b.sound.length > 1 && (a.sound === b.sound || alike(a.sound, b.sound) >= 0.75 || (a.key[0] === b.key[0] && alike(a.key, b.key) >= 0.7))
+}
+
+/** Best match that keeps the order; result[i] is a place in B, or -1. */
+function align(A, B) {
+  const n = A.length, m = B.length, score = Array.from({ length: n + 1 }, () => new Float32Array(m + 1)), step = Array.from({ length: n + 1 }, () => new Uint8Array(m + 1))
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+    const worth = same(A[i - 1], B[j - 1]) ? (A[i - 1].kind === 'number' ? 3 : SMALL.has(A[i - 1].key) ? 1 : 2) : -Infinity
+    const pair = score[i - 1][j - 1] + worth, up = score[i - 1][j], left = score[i][j - 1], best = Math.max(pair, up, left)
+    score[i][j] = best; step[i][j] = best === pair ? 1 : best === up ? 2 : 3
+  }
+  const place = new Array(n).fill(-1); let i = n, j = m
+  while (i && j) { if (step[i][j] === 1) { place[i - 1] = j - 1; i--; j-- } else if (step[i][j] === 2) i--; else j-- }
+  return place
+}
+
+const joined = (list) => list.map((u) => (u.kind === 'number' ? u.text : (SPOKEN[u.key] ?? u.key)).toLowerCase().replace(/(?<!\d)\.|\.(?!\d)|[^a-z0-9.]/g, '')).join('')
+const DIGITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+/** Live speech-to-text can break a number where a phrase ends: "14. 7 billion" is 14.7 billion. */
+export const mend = (text) => text.replace(/\b(\d{1,3}(?:,\d{3})*)\. 0(?= [a-z])/g, '$1').replace(/\b(\d{1,3})\. (\d{1,2})(?= (?:thousand|million|billion|trillion|percent|%))/g, '$1.$2')
+  .replace(/\b(one|two|three|four|five|six|seven|eight|nine) 1(\d\d)(?= (?:years?|people|dollars|euros|pounds|percent|miles|kilomet\w+|met\w+|days|members|students)\b)/gi, (_, a, b) => `${DIGITS.indexOf(a.toLowerCase()) + 1}${b}`)
+
+function oneCheck(A, reading) {
+  const text = mend(reading), B = units(text), place = align(A, B), heard = place.map((p) => p >= 0), near = new Array(A.length)
+  for (let i = 0; i < A.length; i++) {
+    if (heard[i]) continue
+    let j = i; while (j + 1 < A.length && !heard[j + 1]) j++
+    const gap = B.slice(i ? place[i - 1] + 1 : 0, j + 1 < A.length ? place[j + 1] : B.length), missed = A.slice(i, j + 1)
+    for (let t = i; t <= j; t++) near[t] = gap
+    // The same thing written apart or together: "inkjet" and "ink jet", "mph" and "miles per hour".
+    for (let a = 0; a < missed.length; a++) for (let size = Math.min(4, missed.length - a); size > 0; size--) {
+      const some = missed.slice(a, a + size), x = joined(some), sound = some.some((u) => u.kind === 'number') || /\d/.test(x) ? '' : soundOf(x)
+      if (x.length < 2 || !matches(gap, x, sound)) continue
+      for (let t = 0; t < size; t++) heard[i + a + t] = true
+      break
+    }
+    i = j
+  }
+  const used = new Set(place)
+  return { text, heard, near, added: B.filter((u, j) => !used.has(j) && NEGATIVE.test(u.key)) }
+}
+function matches(gap, x, sound) {
+  for (let b = 0; b < gap.length; b++) for (let size = 1; size <= 7 && b + size <= gap.length; size++) {
+    const y = joined(gap.slice(b, b + size))
+    if (x === y || (x.length > 4 && sound.length > 2 && sound === soundOf(y)) || (x.length > 5 && sound.length > 3 && alike(sound, soundOf(y)) >= 0.75)) return true
+  }
+  return false
+}
+const matters = (u) => u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has(u.key)
+
+/**
+ * @param {string} approved
+ * @param {string[]} readings what each separate check wrote down
+ * @returns {{ checks: number, different: object[], said: string, saidMarks: object[], other: string|null }}
+ *   `different`: approved words no check heard, with `instead` = what was heard in their place.
+ *   `said`: the reading closest to the approved line. `other`: a second reading, when it disagrees with the first about a word that matters.
+ */
+export function compare(approved, readings) {
+  const A = units(approved), R = readings.filter((t) => t?.trim()).map((t) => oneCheck(A, t))
+  if (!R.length) return { checks: 0, different: [], said: '', saidMarks: [], other: null }
+  const misses = (r) => A.filter((u, i) => matters(u) && !r.heard[i]).length + r.added.length
+  const order = [...R].sort((a, b) => misses(a) - misses(b)), best = order[0], different = []
+  A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) different.push({ text: u.text, start: u.start, end: u.end, kind: u.kind, instead: (best.near[i] ?? []).map((w) => w.text).join(' ') }) })
+  const addedByAll = R.every((r) => r.added.length) && !different.some((d) => NEGATIVE.test(d.text.toLowerCase()))
+  if (addedByAll) different.push({ text: '', start: approved.length, end: approved.length, kind: 'added', instead: best.added[0].text })
+  const marks = new Map()
+  A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) for (const w of best.near[i] ?? []) marks.set(w.start, { start: w.start, end: w.end }) })
+  if (addedByAll) for (const w of best.added) marks.set(w.start, { start: w.start, end: w.end })
+  const other = order.slice(1).find((r) => misses(r) > misses(best))
+  return { checks: R.length, different, said: best.text, saidMarks: [...marks.values()].sort((a, b) => a.start - b.start), other: other?.text ?? null }
+}

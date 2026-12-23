@@ -1,0 +1,85 @@
+/** Finds the numbers in an English sentence and what they are worth: "ten million" = "10 million", "twenty sixteen" = 2016. */
+const ONES = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 }
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }
+const SCALE = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 }
+const ORDINAL = { fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20, thirtieth: 30 }
+const ORDINAL_TAIL = { first: 1, second: 2, third: 3, ...ORDINAL } // only inside "twenty first"
+const MONEY = { dollar: 'USD', dollars: 'USD', buck: 'USD', bucks: 'USD', euro: 'EUR', euros: 'EUR', pound: 'GBP', pounds: 'GBP', percent: '%', '%': '%', cents: 'cent' }
+const SIGN = { $: 'USD', '€': 'EUR', '£': 'GBP' }
+
+function split(text) {
+  const out = [], pattern = /(?<figure>(?:(?:US|A|C)?[$€£])?\d[\d,]*(?:\.\d+)?)(?<tail>%|st\b|nd\b|rd\b|th\b|s\b)?|(?<word>[A-Za-z]+(?:'[a-z]+)?)|(?<mark>%|[^\sA-Za-z0-9])/g
+  for (const m of text.matchAll(pattern)) {
+    const g = m.groups, start = m.index, end = start + m[0].length
+    if (g.figure) {
+      // The digits in "A1GP" and "COVID-19" belong to a name.
+      if (/[A-Za-z]/.test(text[start - 1] ?? '') || (/[-–]/.test(text[start - 1] ?? '') && /[A-Za-z]/.test(text[start - 2] ?? ''))) { out.push({ type: 'name', start, end }); continue }
+      out.push({ type: 'figure', value: Number(g.figure.replace(/[^\d.]/g, '')), unit: SIGN[g.figure.match(/[$€£]/)?.[0]] ?? (g.tail === '%' ? '%' : undefined), ordinal: /st|nd|rd|th/.test(g.tail ?? ''), start, end })
+    } else if (g.word) out.push({ type: 'word', word: g.word.toLowerCase(), start, end })
+    else out.push({ type: g.mark === '%' ? 'word' : 'mark', word: g.mark, start, end })
+  }
+  return out
+}
+
+/** @returns {{value:number, unit?:string, ordinal?:true, text:string, start:number, end:number}[]} */
+export function numbers(text) {
+  const parts = split(text), out = []
+  const word = (i) => (parts[i]?.type === 'word' ? parts[i].word : undefined)
+  const andAHalf = (i) => word(i) === 'and' && word(i + 1) === 'a' && word(i + 2) === 'half'
+  // A hyphen is skipped only between two number words: "twenty-four".
+  const next = (i) => (parts[i + 1]?.word === '-' && (word(i + 2) in TENS || word(i + 2) in ONES || word(i + 2) in ORDINAL_TAIL) ? i + 2 : i + 1)
+  const underHundred = (i) => {
+    const w = word(i)
+    if (w in TENS) { const j = next(i), u = word(j); if (ONES[u] > 0 && ONES[u] < 10) return [TENS[w] + ONES[u], j + 1]; if (ORDINAL_TAIL[u] < 10) return [TENS[w] + ORDINAL_TAIL[u], j + 1, true]; return [TENS[w], i + 1] }
+    if (w in ONES) return [ONES[w], i + 1]
+    if (w in ORDINAL) return [ORDINAL[w], i + 1, true]
+    return null
+  }
+  const underThousand = (i) => {
+    let a = underHundred(i)
+    if (!a && (word(i) === 'a' || word(i) === 'an') && word(i + 1) === 'hundred') a = [1, i + 1]
+    if (!a || a[2]) return a
+    let [v, j] = a
+    if (word(j) === 'hundred') { v *= 100; j++; const k = word(j) === 'and' ? j + 1 : j, b = underHundred(k); if (b && word(b[1]) !== 'hundred') { v += b[0]; j = b[1]; if (b[2]) return [v, j, true] } }
+    return [v, j]
+  }
+  for (let i = 0; i < parts.length; ) {
+    const from = i; let v, j, unit, ordinal = false, scaled = false
+    if (/^(covid|sars|cov)$/.test(word(i) ?? '')) { i++; while (parts[i]?.word === '-' || word(i) === 'cov') i++; const h = underThousand(i); i = parts[i]?.type === 'figure' ? i + 1 : h ? h[1] : i; continue } // "covid nineteen" names an illness
+    if (parts[i].type === 'figure') {
+      v = parts[i].value; unit = parts[i].unit; ordinal = parts[i].ordinal; j = i + 1
+      if (andAHalf(j) && !ordinal) { v += 0.5; j += 3 }
+      const k = parts[j]?.word === '-' ? j + 1 : j
+      if (word(k) === 'hundred') { v *= 100; j = k + 1 } else if (word(k) in SCALE) { v *= SCALE[word(k)]; j = k + 1; scaled = true; if (andAHalf(j)) { v += SCALE[word(k)] / 2; j += 3 } }
+    } else if (word(i) === 'half' && word(i + 1) === 'a' && word(i + 2) in SCALE) { v = SCALE[word(i + 2)] / 2; j = i + 3; scaled = true
+    } else {
+      let a = underThousand(i)
+      if (!a && word(i) === 'a' && word(i + 1) in SCALE) a = [1, i + 1]
+      if (!a) { i++; continue }
+      ;[v, j, ordinal] = a; let sum = 0, big = false
+      // Spoken years: "seventeen fifty nine", "nineteen oh five".
+      if (!ordinal && v >= 11 && v <= 20 && j === i + 1) {
+        if ((word(j) === 'oh' || word(j) === 'o') && ONES[word(j + 1)] < 10) { v = v * 100 + ONES[word(j + 1)]; j += 2 }
+        else { const b = underHundred(j); if (b && b[0] >= 10 && !b[2]) { v = v * 100 + b[0]; j = b[1] } }
+      }
+      if (word(j) === 'point') { let digits = '', k = j + 1; while (ONES[word(k)] < 10) digits += ONES[word(k++)]; if (digits) { v = Number(`${v}.${digits}`); j = k } }
+      if (!ordinal && andAHalf(j)) { v += 0.5; j += 3 }
+      while (!ordinal && word(j) in SCALE) {
+        const c = SCALE[word(j)]; sum += v * c; v = 0; j++; big = scaled = true
+        if (andAHalf(j)) { sum += c / 2; j += 3; break }
+        const b = underThousand(word(j) === 'and' ? j + 1 : j)
+        if (b) { v = b[0]; j = b[1]; ordinal = Boolean(b[2]) }
+      }
+      v += sum
+      if (!big && v === 1 && j === i + 1) { i++; continue } // "no one", "one of"
+      if (!big && v === 0) { i++; continue }
+    }
+    const before = out.at(-1)
+    // "340 to 500 million": the scale belongs to both.
+    if (scaled && before && !before.scaled && !before.ordinal && !before.unit && before.value < 1000 && from - before.j === 1 && (word(before.j) === 'to' || word(before.j) === 'or' || (word(before.j) === 'and' && word(before.i - 1) === 'between'))) before.value *= Object.values(SCALE).reverse().find((x) => v >= x)
+    if (word(j) in MONEY) { unit = MONEY[word(j)]; j++ } else if (word(j) === 'us' && word(j + 1) in MONEY) { unit = MONEY[word(j + 1)]; j += 2 }
+    out.push({ value: v, ...(unit && { unit }), ...(ordinal && { ordinal: true }), text: text.slice(parts[from].start, parts[j - 1].end), start: parts[from].start, end: parts[j - 1].end, i: from, j, scaled })
+    i = j
+  }
+  return out.map(({ i, j, scaled, ...x }) => x)
+}

@@ -1,0 +1,58 @@
+/** Where the voice sits against the signing: when it is quiet while someone is still signing, when it runs late, when it talks too fast. */
+export const QUIET = 2      // seconds of silence, while the signing goes on, before it is worth showing
+export const FAST = 180     // words per minute; above this a listener struggles to follow
+const GAP = 0.15            // breath between two lines
+const round = (x) => Math.round(x * 1000) / 1000
+const wordCount = (text) => text.match(/[\p{L}\p{N}][\p{L}\p{N}.,'’-]*/gu)?.length ?? 0
+
+/** The parts of [from, to] that fall inside `spans`. */
+const inside = (from, to, spans) => spans.map((s) => ({ start: Math.max(from, s.start), end: Math.min(to, s.end) })).filter((s) => s.end > s.start)
+
+/**
+ * @param {{start:number,end:number,text:string}[]} lines signed lines, in order
+ * @param {{from:number,to:number,wait:number}[][]} voices per line: pieces of its audio, each after `wait` seconds of silence; null when the line has no voice
+ * @param {{start:number,end:number}[]} [signing] when hands were moving; the lines themselves when unknown
+ */
+export function layOut(lines, voices, signing = lines) {
+  let free = 0
+  const placed = lines.map((line, i) => {
+    const pieces = voices[i]; if (!pieces?.length) return { ...line, voice: null, quiet: [], late: 0, pace: 0 }
+    const start = Math.max(line.start, free); let at = start
+    const parts = pieces.map((p) => { at += p.wait ?? 0; const part = { at: round(at), from: p.from, to: p.to }; at += p.to - p.from; return part })
+    free = at + GAP
+    const spoken = pieces.reduce((n, p) => n + p.to - p.from, 0)
+    return { ...line, voice: { start: round(start), end: round(at), parts }, late: round(start - line.start), pace: Math.round(wordCount(line.text) / spoken * 60) }
+  })
+  const spoken = placed.flatMap((p) => p.voice?.parts.map((v) => ({ start: v.at, end: v.at + v.to - v.from })) ?? [])
+  return placed.map((p) => (p.voice ? { ...p, quiet: quietIn(p, spoken, signing) } : p))
+}
+function quietIn(line, spoken, signing) {
+  const out = []; let at = line.start
+  for (const s of [...spoken.filter((s) => s.end > line.start && s.start < line.end), { start: line.end, end: line.end }]) {
+    for (const g of inside(at, Math.min(s.start, line.end), signing)) if (g.end - g.start >= QUIET) out.push({ start: round(g.start), end: round(g.end) })
+    at = Math.max(at, s.end)
+  }
+  return out
+}
+export const totalQuiet = (placed) => round(placed.flatMap((p) => p.quiet).reduce((n, q) => n + q.end - q.start, 0))
+
+/** Silent stretches inside a voiced line: the only places where a pause can grow without cutting a word. */
+export function pausesIn(samples, rate, { shortest = 0.09, step = 0.01 } = {}) {
+  const n = Math.floor(rate * step), level = []
+  for (let i = 0; i + n <= samples.length; i += n) { let sum = 0; for (let k = i; k < i + n; k++) sum += samples[k] ** 2; level.push(Math.sqrt(sum / n)) }
+  const loud = [...level].sort((a, b) => a - b)[Math.floor(level.length * 0.95)] ?? 0, limit = Math.max(loud * 0.04, 1e-4), out = []
+  let from = -1, spoke = false
+  level.forEach((v, i) => {
+    if (v > limit) { if (spoke && from >= 0 && (i - from) * step >= shortest) out.push({ start: round(from * step), end: round(i * step) }); spoke = true; from = -1 } else if (from < 0) from = i
+  })
+  return out
+}
+/**
+ * Lets one line's voice breathe so it ends nearer to the signing. Longer pauses only; the words keep their speed.
+ * @returns pieces for `layOut`, or null when the line has no pause to grow
+ */
+export function spread(seconds, room, pauses, { longest = 1.5 } = {}) {
+  const spare = room - seconds; if (spare <= 0.3 || !pauses.length) return null
+  const cuts = pauses.map((p) => (p.start + p.end) / 2), wait = Math.min(longest, spare / cuts.length)
+  return [0, ...cuts].map((from, i) => ({ from: round(from), to: round(cuts[i] ?? seconds), wait: i ? round(wait) : 0 }))
+}
