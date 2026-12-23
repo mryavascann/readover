@@ -4,7 +4,7 @@ const fail = (code, wait) => Object.assign(new Error(code), { code, wait })
 
 async function call(path, init) {
   const res = await fetch(path, { method: 'POST', ...init, headers: { ...AGREED, ...init.headers } }).catch((e) => { throw fail(e?.name === 'AbortError' ? 'stopped' : 'network') })
-  const body = await res.json().catch(() => ({}))
+  const body = await res.json().catch(() => { throw fail(init.signal?.aborted ? 'stopped' : res.ok ? 'network' : 'unavailable') })
   if (!res.ok) throw fail(body.code ?? 'network', Number(res.headers.get('retry-after')) || undefined)
   return body
 }

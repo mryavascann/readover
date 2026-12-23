@@ -19,15 +19,19 @@ const studio = createStudio({ film: media, readClip, speak, mix, listen: (buffer
 /** Goes to a place in the film. The page shows it at once; the picture follows when it is ready. */
 function go(t) { player.seek(t); view.time(t, player.playing) }
 
+/** Opens on the most telling picture. The first press on Play then starts where that sentence starts, so nothing is missed. */
+let rest = null
+function settle() { const t = view.openOn(); go(t); rest = t }
+
 let player, shown = null, address = null, agreedTo = null
 const view = createView(studio, {
   own: openOwn, example: openExample,
   read: async (id) => { if (await consent()) await studio.read(id) },
-  voice: async () => { if (unapproved() || await consent()) await studio.voiceAll() },
+  voice: async (id) => { if ((!id && unapproved()) || await consent()) await studio.voiceAll(id) },
   live: async () => { if (unapproved()) return studio.voiceAll(); if (await consent()) { player.pause(); await studio.runLive() } },
   again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || await consent()) await studio.again(id) },
   get: download,
-  play: (from, to) => player.play(from, to), pause: () => player.pause(), seek: go,
+  play: (from, to) => { const start = from ?? (rest !== null && Math.abs(view.video.currentTime - rest) < 0.05 ? view.startOf() : undefined); rest = null; return player.play(start, to) }, pause: () => player.pause(), seek: go,
   voiceOn: () => player?.voiceOn ?? true, setVoice: (on) => player.setVoice(on),
 })
 player = createPlayer(view.video, studio, view.time)
@@ -53,7 +57,7 @@ const working = () => studio.state.edits > 0
 let turn = 0 // the last film someone asked for wins, also when an earlier one finishes loading later
 async function openOwn(file) {
   if (studio.state.busy || (working() && !(await view.leaving()))) return
-  const mine = ++turn; player.pause(); await studio.openFile(file); if (mine === turn) go(view.openOn()) // a file that cannot be used leaves the film that was open
+  const mine = ++turn; player.pause(); await studio.openFile(file); if (mine === turn) settle() // a file that cannot be used leaves the film that was open
 }
 
 let decoder
@@ -68,7 +72,7 @@ async function openExample() {
     const example = await (await get(EXAMPLE)).json(), src = FOLDER + example.film, names = example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio); let file = null
     const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return // someone may have kept typing meanwhile
     await studio.openExample(example, { sound: async (n) => sounds[n], blob: { src, load: () => (file ??= get(src).then((r) => r.blob()).catch((e) => { file = null; throw e })) } })
-    go(view.openOn())
+    settle()
   } catch (e) { if (mine === turn) view.fail(e.code ?? 'network') }
 }
 

@@ -22,9 +22,9 @@ try {
     assert.deepEqual(await p.eval(`[...document.querySelectorAll('#list .text')].map((t) => t.innerText)`), f.example.lines.map((l) => l.text)); await p.click('button', /^Approve all/); if (pictures) await p.shot(`${pictures}/a-approved.png`, true)
   })
   await check('two checks: the odd word is written out, the quiet part has its length', async () => {
-    await p.click('button', /^Add an English voice/); await p.click('button', /^Make the voice/); await p.wait(300); await p.until(idle, 120); await p.click('button', /^0:16 .+/); assert.match(await text(p), /Gibel/); assert.match(await text(p), /Quiet for 4\.6/); assert.ok(!/Only one check ran/.test(await text(p))); assert.equal(f.seen.filter((s) => s.kind === 'session').length, 1); if (pictures) await p.shot(`${pictures}/b-checked.png`, true)
+    await p.click('button', /^Add an English voice/); await p.click('button', /^Make the voice/); await p.wait(300); await p.until(idle, 120); await p.click('button', /^0:16 .+/); assert.match(await text(p), /Gibel/); assert.match(await text(p), /Quiet for 4\.2/); assert.ok(!/Only one check ran/.test(await text(p))); assert.equal(f.seen.filter((s) => s.kind === 'session').length, 1); if (pictures) await p.shot(`${pictures}/b-checked.png`, true)
   })
-  await check('a new take is offered only when no difference is found', async () => { await p.click('button', /^Try again/); await p.wait(300); await p.until(idle, 90); const now = await p.eval(`document.querySelector('#said').innerText`); assert.match(now, /^People now write/); assert.match(await p.eval(`document.querySelector('#line-short').innerText`), /No difference found/); if (pictures) await p.shot(`${pictures}/c-again.png`, true) })
+  await check('a new take is offered when neither check wrote a different word, and what is left is said', async () => { await p.click('button', /^Try again/); await p.wait(300); await p.until(idle, 90); const now = await p.eval(`document.querySelector('#said').innerText`); assert.match(now, /^People,? now write/); assert.match(await p.eval(`document.querySelector('#line-short').innerText`), /No difference found|Small difference/); if (pictures) await p.shot(`${pictures}/c-again.png`, true) })
   await check('three downloads: captions, check sheet, video with its voice', async () => {
     for (const name of [/^Captions .*VTT/, /^What the checks found/, /^Video with the voice/]) { await p.click('button', name); await p.wait(400) }
     const vtt = String(await saved('.vtt')); assert.match(vtt, /^WEBVTT/); assert.match(vtt, /People now write messages/); const sheet = String(await saved('.txt')); assert.match(sheet, /Check 1:[\s\S]*Check 2:/); assert.ok(!/Gibel now/.test(sheet))
@@ -37,7 +37,7 @@ const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers
 try {
   await q.go(); await q.until(`/Gibel/.test(document.body.innerText)`)
   await check('live use is used up: the page says why, and the recorded example is still all there', async () => {
-    await q.click('button', /^Run it live/); await agree(q); await q.until(`/opens again at \\d/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal(t.match(/opens again at \d/g).length, 1, 'said once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
+    await q.click('button', /^Run it live/); await agree(q); await q.until(`/opens again at \\d/.test(document.body.innerText)`, 30); await q.wait(500); const t = await text(q); assert.match(t, /Gibel/); assert.match(t, /Recorded/i); assert.match(t, /Quiet for/); assert.equal((await q.eval(`[...document.querySelectorAll('body *')].filter((e) => !e.children.length && e.checkVisibility() && !e.matches('.vh') && /opens again at \\d/.test(e.textContent)).length`)), 1, 'shown once'); if (pictures) await q.shot(`${pictures}/d-limit.png`, true)
   })
 } finally { await q.close(); await rm(down, { recursive: true, force: true }) }
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

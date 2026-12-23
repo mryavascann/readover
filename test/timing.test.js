@@ -49,3 +49,4 @@ test('a long silence inside the voice counts as quiet, also when spreading made 
   const sound = { from: 0, to: 3, pauses: [{ start: 0.5, end: 2.5 }] }, line = [{ start: 0, end: 4.5, text: 'a b' }]
   assert.deepEqual(layOut(line, [piecesOf(sound, 4.5, false)])[0].quiet, [{ start: 0.5, end: 2.5 }]); const [w] = layOut(line, [piecesOf(sound, 4.5, true)]); assert.equal(w.quiet.length, 1); assert.ok(w.quiet[0].end - w.quiet[0].start >= 3.4)
 })
+test('the total is the sum of the lengths that are shown', () => assert.equal(totalQuiet([{ quiet: [{ start: 0, end: 3.54 }] }, { quiet: [{ start: 0, end: 3.04 }, { start: 5, end: 9.64 }] }]), 11.1))

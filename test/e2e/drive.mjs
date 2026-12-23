@@ -40,7 +40,7 @@ export async function drive({ width = 1440, height = 900, scale = 1, mobile = fa
     async focused() { const { nodes } = await send('Accessibility.getFullAXTree'), n = nodes.findLast((x) => x.properties?.some((p) => p.name === 'focused' && p.value.value === true) && x.role?.value !== 'RootWebArea'); return n ? { role: n.role.value, name: n.name?.value ?? '' } : null },
     /** Chooses files for a file input without a dialog. */
     async files(selector, files) { const { root } = await send('DOM.getDocument'), { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector }); await send('DOM.setFileInputFiles', { nodeId, files }) },
-    async shot(path, full = false) { const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full, ...(full && { clip: await page.eval(`({x:0,y:0,width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,scale:1})`) }) }); await writeFile(path, Buffer.from(data, 'base64')) },
+    async shot(path, full = false) { const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full, ...(full && { clip: await page.eval(`({x:0,y:0,width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,scale:1})`) }) }); await writeFile(path, Buffer.from(data, 'base64')); if (full) await page.wait(500) }, // a picture of the whole page resizes it for a moment, and a press then lands beside its button
     /** Records what the page shows as numbered JPEGs with times; returns stop(). */
     async record(folder, quality = 90) {
       await mkdir(folder, { recursive: true }); const frames = [], writes = []

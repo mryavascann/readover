@@ -142,3 +142,14 @@ test('another ending, a cut-off end or a respelled name is said, never hidden be
   const w = compare('People write messages.', ['People writes messages.', 'People writes messages.']); assert.equal(verdict(w), 'small'); assert.deepEqual(w.small.map((d) => [d.text, d.instead, d.by]), [['write', 'writes', 2]])
   const n = compare('Ask Iwasaki today.', ['Ask Uwasaki today.', 'Ask Iwasaki today.']); assert.equal(verdict(n), 'small'); assert.deepEqual(n.small.map((d) => [d.text, d.instead, d.by]), [['Iwasaki', 'Uwasaki', 1]])
 })
+test('when the checks disagree, the words that only one of them wrote differently are named', () => {
+  const r = compare('It is legal to park here.', ['It is legal to park here.', 'It is illegal to park here.']); assert.deepEqual(r.split.map((d) => [d.text, d.instead]), [['legal', 'illegal']])
+  const cut = compare('What will come when something newer arrives.', ['What will come when something newer arrives.', 'What will come.']); assert.deepEqual(cut.split.map((d) => [d.text, d.instead]), [['something', ''], ['newer', ''], ['arrives', '']])
+  const more = compare('The bridge is open.', ['The bridge is open.', 'The bridge is not open.']); assert.equal(verdict(more), 'two-ways'); assert.deepEqual(more.split.map((d) => [d.text, d.instead]), [['', 'not']])
+  assert.deepEqual(compare('The bridge is open.', ['The bridge is open.', 'The bridge is open.']).split, [])
+})
+test('in the other reading, too, the words that do not fit are marked', () => {
+  const a = 'People now write messages, never having to come close.', r = compare(a, ['Gibel now write messages, never having to come close.', 'Gi now write messages, never happened to come close.'])
+  assert.deepEqual(r.otherMarks.map((m) => r.other.slice(m.start, m.end)), ['Gi', 'happened']); assert.deepEqual(compare(a, [a, a]).otherMarks, [])
+  const legal = compare('It is legal here.', ['It is legal here.', 'It is illegal here.']); assert.deepEqual(legal.otherMarks.map((m) => legal.other.slice(m.start, m.end)), ['illegal'])
+})

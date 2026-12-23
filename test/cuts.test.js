@@ -36,3 +36,7 @@ test('spans never overlap and stay inside the video', () => {
   assert.equal(s.length, 3); assert.equal(s[0].start, 0); near(s[2].end, 16.4, 0.01)
   for (let i = 1; i < s.length; i++) assert.ok(s[i].start >= s[i - 1].end)
 })
+test('for timing, the signing ends when the hands come down, not when the last small movement does', () => {
+  const m = curve([1, 0.1], [5, 8], [0.7, 1.6], [2, 0.1], [4, 8], [0.6, 2], [1, 0.1]), plain = signingSpans(m, HZ, { edge: 0 }), calm = signingSpans(m, HZ, { edge: 0, calm: 0.4 })
+  near(plain[0].end, 6.7, 0.15); near(calm[0].end, 6, 0.15); near(calm[1].end, 12.7, 0.15); near(calm[0].start, 1, 0.15); assert.equal(signingSpans(curve([1, 0.1], [3, 8], [0.5, 2], [3, 8], [1, 0.1]), HZ, { edge: 0, calm: 0.4 }).length, 1, 'a slow moment inside a sentence stays inside')
+})

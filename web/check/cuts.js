@@ -4,8 +4,11 @@
  */
 const middle3 = (list, i) => [list[Math.max(0, i - 1)], list[i], list[Math.min(list.length - 1, i + 1)]].sort((a, b) => a - b)[1]
 
-/** `values`: motion percent per frame (see `motion`). Returns [{ start, end }] in seconds. */
-export function signingSpans(values, hz, { floor = 0.6, factor = 1.6, rest = 0.6, shortest = 0.8, longest = 24, edge = 0.3 } = {}) {
+/**
+ * `values`: motion percent per frame (see `motion`). Returns [{ start, end }] in seconds.
+ * `calm`: a stretch only starts and ends where at least this share of its usual motion is seen, so folded hands that still sway a little are not signing.
+ */
+export function signingSpans(values, hz, { floor = 0.6, factor = 1.6, rest = 0.6, shortest = 0.8, longest = 24, edge = 0.3, calm = 0 } = {}) {
   if (!values.length) return []
   const m = values.map((_, i) => middle3(values, i)), total = values.length / hz
   const noise = [...m].sort((a, b) => a - b)[Math.floor(m.length / 20)], limit = Math.max(floor, Math.min(noise, 2.5) * factor)
@@ -15,6 +18,7 @@ export function signingSpans(values, hz, { floor = 0.6, factor = 1.6, rest = 0.6
     const last = runs.at(-1)
     if (last && (i - last.to) / hz < rest) last.to = i + 1; else runs.push({ from: i, to: i + 1 })
   }
+  if (calm) for (const r of runs) { const usual = m.slice(r.from, r.to).sort((a, b) => a - b)[Math.floor((r.to - r.from) / 2)] * calm; while (r.from < r.to && m[r.from] < usual) r.from++; while (r.to > r.from && m[r.to - 1] < usual) r.to-- }
   const pieces = runs.filter((r) => (r.to - r.from) / hz >= shortest).flatMap((r) => split(r))
   return pieces.map((r, i) => {
     const before = i ? pieces[i - 1].to : 0, after = i < pieces.length - 1 ? pieces[i + 1].from : m.length

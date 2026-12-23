@@ -167,6 +167,8 @@ mark { color: inherit; background: var(--c3); box-shadow: 0 0 0 .1em var(--c3), 
 details { border-top: 1px solid var(--hair) }
 summary { min-height: 2.75rem; padding: .625rem 0; font-weight: 600; cursor: pointer }
 details[open] { padding-bottom: 1rem }
+#other-box { margin-top: .75rem }
+.words.second { font-size: 1.1875rem; line-height: 1.4; font-weight: 500; font-stretch: 100% }
 .quote { font-size: 1.1875rem; line-height: 1.4; font-weight: 500 }
 .tries { display: grid; gap: .75rem }
 .steps { display: grid; gap: .75rem }

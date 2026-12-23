@@ -25,12 +25,15 @@ export async function voiceLines(lines, voice, { speak, listen, onTake = () => {
   return { takes, trouble: await second(takes.filter((t) => !t.failed), listen, (t) => onTake(takes.indexOf(t), t)) }
 }
 
-/** New takes of the same line in the same voice. Only one that both checks heard as approved is offered. */
+/** The take to offer: one that both checks heard as approved, or else one where at least no word is different and the checks agree. */
+export const bestOf = (tried, old) => tried.find((t) => t.verdict === 'none') ?? (old.verdict === 'small' ? null : tried.find((t) => t.verdict === 'small')) ?? null
+/** New takes of the same line in the same voice. */
 export async function tryAgain(old, { speak, listen, onTry = () => {} }) {
   const tried = []
   for (const say of [old.approved, ...waysToSay(old.approved, old.result.different)]) { const t = await take(old.approved, say, old.voice, speak).catch(() => null); if (t) { tried.push(t); onTry(t) } }
-  const trouble = await second(tried.filter((t) => t.result.checks && !t.result.different.length), listen, onTry)
-  return { best: tried.find((t) => t.verdict === 'none') ?? null, tried, trouble }
+  // One check often loses the end of a word that was said, so such a take is still worth a second check.
+  const trouble = await second(tried.filter((t) => t.result.checks && t.result.different.every((d) => d.cut)), listen, onTry)
+  return { best: bestOf(tried, old), tried, trouble }
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -42,7 +45,7 @@ export function report(lines, { title, when }) {
     out.push(`${i + 1}. ${clock(l.start)} to ${clock(l.end)}`, `   Approved: ${l.text}`)
     if (!l.take || l.take.failed) out.push('   No voice.')
     else {
-      const t = l.take; out.push(`   Check 1: ${t.recorded ?? 'did not run'}`, `   Check 2: ${t.live ?? 'did not run'}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}`)
+      const t = l.take; out.push(`   Check 1: ${t.recorded ?? 'did not run'}`, `   Check 2: ${t.live ?? 'did not run'}`, `   ${SAYS[t.verdict]}${t.result.different.map((d) => ` "${d.text || 'nothing'}" was heard as "${d.instead || 'nothing'}".`).join('')}${t.result.small.map((d) => ` ${d.by < 2 ? 'One check' : 'Both checks'} wrote "${d.instead || 'nothing'}" for "${d.text}".`).join('')}`)
       if (t.say !== t.approved) out.push(`   Handed to the voice as: ${t.say}`)
       for (const q of l.quiet ?? []) out.push(`   Quiet for ${(q.end - q.start).toFixed(1)} seconds while signing went on, from ${clock(q.start)}.`)
     }

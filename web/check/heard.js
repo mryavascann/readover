@@ -96,20 +96,22 @@ const matters = (u) => u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has
 /**
  * @param {string} approved
  * @param {string[]} readings what each separate check wrote down
- * @returns {{ checks: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null }}
- *   `different`: approved words no check heard, with `instead` = what was heard in their place; and words every check heard that nobody approved.
+ * @returns {{ checks: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null, otherMarks: object[], split: object[] }}
+ *   `different`: approved words no check heard, with `instead` = what was heard in their place, and `cut` when only their end was missing; and words every check heard that nobody approved.
  *   `small`: little words no check wrote; and names spelled another way, other forms and cut-off ends, with `by` = how many checks wrote it so.
- *   `said`: the reading closest to the approved line. `other`: a second reading, when the checks do not agree about a word that matters.
+ *   `said`: the reading closest to the approved line. `other`: a second reading, when the checks do not agree about a word that matters; `split`: those words, with what the one check wrote instead.
  */
 export function compare(approved, readings) {
   const A = units(approved), R = readings.filter((t) => t?.trim()).map((t) => oneCheck(A, t))
-  if (!R.length) return { checks: 0, different: [], small: [], said: '', saidMarks: [], other: null }
+  if (!R.length) return { checks: 0, different: [], small: [], said: '', saidMarks: [], other: null, otherMarks: [], split: [] }
   const misses = (r) => A.filter((u, i) => matters(u) && !r.heard[i]).length + r.added.length
   const order = [...R].sort((a, b) => misses(a) - misses(b) || a.respelled - b.respelled), best = order[0], different = []
-  A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) different.push({ text: u.text, start: u.start, end: u.end, kind: u.kind, instead: (best.near[i] ?? []).map((w) => w.text).join(' ') }) })
+  A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) different.push({ text: u.text, start: u.start, end: u.end, kind: u.kind, instead: (best.near[i] ?? []).map((w) => w.text).join(' '), ...(R.every((r) => r.cut[i]) && { cut: true }) }) })
   const lost = (i) => R.every((r) => !r.heard[i]), extra = (r) => r.added.filter((w) => !(NEGATIVE.test(w.key) && different.some((d) => NEGATIVE.test(d.text.toLowerCase()))))
   const addedByAll = R.every((r) => extra(r).length)
   if (addedByAll) { const list = extra(best), from = list[0].start, to = list.at(-1).end; different.push({ text: '', start: approved.length, end: approved.length, kind: 'added', instead: best.text.slice(from, to) }) }
+  /** What stands in one reading where approved words should be, in the order of the text. */
+  const wrongIn = (r) => { const out = new Map(); A.forEach((u, i) => { if (matters(u) && !r.heard[i] && !r.cut[i]) for (const w of r.near[i] ?? []) out.set(w.start, { start: w.start, end: w.end }) }); for (const w of extra(r)) out.set(w.start, { start: w.start, end: w.end }); return [...out.values()].sort((a, b) => a.start - b.start) }
   const marks = new Map()
   A.forEach((u, i) => { if (matters(u) && R.every((r) => !r.heard[i])) for (const w of best.near[i] ?? []) marks.set(w.start, { start: w.start, end: w.end }) })
   if (addedByAll) for (const w of extra(best)) marks.set(w.start, { start: w.start, end: w.end })
@@ -121,7 +123,8 @@ export function compare(approved, readings) {
   })
   const alone = (r) => A.some((u, i) => matters(u) && !r.heard[i] && !r.cut[i] && !lost(i)) || (!addedByAll && extra(r).length > 0)
   const other = order.length > 1 && order.some(alone) ? order[1] : null
-  return { checks: R.length, different, small, said: best.text, saidMarks: [...marks.values()].sort((a, b) => a.start - b.start), other: other?.text ?? null }
+  const split = other ? order.flatMap((r) => [...A.flatMap((u, i) => (matters(u) && !r.heard[i] && !r.cut[i] && !lost(i) ? [{ text: u.text, start: u.start, end: u.end, instead: (r.near[i] ?? []).map((w) => w.text).join(' ') }] : [])), ...(addedByAll ? [] : extra(r).map((w) => ({ text: '', start: approved.length, end: approved.length, instead: w.text })))]) : []
+  return { checks: R.length, different, small, said: best.text, saidMarks: [...marks.values()].sort((a, b) => a.start - b.start), other: other?.text ?? null, otherMarks: other ? wrongIn(other) : [], split }
 }
 
 /** One word for the state of a line. "none" is only given when two separate checks both wrote every important word that was approved. */

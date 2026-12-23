@@ -106,8 +106,9 @@
           <div class="field"><div class="ghost" id="ghost" aria-hidden="true"></div><textarea id="text" rows="1" spellcheck="true" aria-describedby="line-long"></textarea></div>
         </div>
         <div class="said" id="said-box" hidden>
-          <p class="label">The voice said</p>
+          <p class="label" id="said-label">The voice said</p>
           <p class="words" id="said"></p>
+          <div id="other-box" hidden><p class="label">The other check wrote</p><p class="words second" id="other"></p></div>
         </div>
       </div>
 
@@ -118,6 +119,7 @@
         <button class="btn solid" id="again" type="button" hidden>Try again</button>
         <button class="btn" id="keep" type="button" hidden>Keep this voice</button>
         <button class="btn" id="reread" type="button" hidden>Read it again</button>
+        <button class="btn solid" id="voice-one" type="button" hidden>Voice this line</button>
         <button class="btn" id="line-play" type="button"></button>
       </div>
 
@@ -129,10 +131,9 @@
       </div>
 
       <div class="folds">
-        <details id="other-box" hidden><summary>What the other check wrote</summary><p class="quote" id="other"></p></details>
         <details id="tried-box" hidden><summary id="tried-title"></summary><ul class="tries" id="tried"></ul></details>
-        <details id="before-box" hidden><summary>The reading before this one</summary><p class="quote" id="before"></p><p class="fine" id="before-more"></p></details>
-        <details id="draft-box" hidden><summary>The first draft</summary><p class="quote" id="draft"></p></details>
+        <details id="before-box" hidden><summary>The voice before this one</summary><p class="quote" id="before"></p><p class="fine" id="before-more"></p></details>
+        <details id="draft-box" hidden><summary id="draft-title">The first draft</summary><p class="quote" id="draft"></p></details>
         <details id="marks" hidden>
           <summary id="marks-title">Where this sentence starts and ends</summary>
           <div class="steps">

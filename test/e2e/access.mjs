@@ -16,6 +16,9 @@ const agree = async (p) => { await p.wait(200); await p.eval(`document.querySele
 const f = await fakes(), p = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
 try {
   await p.go(); await p.until(`/Gibel/.test(document.body.innerText)`)
+  await check('while an odd word is spoken, the words under the film say so', async () => {
+    await p.click('button', /^0:16 .+/); await p.click('button', /^Play 0:16/); await p.until(`/came out as “Gibel”/.test(document.querySelector('#now-text').innerText)`, 15); await p.click('button', /^Pause/).catch(() => {})
+  })
   await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60)
   await check('reading: the focus goes to the running work, the start is said at once, and the focus ends on the open line', async () => {
     await p.eval('heard.length = 0'); await press(p, /^Read my signing/); await agree(p); await p.wait(1300); assert.equal(await focus(p), 'job'); assert.match(JSON.stringify(await heard(p)), /Reading the signing, 4 parts/)
@@ -28,10 +31,7 @@ try {
     await press(p, /^Approve all/); await p.wait(100); assert.equal(await focus(p), 'finish'); await press(p, /^Add an English voice/); await p.eval('heard.length = 0'); await press(p, /^Make the voice/); await p.wait(1300); assert.equal(await focus(p), 'job'); assert.match(JSON.stringify(await heard(p)), /Making the voice, 4 lines/)
     assert.ok(!(await p.eval(`document.querySelector('#downloads').checkVisibility()`)), 'nothing to download while it is still being checked'); await p.until(idle, 120); await p.wait(200); assert.equal(await focus(p), 'finish'); assert.ok(await p.eval(`document.querySelector('#get-film').checkVisibility()`))
   })
-  await check('while an odd word is spoken, the words under the film say so', async () => {
-    await p.click('button', /^0:16 .+/); await p.click('button', /^Play 0:16/); await p.until(`/came out as “Gibel”/.test(document.querySelector('#now-text').innerText)`, 15); await p.click('button', /^Pause/).catch(() => {})
-  })
-  await check('the work strip stays in sight on a long page', async () => { await p.eval(`document.querySelector('#get-film').scrollIntoView({ block: 'end' })`); await press(p, /^Video with the voice/); await p.wait(150); assert.equal(await p.eval(`document.querySelector('#job').checkVisibility()`), true); const r = await p.eval(`(() => { const b = document.querySelector('#job').getBoundingClientRect(); return [b.top, b.bottom, innerHeight] })()`); assert.ok(r[0] >= 0 && r[1] <= r[2], `${r}`); assert.notEqual(await focus(p), 'nowhere'); await p.until(`!document.querySelector('#job').checkVisibility()`, 60); assert.equal(await focus(p), 'get-film') })
+  await check('the work strip stays in sight on a long page', async () => { await p.eval(`document.querySelector('#get-film').scrollIntoView({ block: 'end' })`); await p.eval(`new MutationObserver(() => { const j = document.querySelector('#job'); if (j.hidden || window.strip) return; const b = j.getBoundingClientRect(); window.strip = [b.top, b.bottom, innerHeight] }).observe(document.querySelector('#job'), { attributes: true })`); await press(p, /^Video with the voice/); await p.until('window.strip', 5); const r = await p.eval('window.strip'); assert.ok(r[0] >= 0 && r[1] <= r[2], `${r}`); assert.notEqual(await focus(p), 'nowhere'); await p.until(`!document.querySelector('#job').checkVisibility()`, 60); assert.equal(await focus(p), 'get-film') })
 } finally { await p.close() }
 
 const o = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
@@ -48,7 +48,7 @@ const g = await fakes({ fail: () => 'daily_limit' }), q = await drive({ handlers
 try {
   await q.go(); await q.until(`/Gibel/.test(document.body.innerText)`)
   await check('a refusal is said at once, whole, as an alert, with the hour on the visitor’s own clock', async () => {
-    await q.eval('heard.length = 0'); await press(q, /^Run it live/); await agree(q); await q.until(`document.querySelector('#alarm').checkVisibility()`, 30); await q.wait(300); const all = await heard(q); assert.ok(all.some(([role, t]) => role === 'alert' && /used up/.test(t) && /recorded example still works/.test(t)), JSON.stringify(all)); assert.match(await q.eval(`document.querySelector('#alarm-text').innerText`), /opens again at \d+:\d\d/)
+    await q.eval('heard.length = 0'); await press(q, /^Run it live/); await agree(q); await q.until(`document.querySelector('#alarm').checkVisibility()`, 30); await q.wait(300); const all = await heard(q); assert.ok(all.some(([role, t]) => role === 'alert' && /used up/.test(t) && /recorded example still work/.test(t)), JSON.stringify(all)); assert.match(await q.eval(`document.querySelector('#alarm-text').innerText`), /opens again at \d+:\d\d/)
   })
   await check('the message never covers what has the focus: laptop, phone, 400% zoom', async () => {
     for (const [width, height] of [[1440, 900], [390, 844], [320, 256]]) {
@@ -68,6 +68,6 @@ try {
   })
   await check('every quiet part is wide enough to press', async () => { await m.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await m.go(); await m.until(`document.querySelectorAll('.gap').length > 0`, 30); assert.ok((await m.eval(`[...document.querySelectorAll('.gap')].map((e) => e.getBoundingClientRect().width)`)).every((w) => w >= 24)) })
   await m.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true }); await m.wait(300)
-  await check('the total stays on a 320 wide screen', async () => assert.match(await m.eval(`[...document.querySelectorAll('#total')].filter((e) => e.checkVisibility()).map((e) => e.innerText).join()`), /11\.2/))
+  await check('the total stays on a 320 wide screen', async () => assert.match(await m.eval(`[...document.querySelectorAll('#total')].filter((e) => e.checkVisibility()).map((e) => e.innerText).join()`), /9\.8/))
 } finally { await m.close() }
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1

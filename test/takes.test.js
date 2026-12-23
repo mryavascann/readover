@@ -40,3 +40,11 @@ test('the check sheet has every line, what was approved and what each check wrot
   for (const part of ['pencil.mp4', '0:00', 'Approved: People now write messages.', 'Check 1: Gibel now write messages.', 'Check 2: Gi now write messages.', 'Quiet for 2.5 s', 'No difference found', 'cannot judge tone']) assert.ok(text.includes(part), part)
   assert.ok(!/correct/i.test(text))
 })
+test('with nothing better, a new take with only a cut-off or respelled word is offered; one that passed whole comes first', async () => {
+  const text = 'Never close to a sharpener.', make = (heard) => { let n = 0; return { speak: async () => ({ bytes: [], buffer: { n }, heard: heard[Math.min(n, heard.length - 1)][0], n: n++ }), listen: async (b) => b.map((x) => heard[Math.min(x.n, heard.length - 1)][1]) } }
+  const old = { approved: text, voice: 'v', result: { different: [{ text: 'Never', start: 0, end: 5 }] } }, cut = ['Never close to a sharpen', text]
+  assert.equal((await tryAgain(old, make([cut, cut, cut]))).best.verdict, 'small'); assert.equal((await tryAgain(old, make([cut, [text, text]]))).best.verdict, 'none')
+})
+test('the report says which check wrote what for a small difference', () => {
+  const text = 'Never close to a sharpener.', result = { different: [], small: [{ text: 'sharpener', instead: 'sharpen', by: 1 }] }; assert.match(report([{ start: 0, end: 4, text, take: { approved: text, say: text, recorded: 'Never close to a sharpen', live: text, verdict: 'small', result }, quiet: [] }], { title: 'a', when: 'b' }), /One check wrote "sharpen" for "sharpener"/)
+})

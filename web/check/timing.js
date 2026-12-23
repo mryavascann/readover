@@ -40,7 +40,8 @@ function quietIn(line, spoken, signing) {
   }
   return out
 }
-export const totalQuiet = (placed) => round(placed.flatMap((p) => p.quiet).reduce((n, q) => n + q.end - q.start, 0))
+/** The sum of the lengths as they are shown, so a visitor who adds them up gets the same number. */
+export const totalQuiet = (placed) => round(placed.flatMap((p) => p.quiet).reduce((n, q) => n + Number((q.end - q.start).toFixed(1)), 0))
 
 /** Silent stretches inside a voiced line: the only places where a pause can grow without cutting a word. */
 export function pausesIn(samples, rate, { shortest = 0.09, step = 0.01 } = {}) {
