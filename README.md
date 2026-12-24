@@ -76,7 +76,7 @@ SIGN_SPEAK_API_KEY=your-key
 
 A site that is set up with a key of its own shares it with its visitors. It then has limits for each visitor and a fair share of the credit for each day; to keep them, it holds the visitor's IP address and a counter in memory.
 
-Eight more scripts open a real browser: the page itself, a visitor's own key, the first screen and the example, one finding at a time, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
+Eight more scripts open a real browser: the page itself, a visitor's own key, the first screen and the example, one finding at a time, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection, a slow one), and one that cuts a clip and puts a voice into it. They need Chrome's path:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs

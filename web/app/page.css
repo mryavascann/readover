@@ -1,4 +1,9 @@
 @font-face { font-family: Archivo; src: url('../fonts/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap }
+/* Until Archivo has come, Arial stands in at about its width, so that no line breaks or runs under the film. */
+@font-face { font-family: Standin; src: local('Arial'), local('ArialMT'), local('Roboto'); font-weight: 100 599; font-stretch: 50% 75%; size-adjust: 68% }
+@font-face { font-family: Standin; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'); font-weight: 600 900; font-stretch: 50% 75%; size-adjust: 68% }
+@font-face { font-family: Standin; src: local('Arial'), local('ArialMT'), local('Roboto'); font-weight: 100 599; font-stretch: 76% 125%; size-adjust: 91% }
+@font-face { font-family: Standin; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'); font-weight: 600 900; font-stretch: 76% 125%; size-adjust: 85% }
 
 :root {
   --c1: #1d1226; /* the room */
@@ -17,7 +22,7 @@
 *, *::before, *::after { box-sizing: border-box }
 [hidden] { display: none !important }
 html { background: var(--c1); color: var(--c2); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding: calc(var(--over, 0px) + 1rem) 0 calc(var(--under, 0px) + 1rem) }
-body { margin: 0; min-height: 100svh; overflow-x: clip; font: 440 1.125rem/1.4 Archivo, 'Segoe UI', system-ui, sans-serif; overflow-wrap: break-word }
+body { margin: 0; min-height: 100svh; overflow-x: clip; font: 440 1.125rem/1.4 Archivo, Standin, 'Segoe UI', system-ui, sans-serif; overflow-wrap: break-word }
 h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; border: 0 }
 ul, ol { list-style: none }
 a { color: inherit; text-underline-offset: .25em }
@@ -28,7 +33,7 @@ canvas { display: block; pointer-events: none }
 .big { font-stretch: 62%; font-weight: 720; letter-spacing: -.012em; word-spacing: .05em; line-height: .96 }
 .fine { font-size: 1.0625rem; line-height: 1.35; font-stretch: 94%; color: var(--soft) }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: .5rem 1.25rem; border: 1.5px solid var(--frame); border-radius: 3px; background: none; color: inherit; font: 600 1.125rem/1.15 Archivo, 'Segoe UI', system-ui, sans-serif; font-stretch: 94%; text-align: center; text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: .5rem 1.25rem; border: 1.5px solid var(--frame); border-radius: 3px; background: none; color: inherit; font: 600 1.125rem/1.15 Archivo, Standin, 'Segoe UI', system-ui, sans-serif; font-stretch: 94%; text-align: center; text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s }
 .btn:hover { background: var(--lift); border-color: currentColor }
 .btn.firm { border: 2px solid currentColor }
 .btn.solid { border-color: var(--c3); background: var(--c3); color: var(--c1); font-weight: 680 }
@@ -86,7 +91,7 @@ mark[data-for] > i { grid-area: 1 / 1; font-style: normal; text-decoration: unde
 #cover-title { font-size: min((100vw - 2 * var(--edge)) / 8.3, 7.3svh); line-height: 1 } #cover-title span { display: block; white-space: nowrap }
 .about { margin-top: .5rem; font-size: 1rem; line-height: 1.34; font-weight: 460; text-wrap: balance }
 .reel { position: relative; isolation: isolate; align-self: center; width: min(100vw, var(--reel) * 1.5); height: var(--reel); margin: .75rem calc(var(--edge) * -1) 0; overflow: hidden; background: #a59a8b }
-.reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62% }
+.reel :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62% }
 #cover-film-2 { opacity: 0 }
 .reel-name { position: relative; z-index: 1; order: 5; display: flex; align-items: center; align-self: flex-end; height: 2.75rem; margin: -.25rem -.875rem -2.5rem 0; font-size: .9375rem; font-weight: 540; font-stretch: 86% }
 .hold { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; cursor: pointer }
@@ -169,7 +174,7 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 .page .rows > * { min-width: 0 }
 .page .rows .label { display: block; margin-bottom: .125rem }
 .field { display: grid; overflow-wrap: anywhere }
-.ghost, .field textarea, .page .rows .words { width: 100%; margin: 0; font-family: Archivo, 'Segoe UI', sans-serif; font-size: 1.25rem; line-height: 1.34; font-weight: 560; font-stretch: 84%; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left }
+.ghost, .field textarea, .page .rows .words { width: 100%; margin: 0; font-family: Archivo, Standin, 'Segoe UI', sans-serif; font-size: 1.25rem; line-height: 1.34; font-weight: 560; font-stretch: 84%; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left }
 .ghost, .field textarea { grid-area: 1 / 1; min-width: 0; padding: 0; border: 0 }
 .ghost { pointer-events: none; min-height: 1.34em; z-index: 1 }
 .ghost.faint { color: var(--soft) } .ghost mark { color: var(--c2); text-decoration: none } .ghost.none { color: var(--soft) }
@@ -228,7 +233,7 @@ details[open] { padding-bottom: 1rem }
 .slide { margin: 0 calc(var(--edge) * -1); padding: 0 var(--edge); overflow-x: auto; overflow-y: hidden; scrollbar-color: var(--frame) transparent }
 .rule { position: relative; min-width: 100% }
 .segs { position: relative; height: 1.875rem }
-.seg { white-space: nowrap; position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: .375rem; padding: 0 .5rem; overflow: hidden; border: 0; border-left: 1px solid var(--rule); background: none; color: inherit; font: 540 .9375rem/1 Archivo, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; cursor: pointer }
+.seg { white-space: nowrap; position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: .375rem; padding: 0 .5rem; overflow: hidden; border: 0; border-left: 1px solid var(--rule); background: none; color: inherit; font: 540 .9375rem/1 Archivo, Standin, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; cursor: pointer }
 .seg:hover { text-decoration: underline; text-underline-offset: .25em }
 .seg.on { background: var(--lift); font-weight: 680 }
 .seg.bare { padding: 0 .25rem }
@@ -243,7 +248,7 @@ details[open] { padding-bottom: 1rem }
 .scrub { position: absolute; inset: 0; cursor: ew-resize; touch-action: pan-y }
 .scrub:focus-visible { outline-offset: -3px }
 .gaps li { position: absolute; bottom: 0; height: var(--lane-b); transition: left .25s, width .25s }
-.gap { display: flex; align-items: flex-end; gap: .25rem; width: 100%; height: 100%; padding: 0 0 .3125rem; overflow: hidden; border: 0; background: none; color: var(--c3); font: 580 1rem/1.2 Archivo, 'Segoe UI', sans-serif; font-stretch: 90%; white-space: nowrap; text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--c3) 45%, var(--c1)); text-underline-offset: .22em; cursor: pointer }
+.gap { display: flex; align-items: flex-end; gap: .25rem; width: 100%; height: 100%; padding: 0 0 .3125rem; overflow: hidden; border: 0; background: none; color: var(--c3); font: 580 1rem/1.2 Archivo, Standin, 'Segoe UI', sans-serif; font-stretch: 90%; white-space: nowrap; text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--c3) 45%, var(--c1)); text-underline-offset: .22em; cursor: pointer }
 .gap b { font-weight: inherit }
 .gap:hover { background: color-mix(in oklab, var(--c3) 13%, transparent); text-decoration-color: currentColor }
 .gap:focus-visible { outline-offset: -3px }
@@ -317,7 +322,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 .links { display: flex; flex-wrap: wrap; gap: 0 1.5rem }
 .links a { display: inline-flex; align-items: center; min-height: 2.75rem }
 .key-in { display: grid; gap: .375rem; font-weight: 580 }
-.key-in input { width: 100%; min-height: 3.25rem; padding: .5rem .875rem; border: 1.5px solid var(--frame); border-radius: 3px; background: none; color: inherit; font: 500 1.125rem/1.3 Archivo, 'Segoe UI', system-ui, sans-serif }
+.key-in input { width: 100%; min-height: 3.25rem; padding: .5rem .875rem; border: 1.5px solid var(--frame); border-radius: 3px; background: none; color: inherit; font: 500 1.125rem/1.3 Archivo, Standin, 'Segoe UI', system-ui, sans-serif }
 .key-in input:hover { border-color: var(--c2) }
 .miss { font-weight: 640; color: var(--c3) }
 .miss:empty { display: none }
@@ -349,7 +354,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .cover { grid-template-rows: 4.25rem auto auto minmax(var(--band), 1fr) var(--deck) minmax(calc(100svh - var(--stage) - var(--deck)), auto) }
   #cover-title { grid-area: 2 / 1; padding-top: .375rem; font-size: min(var(--col) / 8.4, (var(--stage) - 4.25rem - var(--band) - var(--about, 8.25rem)) / 3.12) }
   .about { grid-area: 3 / 1; margin: 1rem var(--gap) 0 0; font-size: clamp(1.0625rem, 1.3vw, 1.5rem); line-height: 1.36 }
-  .reel { grid-area: 1 / 2 / 5 / 3; align-self: end; width: var(--film); height: var(--stage); margin: 0 } .reel video { object-position: 50% 50% }
+  .reel { grid-area: 1 / 2 / 5 / 3; align-self: end; width: var(--film); height: var(--stage); margin: 0 } .reel :is(img, video) { object-position: 50% 50% }
   #cover-left { grid-area: 1 / 1 / 5 / 2; margin-top: 0 } #cover-right { grid-area: 1 / 3 / 5 / 4 }
   .reel-name { grid-area: 5 / 2; justify-self: end; align-self: center; margin: 0; padding: 0; background: none; font-size: 1.0625rem }
   .voice-name { grid-area: 1 / 1 / 5 / 2; align-self: end; margin: 0 0 var(--band); font-size: 1.0625rem }
