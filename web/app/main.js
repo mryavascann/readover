@@ -1,5 +1,5 @@
 /** Puts the page together: the studio, the player and the view, and everything that needs a file, a notice or the network. */
-import { readClip, speak, agreed } from '../media/api.js'
+import { readClip, speak, sending, holdsKey, takeKey, forgetKey, siteHasKey } from '../media/api.js'
 import { listen } from '../check/listen.js'
 import { mix, toWav } from '../media/mix.js'
 import { createStudio } from './studio.js'
@@ -15,7 +15,7 @@ const whole = async (f) => (f?.load ? f.load() : f)
 /** The part that reads and writes video files is large and the example does not need it, so it comes with the first video that does. */
 const film = () => import('../media/film.js').catch(() => { throw Object.assign(new Error('film.js'), { code: 'network' }) })
 const media = Object.fromEntries(['look', 'signingIn', 'pieceOf', 'withVoice'].map((name) => [name, async (f, ...a) => (await film())[name](await whole(f), ...a)]))
-const studio = createStudio({ film: media, readClip, speak, mix, listen: (buffers, o) => listen(buffers, { headers: agreed, ...o }) })
+const studio = createStudio({ film: media, readClip, speak, mix, listen: (buffers, o) => listen(buffers, { headers: sending(), ...o }) })
 
 /** Goes to a place in the film. The page shows it at once; the picture follows when it is ready. */
 function go(t) { player.seek(t); view.time(t, player.playing) }
@@ -26,7 +26,7 @@ function settle() { const t = view.openOn(); go(t); rest = t }
 
 const cover = createCover(), WORK = '#example', OWN = '#video', own = () => studio.state.source === 'own'
 /** The first screen stands in front of the example until someone asks for it. It never comes between a visitor and their own film. */
-function place(led = false) { const work = own() || location.hash === WORK; view.show(work ? 'work' : 'first', led); cover.show(!work) }
+function place(led = false) { const work = own() || location.hash === WORK; view.show(work ? 'work' : 'first', led); cover.show(!work); if (work) siteShares() }
 const address = (hash) => { if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search) }
 /** A new step in the browser's history, so that Back leads to where the visitor came from. */
 const enter = (hash) => { if (location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search) }
@@ -34,10 +34,11 @@ const enter = (hash) => { if (location.hash !== hash) history.pushState(null, ''
 let player, shown = null, blob = null, agreedTo = {}
 const view = createView(studio, {
   own: openOwn, example: () => openExample(true),
-  read: async (id) => { if (await consent()) await studio.read(id) },
-  voice: async (id, name) => { if ((!id && unapproved()) || await consent('voice')) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
-  live: async (name) => { if (unapproved()) return studio.voiceAll(); if (await consent()) { player.pause(); await studio.runLive(name) } },
-  again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || await consent('voice')) await studio.again(id) },
+  read: async (id) => { if (await keyed() && await consent()) await studio.read(id) },
+  voice: async (id, name) => { if ((!id && unapproved()) || (await keyed() && await consent('voice'))) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
+  live: async (name) => { if (unapproved()) return studio.voiceAll(); if (await keyed() && await consent()) { player.pause(); await studio.runLive(name) } },
+  again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || (await keyed() && await consent('voice'))) await studio.again(id) },
+  key: () => enterKey(),
   get: download,
   play: (from, to) => { const start = from ?? (rest !== null && Math.abs(view.video.currentTime - rest) < 0.05 ? view.startOf() : undefined); return player.play(start, to) }, pause: () => player.pause(), seek: go,
   voiceOn: () => player?.voiceOn ?? true, setVoice: (on) => player.setVoice(on),
@@ -55,13 +56,20 @@ studio.subscribe((s) => {
   view.draw(s); if (own()) place()
 })
 
-/** The notice comes up once for every film of your own, and for the example when nothing was agreed to yet. Whoever only wants a voice agrees to that alone: the film is not sent until they agree to have it read. */
+/** The notice comes up once for every film of your own, and for the example when nothing was agreed to yet. Whoever only wants a voice agrees to that alone: the film is not sent until they agree to have it read. Whose key pays is part of what they agreed to. */
+let payer = null
 async function consent(kind = 'film') {
   const { source, film: f } = studio.state, own = source === 'own', to = agreedTo.of === f ? agreedTo : {}
-  if (own ? to.film || to[kind] : studio.agreed) return true
-  const yes = await view.notice(own ? kind : 'example'); if (yes) { studio.agree(); if (own) agreedTo = { ...to, of: f, [kind]: true } }
+  if (payer === holdsKey() && (own ? to.film || to[kind] : studio.agreed)) return true
+  const yes = await view.notice(own ? kind : 'example', holdsKey()); if (yes) { if (payer !== holdsKey()) agreedTo = {}; payer = holdsKey(); studio.agree(); if (own) agreedTo = { ...(agreedTo.of === f ? agreedTo : {}), of: f, [kind]: true } }
   return yes
 }
+/** Live work runs on the site's key, if it has one, or on the visitor's own. It is asked for here, when it is needed, and not before. */
+let shared
+const siteShares = () => (shared ??= siteHasKey().then((yes) => { if (yes === undefined) shared = null; return yes })) // asked as soon as there is something to press, so that no press has to wait for it
+async function keyed() { return holdsKey() || (await siteShares()) !== false || enterKey() }
+const enterKey = () => view.key({ holds: holdsKey, take: takeKey, forget: forgetKey })
+addEventListener('pagehide', () => { forgetKey(); view.keyless() }) // a browser may keep the page, and bring it back as it was
 const unapproved = () => studio.state.lines.some((l) => l.text.trim() && !l.approved) // the studio then says what is missing, and nothing is asked or cleared
 const working = () => studio.state.edits > 0
 let turn = 0 // the last film someone asked for wins, also when an earlier one finishes loading later

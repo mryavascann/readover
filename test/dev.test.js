@@ -12,5 +12,7 @@ test('serves the site with its security headers, ranges, and nothing outside it'
     const b = await get(port, '/_t.txt', { range: 'bytes=2-4' }); assert.equal(b.status, 206); assert.equal(b.body, '234')
     for (const p of ['/../package.json', '/%2e%2e/package.json', '/..%5cpackage.json', '/none']) assert.equal((await get(port, p)).status, 404, p)
     assert.equal((await get(port, '/api/session')).body, '{"ok":1}')
+    for (const host of ['evil.example', `evil.example:${port}`, 'localhost.evil.example']) assert.equal((await get(port, '/api/session', { host })).status, 404, `${host}: another name that points here may not use a key from .env`)
+    assert.equal((await get(port, '/api/session', { host: `localhost:${port}` })).status, 200)
   } finally { await rm(f, { force: true }); s.closeAllConnections(); s.close() }
 })

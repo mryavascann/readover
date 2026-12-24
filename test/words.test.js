@@ -22,7 +22,7 @@ test('how the voicing ended is said from what the checks found', () => {
   assert.equal(words.outcome([none, { text: 'B.', take: null }]), '1 of 2 lines have a voice. No different word found.'); assert.equal(words.outcome([{ text: 'B.', take: null }]), 'No voice was made.')
   assert.equal(words.outcome([l('one-check')], true), 'Stopped. The voice is ready. 1 line had only one check.')
 })
-test('the notice says what this site keeps', () => { const all = words.NOTICE.both.join(' '); assert.match(all, /does not store your video or your text/); assert.match(all, /IP address/) })
+test('the notice says what this site keeps', () => { const all = words.NOTICE.both.join(' '); assert.match(all, /does not store your video or your text/); for (const more of [words.NOTICE.shared, words.NOTICE.ownKey]) assert.match(more, /IP address and a counter in memory/) })
 import { compare, verdict } from '../web/check/heard.js'
 const said = (a, ...r) => words.differs(compare(a, r), a)
 test('what differs is said word by word, big or small, and never as an empty quote', () => {

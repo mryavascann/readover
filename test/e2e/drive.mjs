@@ -7,9 +7,9 @@ import { createDevServer } from '../../server/dev.js'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const KEYS = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, Backspace: 8 }
 
-/** `handlers`: fake answers for /api/*. `url`: drive a deployed site instead of a local one. */
+/** `handlers`: fake answers for /api/*. Unless it says otherwise, the site has a key of its own. `url`: drive a deployed site instead of a local one. */
 export async function drive({ width = 1440, height = 900, scale = 1, mobile = false, handlers = {}, inject, url, args = [] } = {}) {
-  const server = url ? null : await createDevServer(handlers); if (server) await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const server = url ? null : await createDevServer({ key: async () => Response.json({ shared: true }), ...handlers }); if (server) await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const site = url ?? `http://127.0.0.1:${server.address().port}/`, profile = await mkdtemp(join(tmpdir(), 'drive-'))
   const chrome = spawn(process.env.CHROME, ['--headless=new', '--disable-gpu', '--mute-audio', '--no-first-run', '--force-color-profile=srgb', '--remote-debugging-port=0', `--window-size=${width},${height}`, `--user-data-dir=${profile}`, ...args, 'about:blank'], { stdio: 'ignore' })
   let port; for (let i = 0; !port && i < 100; i++) { await wait(100); port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0] }

@@ -6,7 +6,8 @@
   "functions": {
     "api/read.js": { "maxDuration": 300 },
     "api/voice.js": { "maxDuration": 60 },
-    "api/session.js": { "maxDuration": 30 }
+    "api/session.js": { "maxDuration": 30 },
+    "api/key.js": { "maxDuration": 30 }
   },
   "headers": [
     {

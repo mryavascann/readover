@@ -51,6 +51,13 @@ export const PROBLEM = {
   daily_limit: 'Today’s live use of this site is used up. It opens again at {hour}. Writing captions yourself and the recorded example still work.',
   out_of_credit: 'The shared credit for this site is used up. Writing captions yourself and the recorded example still work.',
   closed: 'Live use is switched off right now. Writing captions yourself and the recorded example still work.',
+  needs_key: 'Live work needs a Sign-Speak key. Writing captions yourself and the recorded example work without one.',
+  bad_key: 'Sign-Speak does not know this key. Copy it again from your Sign-Speak dashboard.',
+  wrong_key: 'This kind of key cannot do live work. Use a secret key, which starts with s8k_sk_.',
+  too_many_keys: 'Too many keys that Sign-Speak does not know came from here. Wait ten minutes, then try again.',
+  key_out_of_credit: 'Your Sign-Speak key cannot pay for this: its credit or its quota is used up, or its account is on hold.',
+  key_no_live: 'Your Sign-Speak key is set to open no live sessions. Use another key for this check.',
+  sessions_full: 'No live session came free in time. The account’s limit or Sign-Speak’s own room for live sessions was used up. Try again later.',
   busy: 'Sign-Speak is busy. Try again in a moment.',
   no_second_check: 'The second check could not connect. Lines with one check are not cleared.',
   network: 'The connection dropped. Check your network and try again.',
@@ -66,8 +73,9 @@ export const EMPTY = 'Sign-Speak found no signing in this part. Type the English
 export const noneBetter = (verdict) => (['small', 'unchecked'].includes(verdict) ? 'No new try was better, so this voice stays. You can change the wording.' : 'No new try passed both checks. Change the wording, or keep this voice.')
 /** The example has its English and its voice already, so a new reading that fails takes nothing away. */
 export const NOT_REREAD = 'The signing could not be read this time. The voice and its checks are not affected.'
+const LIMITED = ['rate_limited', 'daily_limit', 'out_of_credit', 'closed', 'needs_key', 'bad_key', 'wrong_key', 'too_many_keys', 'key_out_of_credit', 'key_no_live']
 /** The same as a warning after a live run. A limit is named; for anything else, the way that is on the page. */
-export const notReread = (code) => `${NOT_REREAD} ${['rate_limited', 'daily_limit', 'out_of_credit', 'closed'].includes(code) ? problem(code) : 'To run it again, start the example over.'}`
+export const notReread = (code) => `${NOT_REREAD} ${LIMITED.includes(code) ? problem(code) : 'To run it again, start the example over.'}`
 /** Which voice the lines have now. Someone who does not hear it reads it here. */
 export const voiceName = (voice) => String(voice).replace('default-', '')
 export const TOO_LONG = 'These two are too long to read in one go.'
@@ -82,11 +90,15 @@ export const NOTICE = {
   film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. Each piece is deleted there after reading.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
   voice: ['The English you approved goes to Sign-Speak to be voiced and checked.', 'Your video is not sent for this. It stays in this page.'],
   example: ['The four approved English lines go to Sign-Speak to be voiced and checked.', 'The example film goes there in short pieces, to be read again. Your own video is not part of this.'],
-  both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone. To limit use, the site keeps your IP address and a counter in memory.'],
+  both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone.'],
+  shared: 'To limit use, the site keeps your IP address and a counter in memory.', // belongs to the last sentence of `both`
+  ownKey: 'This runs on your Sign-Speak key and uses its credit. Only after a wrong key does the site keep your IP address and a counter in memory.',
   tick: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy. Everyone in the video agreed to this, and nobody in it is under 13.',
   tickExample: 'I accept Sign-Speak’s End User License Agreement and Privacy Policy.',
   eula: 'https://develop.sign-speak.com/eula', privacy: 'https://develop.sign-speak.com/privacy',
 }
+/** The window for a visitor's own key. */
+export const KEY = { link: 'API key', held: 'API key in use', empty: 'Paste your key first.', trying: 'Trying the key…', taken: 'Your key is in use.', gone: 'The key is forgotten.' }
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const quote = (w) => `“${w}”`, more = (n) => (n ? `${count(n, 'more word')} ${n === 1 ? 'differs' : 'differ'}.` : '')
 /** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */

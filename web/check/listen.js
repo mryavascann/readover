@@ -10,6 +10,8 @@ const within = (p, ms, signal) => new Promise((ok, no) => {
   const stop = () => no(fail('stopped')), clock = setTimeout(() => no(fail('no_second_check')), ms); if (signal?.aborted) stop(); signal?.addEventListener('abort', stop, { once: true })
   Promise.resolve(p).then(ok, no).finally(() => { clearTimeout(clock); signal?.removeEventListener('abort', stop) })
 })
+/** What Sign-Speak says when a live session cannot start or go on, in the page's own codes. */
+const meaning = (code, own) => ({ too_many_waiting: 'sessions_full', waiting_timeout: 'sessions_full', overloaded: 'busy', insufficient_credits: own ? 'key_out_of_credit' : 'out_of_credit', quota_exceeded: own ? 'key_out_of_credit' : 'out_of_credit', account_suspended: own ? 'key_out_of_credit' : 'out_of_credit' })[code] ?? code ?? 'network'
 const LEAD = 0.5, GAP = 1.5 // seconds of silence before the first line and between two lines
 
 /**
@@ -42,7 +44,7 @@ export async function listen(sounds, { headers = {}, onLine = () => {}, signal, 
 
   const audio = new AudioContext({ sampleRate: 48000 }), out = audio.createMediaStreamDestination(), call = new RTCPeerConnection({ iceServers: ticket.iceServers })
   const channel = call.createDataChannel('sign-speak-events'), auth = { Authorization: `Bearer ${ticket.secret}` }, segments = []
-  let url = null, broke = null
+  const own = 'x-sign-speak-key' in headers; let url = null, broke = null, queued = false
   const alive = () => { if (signal?.aborted) throw fail('stopped'); if (broke) throw fail(broke) }
   try {
     await within(audio.resume(), patience, signal)
@@ -50,18 +52,19 @@ export async function listen(sounds, { headers = {}, onLine = () => {}, signal, 
       const m = JSON.parse(e.data)
       if (m.type === 'session.admitted') resolve()
       else if (m.type === 'asr.transcript.done') segments.push(...(m.segments ?? []))
-      else if (m.type === 'error' && m.fatal) broke = m.error?.code ?? 'network'
+      else if (m.type === 'session.waiting') queued = true
+      else if (m.type === 'error' && m.fatal) broke = meaning(m.error?.code, own)
     } })
     call.onconnectionstatechange = () => { if (call.connectionState === 'failed') broke = 'network' }
     out.stream.getAudioTracks().forEach((t) => call.addTrack(t, out.stream))
     await within(call.createOffer().then((offer) => call.setLocalDescription(offer)), patience, signal)
     await within(Promise.race([new Promise((r) => { call.onicegatheringstatechange = () => call.iceGatheringState === 'complete' && r() }), wait(2500)]), patience, signal)
     const answer = await within(fetch(`${API}/v1/realtime/calls`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/sdp' }, body: call.localDescription.sdp, signal }).catch(() => { throw fail('network') }), patience, signal)
-    if (answer.status !== 201) throw fail((await answer.json().catch(() => ({})))?.error?.code ?? 'network')
+    if (answer.status !== 201) throw fail(meaning((await answer.json().catch(() => ({})))?.error?.code, own))
     url = new URL(answer.headers.get('Location'), API)
     await within(answer.text().then((sdp) => call.setRemoteDescription({ type: 'answer', sdp })), patience, signal)
     const limit = Date.now() + patience; let admitted = false; ready.then(() => { admitted = true })
-    while (!admitted) { alive(); if (Date.now() > limit) throw fail('no_second_check'); await wait(50) }
+    while (!admitted) { alive(); if (Date.now() > limit) throw fail(queued ? 'sessions_full' : 'no_second_check'); await wait(50) }
 
     // Once the last sound ends, the browser sends nothing more, and the service waits for the rest of the line without ever writing it. Silence keeps the line open.
     const still = audio.createConstantSource(); still.offset.value = 0; still.connect(out); still.start()

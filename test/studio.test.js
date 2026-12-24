@@ -294,3 +294,11 @@ test('tries that the service cut short say why', async () => {
 test('when no part could be read, there is a reason for the whole film, also when the parts have different ones', async () => {
   let n = 0; const r = await drafted({ read: async () => { throw code(['unreadable', 'busy'][n++]) } }); assert.equal(r.s.problem, 'busy', 'the one that is not about a single part')
 })
+test('a key that is refused is not sent again for every sentence: the work ends there and says so once', async () => {
+  const still = Array(12).fill(0.1), moves = [...still, ...Array.from({ length: 10 }, () => [...Array(40).fill(8), ...still]).flat()]
+  for (const c of ['bad_key', 'key_out_of_credit', 'needs_key', 'out_of_credit']) {
+    let sent = 0; const r = await drafted({ moves, seconds: moves.length / 10, read: async () => { sent++; await new Promise((ok) => setTimeout(ok, 2)); throw code(c) } }); assert.ok(r.s.lines.length >= 8, `${r.s.lines.length} sentences`); assert.ok(sent <= 3, `${c}: sent ${sent} times`); assert.equal(r.s.problem, c); assert.ok(r.s.lines.every((l) => l.read === 'failed' && l.code === c))
+  }
+  let busy = 0; const b = await drafted({ moves, seconds: moves.length / 10, read: async () => { if (busy++ < 2) throw code('busy'); return [{ text: 'One.' }] } }); assert.equal(b.s.lines.filter((l) => l.read === 'failed').length, 2, 'a passing trouble still lets the others through')
+  const v = await drafted({ moves, seconds: moves.length / 10, read: async () => [{ text: 'One.' }], no: { code: 'bad_key' } }); v.studio.approveAll(); await v.studio.voiceAll(); assert.ok(v.calls.spoken.length <= 3, `voiced ${v.calls.spoken.length} times`); assert.equal(v.s.problem, 'bad_key')
+})

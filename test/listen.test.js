@@ -52,3 +52,15 @@ test('the line to the service stays open with silence until the last words are w
     assert.equal(still.offset.value, 0); assert.equal(still.to, out); assert.deepEqual(log, ['open', 'line', 'hung up', 'closed'])
   } finally { Object.assign(globalThis, keep) }
 })
+test('a session that waited in line, and credit that ran out, are told by their own names', async () => {
+  const keep = { AudioContext: globalThis.AudioContext, RTCPeerConnection: globalThis.RTCPeerConnection, fetch: globalThis.fetch }; let first, answer = 201, code
+  globalThis.AudioContext = class { createMediaStreamDestination() { return { stream: { getAudioTracks: () => [] } } } async resume() {} async close() {} }
+  globalThis.RTCPeerConnection = class { iceGatheringState = 'complete'; localDescription = { sdp: 'v=0' }; set onicegatheringstatechange(f) { f() } createDataChannel() { return (this.channel = {}) } async createOffer() { return {} } async setLocalDescription() {} async setRemoteDescription() { if (first) this.channel.onmessage({ data: JSON.stringify(first) }) } close() {} }
+  globalThis.fetch = async (url, init = {}) => (String(url) === '/api/session' ? Response.json({ secret: 's', iceServers: [] }) : init.method === 'DELETE' ? new Response(null, { status: 204 }) : answer === 201 ? new Response('v=0', { status: 201, headers: { Location: '/v1/realtime/calls/x' } }) : Response.json({ error: { code } }, { status: answer }))
+  try {
+    const run = (headers = {}) => listen([{ duration: 1 }], { patience: 150, headers }), mine = { 'x-sign-speak-key': 'not-a-real-key' }
+    await assert.rejects(run(), { code: 'no_second_check' }); first = { type: 'session.waiting' }; await assert.rejects(run(mine), { code: 'sessions_full' })
+    first = { type: 'error', fatal: true, error: { code: 'waiting_timeout' } }; await assert.rejects(run(mine), { code: 'sessions_full' }); first = { type: 'error', fatal: true, error: { code: 'quota_exceeded' } }; await assert.rejects(run(mine), { code: 'key_out_of_credit' }); await assert.rejects(run(), { code: 'out_of_credit' })
+    answer = 402; code = 'insufficient_credits'; await assert.rejects(run(mine), { code: 'key_out_of_credit' }); answer = 503; code = 'overloaded'; await assert.rejects(run(mine), { code: 'busy' })
+  } finally { Object.assign(globalThis, keep) }
+})

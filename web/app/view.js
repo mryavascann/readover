@@ -314,7 +314,7 @@ export function createView(studio, act) {
     show($('empty'), !loading && s.phase === 'empty'); show(video, s.phase !== 'empty' || loading); show($('tracks'), s.moves.length); $('play').disabled = s.phase === 'empty' || s.phase === 'opening'
     if (s.phase === 'empty') { put($('cap'), ''); put($('now-text'), '') }
     if (s.phase === 'opening') { put($('cap'), s.name); put($('now-text'), ''); put($('time'), '') } show($('panel'), s.phase !== 'empty')
-    show($('to-example'), !loading && !s.busy && (own || !s.recorded || s.touched)); put($('to-example'), s.source === 'example' ? 'Start the example over' : 'Open the example'); $('own').disabled = $('to-example').disabled = Boolean(s.busy)
+    show($('to-example'), !loading && !s.busy && (own || !s.recorded || s.touched)); put($('to-example'), s.source === 'example' ? 'Start the example over' : 'Open the example'); $('own').disabled = $('to-example').disabled = $('key').disabled = Boolean(s.busy)
     show($('live'), s.source === 'example' && s.recorded && !s.busy); show($('taped'), s.recorded && !s.busy); put($('taped'), s.recorded ? words.exampleLabel(s.recorded) : '')
     const at = stepOf(s); show($('step'), at); put($('step'), at ? words.STEPS[at - 1] : ''); show($('credit-film'), !own); show($('last'), !loading && !own && s.phase === 'editing'); $('last-own').disabled = Boolean(s.busy); put($('signing-name'), words.laneName(s.source))
     put($('voice-on'), `Sound: ${act.voiceOn() ? 'on' : 'off'}`); show($('voice-on'), voiced); put($('total'), [s.quiet ? `Quiet for ${seconds(s.quiet)} in all` : voiced && s.signing.length ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
@@ -346,6 +346,7 @@ export function createView(studio, act) {
 
   const noSecond = (code) => (code === 'no_second_check' ? '' : 'The second check did not run. ') + words.problem(code)
   const BACK = 'The voice you had is back.', NEXT = { not_approved: ['Go to the next line to approve', () => toApprove()], daily_limit: ['Open the example', () => act.example()], closed: ['Open the example', () => act.example()], out_of_credit: ['Open the example', () => act.example()] }
+  for (const c of ['needs_key', 'bad_key', 'wrong_key', 'too_many_keys', 'key_out_of_credit']) NEXT[c] = [c === 'needs_key' ? 'Enter your key' : 'Enter another key', () => act.key()]
   for (const c of ['not_a_video', 'cannot_open', 'film_too_long', 'film_too_big']) NEXT[c] = ['Choose another video', () => $('file').click()]
   function drawAlarm() {
     const code = local ?? state.problem ?? (state.trouble === quietTrouble ? null : state.trouble); if (code !== named) { named = code; unseen = Boolean(code) } show($('alarm'), code); if (!code) return
@@ -445,7 +446,7 @@ export function createView(studio, act) {
   on('to-example', () => act.example()); on('play', () => (now.playing ? act.pause() : play())); video.addEventListener('click', () => (now.playing ? act.pause() : play()))
   on('voice-on', () => { act.setVoice(!act.voiceOn()); drawAround(); time(now.t, now.playing) })
   on('alarm-close', () => { const back = seen === 'first' ? $('see') : $('line').hidden ? $('own') : $('line'), far = !sticks($('alarm')); hush(); back.focus({ preventScroll: true }); if (far) reveal(back) })
-  on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live(chosen ?? undefined))
+  on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live(chosen ?? undefined)); on('key', () => act.key())
   on('line-play', () => { if (part && now.playing) return act.pause(); const l = line(); play(l.start, l.end, true) }); on('hush-play', () => { const q = longest(line()); if (q) play(q.start, q.end) })
   on('text', (e) => { const one = (t) => t.replace(/\s*\n+\s*/g, ' ').trimStart(), flat = one(e.target.value); if (flat !== e.target.value) { const at = one(e.target.value.slice(0, e.target.selectionStart)).length; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
   $('approve').addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault() }); $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault() }) // one press, one line
@@ -489,12 +490,15 @@ export function createView(studio, act) {
     if (dialog.open || performance.now() - refused < 600) return Promise.resolve(false) // a second press right after Cancel lands on the button that opened the window
     return new Promise((done) => {
       const back = document.activeElement
-      const finish = (answer) => { dialog.removeEventListener('close', left); $(yes).onclick = $(no).onclick = null; if (dialog.open) dialog.close(); if (!answer) refused = performance.now(); if (back?.isConnected && back.offsetParent !== null) back.focus({ preventScroll: true }); done(answer) }
+      let over = false
+      const finish = (answer) => { if (over) return; over = true; dialog.removeEventListener('close', left); $(yes).onclick = $(no).onclick = null; if (dialog.open) dialog.close(); if (!answer) refused = performance.now(); if (back?.isConnected && back.offsetParent !== null) back.focus({ preventScroll: true }); done(answer) }
       const left = () => { if (!dialog.open) finish(false) } // Esc. The browser tells this late: by then the window may be open again
-      $(yes).onclick = () => { if (ok()) finish(true) }; $(no).onclick = () => finish(false); dialog.addEventListener('close', left); dialog.showModal()
+      $(yes).onclick = async () => { if (await ok()) finish(true) }; $(no).onclick = () => finish(false); dialog.addEventListener('close', left); dialog.showModal()
     })
   }
   let refused = -1e6
+  let quitKey = () => {}
+  const drawKey = (held) => put($('key-link'), held ? words.KEY.held : words.KEY.link)
   return {
     video, draw, time, say,
     /** The first screen, or the work. `led`: someone asked for it, so the focus comes along. */
@@ -506,14 +510,32 @@ export function createView(studio, act) {
     openOn() { const l = line(), q = l?.placed?.quiet[0]; return q ? (q.start + q.end) / 2 : l ? l.start + 0.01 : 0 },
     startOf: () => (line() ? line().start + 0.01 : 0),
     ready() { loading = false; draw(state) },
-    notice(kind) {
-      const n = words.NOTICE; put($('notice-title'), n.title); $('notice-list').replaceChildren(...[...n[kind], ...n.both].map((t) => make('li', '', t))); put($('notice-words'), kind === 'film' ? n.tick : n.tickExample); $('notice-eula').href = n.eula; $('notice-privacy').href = n.privacy; $('notice-tick').checked = false; put($('notice-miss'), '')
-      return ask($('notice'), 'notice-yes', 'notice-no', () => { const yes = $('notice-tick').checked; if (!yes) { put($('notice-miss'), 'Tick the box first. Nothing has been sent.'); $('notice-tick').focus() } return yes })
+    /** `own`: the visitor's own key pays for it. */
+    notice(kind, own = false) {
+      const n = words.NOTICE; put($('notice-title'), n.title); $('notice-list').replaceChildren(...[...n[kind], n.both[0], `${n.both[1]} ${own ? n.ownKey : n.shared}`].map((t) => make('li', '', t))); put($('notice-words'), kind === 'film' ? n.tick : n.tickExample); $('notice-eula').href = n.eula; $('notice-privacy').href = n.privacy; $('notice-tick').checked = false; put($('notice-miss'), '')
+      return ask($('notice'), 'notice-yes', 'notice-no', () => { const yes = $('notice-tick').checked; if (!yes) { put($('notice-miss'), 'Tick the box first. No video and no text has been sent.'); $('notice-tick').focus() } return yes })
     },
+    /** Asks for the visitor's own key. `take` tries it and keeps it; what was typed is wiped from the field as soon as the window closes, and closing it always means no. */
+    async key({ holds, take, forget }) {
+      const field = $('key-field'), box = $('key-box'), stop = new AbortController(); let trying = false, last = 0
+      if (document.querySelector('dialog[open]')) return false
+      const tell = (text, wrong = false) => { const mine = ++last; put($('key-miss'), ''); field.setAttribute('aria-invalid', String(wrong)); if (text) setTimeout(() => { if (mine === last) put($('key-miss'), text) }, 60) } // emptied first: the same words twice are told twice
+      const refuse = (text) => { tell(text, true); field.focus(); field.select() }
+      field.value = ''; tell(''); show($('key-forget'), holds()); quitKey = () => stop.abort(); box.oncancel = $('key-no').onpointerdown = quitKey
+      $('key-forget').onclick = () => { quitKey(); forget(); drawKey(false); box.close(); say(words.KEY.gone) }; field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('key-yes').click() } }
+      const taken = await ask(box, 'key-yes', 'key-no', async () => {
+        if (trying) return false; if (!field.value.trim()) { refuse(words.KEY.empty); return false }
+        trying = true; tell(words.KEY.trying)
+        try { await take(field.value, stop.signal); return true } catch (e) { if (!stop.signal.aborted) refuse(words.problem(e.code)); return false } finally { trying = false }
+      })
+      quitKey(); field.value = ''; tell(''); drawKey(holds()); if (taken) { hush(); say(words.KEY.taken) }; return taken
+    },
+    /** The page is being left: the key is gone already, and nothing here may say otherwise if the page comes back. */
+    keyless() { quitKey(); $('key-field').value = ''; drawKey(false) },
     leaving: () => ask($('leave'), 'leave-yes', 'leave-no'),
     fail,
     /** Takes an open question away, as if it was answered with no. */
-    close() { for (const d of document.querySelectorAll('dialog[open]')) d.close() },
+    close() { quitKey(); for (const d of document.querySelectorAll('dialog[open]')) d.close() },
     building(yes) { building = yes; if (yes) local = null; since = Date.now(); if (yes) say('Putting the voice into your video.'); drawAround() },
   }
 }

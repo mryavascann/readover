@@ -27,6 +27,7 @@
   <p class="taped" id="taped" hidden></p>
   <p class="taped" id="step" hidden></p>
   <div class="ways">
+    <button class="btn link" id="key" type="button"><span class="vh">Sign-Speak </span><span id="key-link">API key</span></button>
     <button class="btn link" id="live" type="button" hidden></button>
     <button class="btn link" id="to-example" type="button" hidden>Open the example</button>
     <button class="btn link" id="own" type="button">Use my own video</button>
@@ -219,6 +220,15 @@
   <p class="links"><a id="notice-eula" target="_blank" rel="noopener noreferrer">End User License Agreement</a><a id="notice-privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
   <p class="miss" id="notice-miss" role="alert"></p>
   <div class="row"><button class="btn solid" id="notice-yes" type="button">Agree and send</button><button class="btn" id="notice-no" type="button">Cancel</button></div>
+</dialog>
+
+<dialog id="key-box" aria-labelledby="key-title">
+  <h2 class="big" id="key-title">Use your Sign-Speak key</h2>
+  <p>Live work runs on your key and uses its credit. The recorded example and captions you write yourself need no key.</p>
+  <div class="key-in"><label for="key-field">Sign-Speak API key</label><input id="key-field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" aria-describedby="key-where key-miss" data-1p-ignore data-lpignore="true" data-bwignore="true" autofocus></div>
+  <p class="fine" id="key-where">Your key stays in this page’s memory and goes only to Sign-Speak, through this site’s server, which does not store or log it. Leave, close or reload the page and it is gone.</p>
+  <p class="miss" id="key-miss" role="alert"></p>
+  <div class="row"><button class="btn solid" id="key-yes" type="button">Use this key</button><button class="btn" id="key-forget" type="button" hidden>Forget key</button><button class="btn" id="key-no" type="button">Cancel</button></div>
 </dialog>
 
 <dialog id="leave" aria-labelledby="leave-title">

@@ -15,6 +15,8 @@ const unheard = { unsaid: null, take: null, before: null, tried: [], noneBetter:
 /** What comes back when the same words are typed again. */
 const memory = ({ text, approved, take, before, tried, noneBetter, kept, again }, voice) => ({ words: text.trim(), voice, of: { approved, take, before, tried, noneBetter, kept, again } })
 /** Reasons that lie in one line itself. Every other one is the service, the connection or a limit, and would stop the next line too. */
+/** After one of these, asking again for the next sentence can only fail the same way. A wrong key sent for every sentence would also look like someone guessing keys. */
+const FINAL = ['needs_key', 'bad_key', 'wrong_key', 'too_many_keys', 'key_out_of_credit', 'out_of_credit', 'daily_limit', 'rate_limited', 'closed', 'not_agreed']
 const ITS_OWN = ['too_long', 'too_large', 'text_too_long', 'bad_request', 'unreadable']
 /** When every line failed: why. With different reasons, one that does not lie in a single line goes first. */
 const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[key]) ? (lines.find((l) => !ITS_OWN.includes(l[key])) ?? lines[0])[key] : null)
@@ -26,7 +28,7 @@ const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, secon
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
 
 export function createStudio({ film, readClip, speak, listen, mix }) {
-  let state = fresh(), settled = state, opens = 0, takes = 0, agreed = false, stopper = null; const watchers = new Set()
+  let state = fresh(), settled = state, opens = 0, takes = 0, agreed = false, stopper = null, refused = null; const watchers = new Set()
   /** The voice of a line counts only while it says exactly the words that are approved now. */
   const voiced = (l) => Boolean(l.approved && l.take?.sound && l.take.approved === l.text.trim())
 
@@ -49,12 +51,13 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   async function job(name, work, step = null) {
     if (state.busy) return
     if (!agreed) return set({ problem: 'not_agreed' })
-    stopper = new AbortController(); set({ busy: name, step, problem: null, unread: null, trouble: null, back: false })
+    stopper = new AbortController(); refused = null; set({ busy: name, step, problem: null, unread: null, trouble: null, back: false })
     try { await work(stopper.signal) } catch (e) { if (!ended(stopper.signal, e.code)) set({ problem: e.code ?? 'network' }) } finally { stopper = null; set({ busy: null, step: null }) }
   }
   const ended = (signal, code) => signal.aborted || code === 'stopped' // what a broken-off request reports is not a problem
   const canSpread = (l) => Boolean(l?.take?.sound && piecesOf(l.take.sound, l.end - l.start, true).length > 1)
-  const tools = (signal) => ({ speak: (t, v) => speak(t, v, signal), listen: (b) => listen(b, { signal }) })
+  const once = (send) => async (...a) => { if (refused) throw refused; try { return await send(...a) } catch (e) { if (FINAL.includes(e.code)) refused ??= e; throw e } }
+  const tools = (signal) => ({ speak: once((t, v) => speak(t, v, signal)), listen: once((b) => listen(b, { signal })) }), readOne = once((clip, signal) => readClip(clip, signal))
 
   async function readParts(which, signal) {
     const todo = (which ? [which].flat().map(find).filter(Boolean) : unread(state.lines)).map((l) => l.id); set({ phase: 'editing', lines: state.lines.map((l) => (todo.includes(l.id) ? { ...l, read: 'waiting', code: null } : l)) })
@@ -63,7 +66,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
       while (next < todo.length && !signal.aborted) {
         const l = find(todo[next++]); if (l?.read !== 'waiting') continue
         edit(l.id, { read: 'reading', since: Date.now() }); const then = (change) => { if (find(l.id)?.read === 'reading') edit(l.id, change) }
-        try { const text = (await readClip(await film.pieceOf(state.film, l.start, l.end), signal)).map((s) => s.text).join(' ').trim(); then((now) => { const stays = now.approved || now.mine || now.text !== l.text; return !text ? { read: 'empty', ...(now.approved ? {} : { draft: null }) } : { read: 'done', draft: text, readNow: true, beside: stays && text !== now.text.trim(), ...(stays ? {} : { text, approved: false, take: null }) } }) }
+        try { const text = (await readOne(await film.pieceOf(state.film, l.start, l.end), signal)).map((s) => s.text).join(' ').trim(); then((now) => { const stays = now.approved || now.mine || now.text !== l.text; return !text ? { read: 'empty', ...(now.approved ? {} : { draft: null }) } : { read: 'done', draft: text, readNow: true, beside: stays && text !== now.text.trim(), ...(stays ? {} : { text, approved: false, take: null }) } }) }
         catch (e) { then(ended(signal, e.code) ? { read: 'no' } : { read: 'failed', code: e.code ?? 'network' }) }
       }
     }))

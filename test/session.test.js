@@ -50,7 +50,7 @@ test('upstream trouble becomes a plain code, without upstream text', async () =>
   const r = rig({ mint: Response.json({ error: { code: 'insufficient_credits', message: `key ${KEY} has 0 credits` } }, { status: 402 }) }), res = await r.call(), t = await res.text()
   assert.equal(res.status, 503); assert.equal(JSON.parse(t).code, 'out_of_credit'); assert.ok(!t.includes('credits left') && !t.includes(KEY) && !t.includes('has 0'))
 })
-test('a switch closes live sessions; no key means closed too', async () => {
+test('a switch closes live sessions; a site without a key asks for one', async () => {
   assert.equal((await (await rig({ config: { open: false } }).call()).json()).code, 'closed')
-  const h = createSessionHandler({ apiKey: '', log: () => {} }); assert.equal((await h(new Request('https://a.example/api/session', { method: 'POST', headers: { origin: 'https://a.example' }, body: '{}' }))).status, 503)
+  const h = createSessionHandler({ apiKey: '', log: () => {} }); assert.equal((await h(new Request('https://a.example/api/session', { method: 'POST', headers: { origin: 'https://a.example' }, body: '{}' }))).status, 401)
 })
