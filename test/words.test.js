@@ -16,11 +16,11 @@ test('the hour live use opens again is on the visitor’s own clock', () => {
 
 test('how the voicing ended is said from what the checks found', () => {
   const l = (verdict, o = {}) => ({ text: 'A.', placed: {}, take: { verdict }, ...o }), none = l('none')
-  assert.equal(words.outcome([none, none]), 'The voice is ready. No different word found.'); assert.equal(words.outcome([l('different'), none]), 'The voice is ready. 1 line for you to decide.')
-  assert.equal(words.outcome([l('different', { kept: true }), none]), 'The voice is ready. You kept 1 line that a check wrote differently.')
-  assert.equal(words.outcome([l('one-check'), l('one-check'), none]), 'The voice is ready. 2 lines had only one check.'); assert.equal(words.outcome([l('unchecked')]), 'The voice is ready. 1 line was not checked.')
-  assert.equal(words.outcome([none, { text: 'B.', take: null }]), '1 of 2 lines have a voice. No different word found.'); assert.equal(words.outcome([{ text: 'B.', take: null }]), 'No voice was made.')
-  assert.equal(words.outcome([l('one-check')], true), 'Stopped. The voice is ready. 1 line had only one check.')
+  assert.equal(words.outcome([none, none]), 'The voice is ready. No different word found.'); assert.equal(words.outcome([l('different'), none]), 'The voice is ready. 1 sentence for you to decide.')
+  assert.equal(words.outcome([l('different', { kept: true }), none]), 'The voice is ready. You kept 1 sentence that a check wrote differently.')
+  assert.equal(words.outcome([l('one-check'), l('one-check'), none]), 'The voice is ready. 2 sentences had only one check.'); assert.equal(words.outcome([l('unchecked')]), 'The voice is ready. 1 sentence was not checked.')
+  assert.equal(words.outcome([none, { text: 'B.', take: null }]), '1 of 2 sentences have a voice. No different word found.'); assert.equal(words.outcome([{ text: 'B.', take: null }]), 'No voice was made.')
+  assert.equal(words.outcome([l('one-check')], true), 'Stopped. The voice is ready. 1 sentence had only one check.')
 })
 test('the notice says what this site keeps', () => { const all = words.NOTICE.both.join(' '); assert.match(all, /does not store your video or your text/); for (const more of [words.NOTICE.shared, words.NOTICE.ownKey]) assert.match(more, /IP address and a counter in memory/) })
 import { compare, verdict } from '../web/check/heard.js'
@@ -58,12 +58,12 @@ test('the short form says what neither check wrote; the rest is told where the l
 })
 test('small differences are counted at the end too', () => {
   const l = (verdict) => ({ text: 'A.', placed: {}, take: { verdict } })
-  assert.equal(words.outcome([l('small'), l('none')]), 'The voice is ready. 1 line has a small difference.'); assert.equal(words.outcome([l('small'), l('small'), l('different')]), 'The voice is ready. 1 line for you to decide. 2 lines have a small difference.')
+  assert.equal(words.outcome([l('small'), l('none')]), 'The voice is ready. 1 sentence has a small difference.'); assert.equal(words.outcome([l('small'), l('small'), l('different')]), 'The voice is ready. 1 sentence for you to decide. 2 sentences have a small difference.')
 })
 test('the way out names every line that is not clear', () => {
   const l = (verdict, kept) => ({ text: 'A.', placed: {}, kept, take: { verdict } })
-  assert.equal(words.unclear([l('none')]), ''); assert.equal(words.unclear([l('unchecked'), l('one-check'), l('none')]), '1 line had only one check. 1 line was not checked.')
-  assert.equal(words.unclear([l('different'), l('unchecked'), l('small')]), '1 line still needs a decision. Try again, or keep the voice. 1 line was not checked. 1 line has a small difference.'); assert.equal(words.unclear([l('different', true)]), '')
+  assert.equal(words.unclear([l('none')]), ''); assert.equal(words.unclear([l('unchecked'), l('one-check'), l('none')]), '1 sentence had only one check. 1 sentence was not checked.')
+  assert.equal(words.unclear([l('different'), l('unchecked'), l('small')]), '1 sentence still needs a decision. Try again, or keep the voice. 1 sentence was not checked. 1 sentence has a small difference.'); assert.equal(words.unclear([l('different', true)]), '')
 })
 test('one check on its own never says that a word is missing', () => { assert.equal(said('We signed a lease.', 'We signed lease.'), 'The check did not write “a”.'); assert.equal(said('We signed a lease.', 'We signed lease.', null), 'The check did not write “a”.') })
 test('the way out names only what can still be done', () => {
@@ -93,7 +93,7 @@ test('a long stretch is cut between two words, and says so', () => {
   for (const t of [h.was, ...h.came.map((c) => c.text)]) { assert.ok(t.length <= 29, t); assert.ok(!/\s…$/.test(t), t) }
 })
 test('the example speaks about its signer, never as if the visitor signed it', () => {
-  assert.equal(words.unclear([{ text: 'A.', placed: {}, take: { verdict: 'different' } }]), '1 line still needs a decision. Try again, or keep the voice.')
+  assert.equal(words.unclear([{ text: 'A.', placed: {}, take: { verdict: 'different' } }]), '1 sentence still needs a decision. Try again, or keep the voice.')
   assert.equal(words.exampleLabel('23 December 2026'), 'Example film. Voice checked 23 December 2026.')
   assert.equal(words.laneName('example'), 'The signing'); assert.equal(words.laneName('own'), 'Your signing')
 })

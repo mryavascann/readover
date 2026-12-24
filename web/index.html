@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Readover</title>
-<meta name="description" content="Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.">
+<meta name="description" content="For Deaf creators who use American Sign Language. You approve the English, Readover voices it, then shows you in writing what the voice said.">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#29113a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2329113a'/%3E%3Cg fill='none' stroke-width='2.6'%3E%3Cpath stroke='%23efe6da' d='M2 12c4-9 6-9 9 0s4 1 7 0M2 20c4-9 6-9 9 0s4 1 7 0'/%3E%3Cpath stroke='%23ffc83d' d='M18 12h12M18 20h12'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#1d1226">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231d1226'/%3E%3Cg fill='none' stroke='%23ffc83d' stroke-width='2.6'%3E%3Cpath d='M2 12c4-9 6-9 9 0s4 1 7 0h12M2 20c4-9 6-9 9 0s4 1 7 0h12'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app/page.css">
 <script type="module" src="app/main.js"></script>
 </head>
 <body>
-<a class="skip" id="skip" href="#line">Skip to the open line</a>
+<a class="skip" id="skip" href="#line">Skip to the open sentence</a>
 
 <div class="alarm" id="alarm" role="region" aria-label="Message" hidden>
   <p id="alarm-text"></p>
@@ -23,12 +23,8 @@
 
 <header class="top">
   <h1 class="name"><a id="home" href="#">Readover</a></h1>
-  <p class="whom">For ASL creators</p>
-  <p class="taped" id="taped" hidden></p>
-  <p class="taped" id="step" hidden></p>
   <div class="ways">
-    <button class="btn link" id="key" type="button"><span class="vh">Sign-Speak </span><span id="key-link">API key</span></button>
-    <button class="btn link" id="live" type="button" hidden></button>
+    <button class="btn link" id="key" type="button" hidden><span class="vh">Sign-Speak </span><span id="key-link">API key</span></button>
     <button class="btn link" id="to-example" type="button" hidden>Open the example</button>
     <button class="btn link" id="own" type="button">Use my own video</button>
     <input class="vh" id="file" type="file" accept="video/*" tabindex="-1" aria-hidden="true">
@@ -44,34 +40,40 @@
 
 <main>
   <section class="cover" id="cover" aria-labelledby="cover-title">
-    <canvas id="cover-line" aria-hidden="true"></canvas>
-    <h2 id="cover-title"><span class="big a">The voice stopped. </span><span class="big b">The signing went on.</span></h2>
-    <p class="cover-quiet" id="cover-quiet"></p>
-    <video class="cover-film" id="cover-film" muted playsinline preload="auto" aria-label="A signer in front of a plain wall. The film has no sound."></video>
-    <div class="cover-label"><p id="cover-label"></p><button class="hold" id="hold" type="button" aria-label="Pause the film"><i></i></button></div>
-    <p class="promise" id="tag">Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.</p>
-    <div class="go"><p id="voiceless">Readover makes the voice from English you approve, then writes down what it said.</p><div class="go-ways"><button class="btn solid" id="cover-own" type="button">Use my own video</button><a class="btn link" id="see" href="#example">See this example</a></div></div>
+    <h2 class="big" id="cover-title"><span>You film in</span> <span>sign language.</span> <span>Read what the</span> <span>English voice said.</span></h2>
+    <p class="about" id="about">For Deaf creators who use American Sign Language. You approve the English, Readover voices it, then shows you in writing what the voice said.</p>
+    <div class="reel" id="reel">
+      <video id="cover-film" muted playsinline preload="auto" aria-label="One person signing in front of a plain wall. The film has no sound."></video>
+      <video id="cover-film-2" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+    </div>
+    <div class="reel-name"><p>Example film</p><button class="hold" id="hold" type="button" aria-label="Pause the film"><i></i></button></div>
+    <p class="voice-name" id="cover-voice">The English voice</p>
+    <canvas class="ribbon left" id="cover-left" aria-hidden="true"></canvas><canvas class="ribbon right" id="cover-right" aria-hidden="true"></canvas>
+    <div class="rows" id="cover-rows">
+      <p class="mine"><span class="label">You approved</span> <span class="words"><b>People</b> now write messages</span></p>
+      <p class="said"><span class="label">The voice said</span> <span class="words" id="cover-said"><mark data-for="People"><i>Gibel</i></mark> now write messages</span></p>
+    </div>
+    <div class="go"><a class="btn solid" id="see" href="#example">See it catch a mistake</a><button class="btn link" id="cover-own" type="button">Use my own video</button></div>
   </section>
 
   <div class="page" id="page">
-    <canvas class="ribbon" id="ribbon" aria-hidden="true"></canvas>
-
     <section class="bay" id="bay" aria-label="Film">
       <div class="film" id="film">
         <video id="video" playsinline muted preload="auto"></video>
         <div class="empty" id="empty" hidden>
-          <p class="drop">Drop an ASL video here</p>
+          <p class="drop">Drop a signed video here</p>
           <p>Up to 2 minutes and 500 MB. MP4, MOV or WebM.</p>
           <button class="btn solid" id="choose" type="button">Choose a video</button>
         </div>
       </div>
-      <div class="strip" id="panel">
-        <button class="play" id="play" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path id="play-shape" d="M4 2 18 10 4 18Z"/></svg><span class="vh" id="play-word">Play</span></button>
+      <canvas class="ribbon left" id="ribbon" aria-hidden="true"></canvas><canvas class="ribbon right" id="ribbon-2" aria-hidden="true"></canvas>
+      <div class="deck" id="panel">
+        <button class="btn play" id="line-play" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path id="line-shape" d="M4 2 18 10 4 18Z"/></svg><span id="line-word">Play this sentence</span></button>
+        <button class="btn play" id="voice-on" type="button">Play with sound</button>
         <div class="under">
           <p class="cap" id="cap"></p>
           <p class="now" id="now"><span class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="now-text"></span></p>
         </div>
-        <div class="beside"><p class="time" id="time"></p><button class="btn small" id="voice-on" type="button">Sound: on</button></div>
       </div>
     </section>
 
@@ -85,50 +87,53 @@
 
     <section class="line" id="line" aria-labelledby="line-title" tabindex="-1" hidden>
       <div class="event" id="event">
-        <h2 id="line-title"><span class="vh" id="line-when"></span><span class="when" id="line-at" aria-hidden="true"></span> <span id="line-short"></span></h2>
-        <p class="odd big" id="odd" hidden></p>
-      </div>
-      <div class="says"><p class="long" id="line-long"></p><ul id="hush-list"></ul></div>
-      <div class="room" id="room" aria-hidden="true"></div>
-
-      <div class="event hush" id="hush" hidden>
-        <h3><span class="when" id="hush-at"></span> <span id="hush-short"></span></h3>
-        <p class="odd big" id="hush-long"><span>Quiet for</span><b id="hush-for"></b></p>
-        <div class="hush-more" id="hush-more"><p>while the signing goes on.</p><button class="btn link" id="hush-play" type="button">Play this part</button></div>
+        <p class="place"><span class="step" id="step" hidden></span><span id="line-count"></span> <span id="line-at"></span></p>
+        <h2 class="big" id="line-title" tabindex="-1"><span id="line-short"></span></h2>
+        <p class="long" id="line-long"></p>
       </div>
 
       <div class="acts" id="acts-box">
         <div class="row">
           <button class="btn solid" id="approve" type="button">Approve</button>
-          <button class="btn" id="line-play" type="button"></button>
-          <button class="btn firm" id="again" type="button" aria-describedby="again-more" hidden>Try again</button>
-          <button class="btn solid" id="voice-one" type="button" hidden>Voice this line</button>
+          <button class="btn" id="again" type="button" aria-describedby="again-more" hidden>Try again</button>
+          <button class="btn" id="spread" type="button" aria-describedby="spread-more" hidden>Spread the voice</button>
+          <button class="btn" id="keep" type="button" hidden>Keep this voice</button>
+          <button class="btn solid" id="voice-one" type="button" hidden>Voice this sentence</button>
           <button class="btn" id="reread" type="button" hidden>Read it again</button>
+          <button class="btn" id="next" type="button" hidden>Next</button>
         </div>
-        <p class="fine" id="again-more" hidden></p>
+        <p class="fine" id="again-more" hidden></p><p class="fine" id="spread-more" hidden></p>
         <div class="row undo" id="undo-box" hidden><p id="undo-text"></p><button class="btn" id="undo" type="button">Undo</button></div>
       </div>
 
-      <div class="pair" id="pair">
+      <div class="strips" id="strips" hidden>
+        <p class="label" id="strip-name">The signing</p><div class="strip"><canvas id="strip-signing" aria-hidden="true"></canvas></div>
+        <p class="label">The voice</p><div class="strip loud"><canvas id="strip-voice" aria-hidden="true"></canvas><p class="gap-name" id="gap-name"></p></div>
+        <div class="needle-box" aria-hidden="true"><i class="needle" id="needle"></i></div>
+      </div>
+
+      <div class="rows" id="pair">
         <div class="mine">
-          <label for="text" id="mine-label">You approved</label>
-          <div class="field"><div class="ghost" id="ghost" aria-hidden="true"></div><textarea id="text" rows="1" spellcheck="true" aria-describedby="line-long"></textarea></div>
+          <label class="label" for="text" id="mine-label">You approved</label>
+          <div class="field"><div class="ghost words" id="ghost" aria-hidden="true"></div><textarea class="words" id="text" rows="1" spellcheck="true" aria-describedby="line-long"></textarea></div>
         </div>
-        <div class="said" id="said-box" hidden>
-          <div class="reading"><p class="label" id="said-label">The voice said</p><p class="words" id="said"></p></div>
-          <div class="reading" id="other-box" hidden><p class="label">The other check wrote</p><p class="words" id="other"></p></div>
-        </div>
+        <div class="said" id="said-box" hidden><p class="label" id="said-label">The voice said</p><p class="words" id="said"></p></div>
       </div>
 
-      <div class="row more" id="more">
-        <button class="btn" id="keep" type="button" hidden>Keep this voice</button>
-        <button class="btn" id="spread" type="button" aria-describedby="spread-more" hidden>Spread the voice</button><p class="fine" id="spread-more">Longer pauses. The words keep their speed.</p>
-      </div>
-
-      <div class="folds">
-        <details id="tried-box" hidden><summary id="tried-title"></summary><ul class="tries" id="tried"></ul></details>
-        <details id="before-box" hidden><summary>The voice before this one</summary><p class="quote" id="before"></p><p class="fine" id="before-more"></p></details>
+      <div class="folds" id="folds">
         <details id="draft-box" hidden><summary id="draft-title">The first draft</summary><p class="quote" id="draft"></p></details>
+        <details id="how" hidden>
+          <summary>How it was checked</summary>
+          <div class="how">
+            <div class="reading" id="one-box"><p class="label" id="one-label">One check wrote</p><p class="quote" id="one"></p></div>
+            <div class="reading" id="other-box" hidden><p class="label">The other check wrote</p><p class="quote" id="other"></p></div>
+            <p id="differs"></p>
+            <ul class="notes" id="hush-list"></ul>
+            <details id="tried-box" hidden><summary id="tried-title"></summary><ul class="tries" id="tried"></ul></details>
+            <details id="before-box" hidden><summary>The voice before this one</summary><p class="quote" id="before"></p><p class="fine" id="before-more"></p></details>
+            <p id="limits"></p><p class="fine" id="taped" hidden></p>
+          </div>
+        </details>
         <details id="marks" hidden>
           <summary>Where this sentence starts and ends</summary>
           <div class="steps">
@@ -141,7 +146,10 @@
       </div>
     </section>
 
+    <h2 class="big whole" id="whole" tabindex="-1" hidden>The whole video</h2>
+
     <section class="tracks" id="tracks" aria-label="Timeline">
+      <div class="reel-row" id="reel-row"><button class="btn play" id="play" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path id="play-shape" d="M4 2 18 10 4 18Z"/></svg><span id="play-word">Play the whole video</span></button><p class="time" id="time"></p><button class="btn" id="cut" type="button" hidden>End a sentence here</button><p class="total" id="total"></p></div>
       <p class="lane-name one" id="signing-name">The signing</p>
       <div class="slide" id="slide">
         <div class="rule" id="rule">
@@ -152,13 +160,12 @@
             <div class="cuts" id="cuts" aria-hidden="true"></div>
             <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="Place in the film" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
             <div class="head" id="head" aria-hidden="true"></div>
-            <ul class="gaps" id="gaps" aria-label="Where the voice is quiet while the signing goes on"></ul>
+            <ul class="gaps" id="gaps" aria-label="Where there is no voice while the signing goes on"></ul>
             <div class="edges" id="edges"></div>
           </div>
         </div>
       </div>
       <p class="lane-name two" id="voice-name">The voice</p>
-      <div class="foot"><button class="btn" id="cut" type="button" hidden>End a sentence here</button><p class="total" id="total"></p></div>
     </section>
 
     <div class="row intro-ways" id="intro-ways" hidden>
@@ -168,16 +175,15 @@
 
     <section class="all" id="all" aria-labelledby="all-title" hidden>
       <div class="all-top">
-        <div><h2 class="big" id="all-title">All sentences</h2><p class="fine" id="all-more"></p></div>
+        <div><h3 id="all-title">All sentences</h3><p class="fine" id="all-more"></p></div>
         <button class="btn" id="read-rest" type="button" hidden></button>
         <button class="btn" id="approve-all" type="button" hidden>Approve all</button>
       </div>
       <ol class="list" id="list"></ol>
-      <p class="limits" id="limits"></p>
     </section>
 
     <section class="finish" id="finish" aria-labelledby="finish-title" tabindex="-1" hidden>
-      <h2 class="big" id="finish-title">Finish your video</h2>
+      <h3 id="finish-title">Finish your video</h3>
       <p class="fine" id="finish-more"></p>
       <button class="btn" id="go-open" type="button" hidden></button>
       <div class="two" id="two">
@@ -200,11 +206,16 @@
       </fieldset>
     </section>
 
-    <div class="last" id="last" hidden><button class="btn firm" id="last-own" type="button">Use my own video</button></div>
+    <section class="live" id="live-box" aria-labelledby="live-title" hidden>
+      <h3 id="live-title">Try it yourself</h3>
+      <div class="row"><button class="btn firm" id="last-own" type="button">Use my own video</button><button class="btn" id="live" type="button"></button><button class="btn" id="over" type="button" hidden>Start the example over</button><button class="btn link" id="key-here" type="button"><span class="vh">Sign-Speak </span><span id="key-here-link">API key</span></button></div>
+      <p class="fine" id="live-more"></p>
+    </section>
   </div>
 </main>
 
 <footer class="credits">
+  <p id="credit-made" hidden></p>
   <p id="credit-film">Example film: 2M-Flores-ASL (Meta), <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, four clips joined and cropped. The voice is synthetic, not the signer’s. <a href="example/CREDITS.txt" target="_blank" rel="noopener">Full credits</a></p>
   <p>Signing and speech by Sign-Speak. An independent entry, not made by Sign-Speak.</p>
 </footer>

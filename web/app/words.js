@@ -3,37 +3,59 @@ import { tell, byBoth } from '../check/tell.js'
 
 /** Every sentence the page can say. Kept in one place so none of them promises more than the checks can do. */
 export const NAME = 'Readover'
-export const TAGLINE = 'Read what your ASL video’s English voice really said, and where it went quiet while you were still signing.'
-
-/** Under the promise: whose voice it is. */
-export const VOICELESS = 'Readover makes the voice from English you approve, then writes down what it said.'
+/** The first screen: whose film it is, what the page does with it, and one place where the voice went wrong. */
+export const COVER = {
+  title: ['You film in', 'sign language.', 'Read what the', 'English voice said.'],
+  about: 'For Deaf creators who use American Sign Language. You approve the English, Readover voices it, then shows you in writing what the voice said.',
+  rest: 'now write messages', was: 'People', came: 'Gibel',
+  see: 'See it catch a mistake', own: 'Use my own video', film: 'Example film', voice: 'The English voice',
+}
 /** What the example is. The film is older; the voice and its checks were made on that day. */
 export const exampleLabel = (when) => `Example film. Voice checked ${when}.`
-/** What the approved words are called, beside the large one and over the whole sentence. */
-export const wasIn = (source) => (source === 'own' ? 'You approved' : 'Approved English')
+/** The two rows under the film: whose words are whose. */
+export const APPROVED = 'You approved', SAID = 'The voice said'
 export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The signing')
 /** Two presses that both make a new voice: one for the whole example, one for the sentence that is open. */
-export const LIVE = 'Redo the whole example live'
+export const LIVE = 'Run this example live'
+export const LIVE_MORE = 'A live run makes a new voice for every sentence and checks each one again. It runs on a Sign-Speak API key.'
 export const AGAIN_MORE = 'Try again voices and checks this sentence again.'
 /** The first press in the recorded example: that second voice was made and checked on the same day. */
-export const AGAIN_TAPED = 'Try again opens a second voice, recorded that day.'
+export const AGAIN_TAPED = 'Recorded example: Try again opens a second voice made the same day.'
+export const SPREAD_MORE = 'Longer pauses. The words keep their speed.'
+
+/** A sentence whose voice was checked, one finding at a time: what happened, in one line. */
+export const SCENE = {
+  different: 'The voice said a different word.', lost: 'The voice left out a word.', added: 'The voice added a word.', silent: 'Neither check wrote a word.',
+  ways: 'The two checks disagree.', part: 'This voice was not fully checked.', small: 'There is a small difference.', none: 'No difference found.', all: 'Both checks wrote every important word you approved.',
+  quiet: 'The voice stopped. The signing went on.', kept: 'You kept this voice.', tight: 'This voice has no pause to make longer.', spread: 'The voice now has longer pauses.', gone: 'The extra word is gone.',
+}
+export const nowSays = (word) => `Now the voice says “${word}”.`
+/** How long nothing is said, and how long it was before the pauses grew. */
+export const noVoice = (s, before = null) => (s == null ? `No long quiet part now, ${before.toFixed(1)} seconds before` : `No voice for ${s.toFixed(1)} seconds${before == null ? '' : `, ${before.toFixed(1)} before`}`)
+export const sentence = (n, of) => `Sentence ${n}${of ? ` of ${of}` : ''}`
+export const thing = (n, of) => (of === 1 ? '1 thing to look at' : `${n} of ${of} things to look at`)
+/** The button that leads on says where to. */
+export const NEXT = { quiet: 'the voice stops', different: 'a different word', lost: 'a word that was left out', added: 'an added word', silent: 'a voice no check could read', ways: 'the checks disagree', part: 'a voice not fully checked' }
+export const WHOLE = 'See the whole video'
+/** Under the film. Nobody has to hear it, so it starts without sound. */
+export const PLAY = { word: 'Play this sentence', quiet: 'Play this part', pause: 'Pause', whole: 'Play the whole video', loud: 'Play with sound', on: 'Sound: on' }
 
 /** Your own film: what is left to do, one short line for every step. */
-export const STEPS = ['1 of 4 · Mark the sentences', '2 of 4 · Approve the English', '3 of 4 · Add a voice, or take the captions', '4 of 4 · Check the voice, then download']
+export const STEPS = ['Step 1 of 4: mark the sentences', 'Step 2 of 4: approve the English', 'Step 3 of 4: add a voice, or take the captions', 'Step 4 of 4: check the voice, then download']
 
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },
   small: { short: 'Small difference', long: 'Read it, then leave it or try again.' },
   'two-ways': { short: 'The checks disagree', long: 'Read both. Then try again, or keep this voice.' },
   different: { short: 'Different word', long: '' }, // both readings stand right above it
-  'one-check': { short: 'Only one check ran', long: 'One of the two checks could not run, so this line is not cleared. Try again, or keep this voice.' },
-  unchecked: { short: 'Not checked', long: 'Neither check could run on this line. Try again for a new voice and new checks.' },
+  'one-check': { short: 'Only one check ran', long: 'One of the two checks could not run, so this sentence is not cleared. Try again, or keep this voice.' },
+  unchecked: { short: 'Not checked', long: 'Neither check could run on this sentence. Try again for a new voice and new checks.' },
 }
 
 /** What to say when something did not work: what happened, then what to do. */
 export const PROBLEM = {
   not_agreed: 'Please read and accept the notice first. Nothing has been sent.',
-  not_approved: 'Approve every line first. Only English you approved is given a voice.',
+  not_approved: 'Approve every sentence first. Only English you approved is given a voice.',
   not_a_video: 'This file has no picture we can open. Try an MP4, MOV or WebM video.',
   cannot_open: 'This browser cannot open that video format. Try an MP4, or use Chrome or Edge.',
   old_browser: 'This browser cannot edit video. Try a current version of Chrome, Edge or Safari.',
@@ -59,12 +81,12 @@ export const PROBLEM = {
   key_no_live: 'Your Sign-Speak key is set to open no live sessions. Use another key for this check.',
   sessions_full: 'No live session came free in time. The account’s limit or Sign-Speak’s own room for live sessions was used up. Try again later.',
   busy: 'Sign-Speak is busy. Try again in a moment.',
-  no_second_check: 'The second check could not connect. Lines with one check are not cleared.',
+  no_second_check: 'The second check could not connect. Sentences with one check are not cleared.',
   network: 'The connection dropped. Check your network and try again.',
   unavailable: 'Sign-Speak did not answer. Try again in a moment.',
   working: 'Stop the work that is running first. Then open another film.',
 }
-const UNKNOWN = 'That did not work. Try again. Your lines are still here.'
+const UNKNOWN = 'That did not work. Try again. Your sentences are still here.'
 /** The site's daily share starts over at midnight UTC. A visitor reads that on their own clock. */
 const hour = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')
 export const problem = (code, now = new Date()) => (PROBLEM[code] ?? UNKNOWN).replace('{hour}', hour(now))
@@ -79,7 +101,7 @@ export const notReread = (code) => `${NOT_REREAD} ${LIMITED.includes(code) ? pro
 /** Which voice the lines have now. Someone who does not hear it reads it here. */
 export const voiceName = (voice) => String(voice).replace('default-', '')
 export const TOO_LONG = 'These two are too long to read in one go.'
-export const NOT_YET = 'Approve a line first. Captions and the voice use approved lines only.'
+export const NOT_YET = 'Approve a sentence first. Captions and the voice use approved sentences only.'
 /** While a file is held over the page. */
 export const DROP = { free: 'Drop your video to open it', busy: 'Stop the work first, then drop your video' }
 export const LIMITS = 'This checks words and timing. It cannot judge tone, and two checks can miss the same mistake.'
@@ -129,15 +151,15 @@ export function headline(r, text) {
   return { was: cut(d.text), came: came.map(([t, by]) => ({ text: cut(t), by })) }
 }
 const tally = (lines) => { const of = (...kinds) => lines.filter((l) => l.placed && kinds.includes(l.take.verdict)), differ = of('different', 'two-ways'), open = differ.filter((l) => !l.kept).length; return { open, stuck: differ.some((l) => !l.kept && l.noneBetter), kept: differ.length - open, single: of('one-check').length, none: of('unchecked').length, tiny: of('small').length } }
-const rest = ({ single, none, tiny }) => [single && `${count(single, 'line')} had only one check.`, none && `${count(none, 'line was', 'lines were')} not checked.`, tiny && `${count(tiny, 'line has', 'lines have')} a small difference.`]
+const rest = ({ single, none, tiny }) => [single && `${count(single, 'sentence')} had only one check.`, none && `${count(none, 'sentence was', 'sentences were')} not checked.`, tiny && `${count(tiny, 'sentence has', 'sentences have')} a small difference.`]
 /** What to know before downloading: every line that is not clear, or nothing. */
-export function unclear(lines) { const n = tally(lines); return [n.open && `${count(n.open, 'line still needs', 'lines still need')} a decision. ${n.stuck ? 'Change the wording' : 'Try again'}, or keep the voice.`, ...rest(n)].filter(Boolean).join(' ') }
+export function unclear(lines) { const n = tally(lines); return [n.open && `${count(n.open, 'sentence still needs', 'sentences still need')} a decision. ${n.stuck ? 'Change the wording' : 'Try again'}, or keep the voice.`, ...rest(n)].filter(Boolean).join(' ') }
 /** How the voicing ended, from what the checks really found. It never sounds better than the lines themselves. */
 export function outcome(lines, stopped = false) {
   const all = lines.filter((l) => l.text.trim()), voiced = all.filter((l) => l.placed); if (!voiced.length) return `${stopped ? 'Stopped. ' : ''}No voice was made.`
   const n = tally(all)
-  const found = [n.open && `${count(n.open, 'line')} for you to decide.`, n.kept && `You kept ${count(n.kept, 'line')} that a check wrote differently.`, ...rest(n)].filter(Boolean)
-  return [stopped && 'Stopped.', voiced.length < all.length ? `${voiced.length} of ${count(all.length, 'line')} have a voice.` : 'The voice is ready.', ...(found.length ? found : ['No different word found.'])].filter(Boolean).join(' ')
+  const found = [n.open && `${count(n.open, 'sentence')} for you to decide.`, n.kept && `You kept ${count(n.kept, 'sentence')} that a check wrote differently.`, ...rest(n)].filter(Boolean)
+  return [stopped && 'Stopped.', voiced.length < all.length ? `${voiced.length} of ${count(all.length, 'sentence')} have a voice.` : 'The voice is ready.', ...(found.length ? found : ['No different word found.'])].filter(Boolean).join(' ')
 }
 export const seconds = (s) => `${s.toFixed(1)} seconds`
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`

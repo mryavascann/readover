@@ -1,38 +1,51 @@
-/** The first screen: one sentence of the recorded example goes round without sound, and the lines behind it show what its voice did. */
-import * as words from './words.js'
-import { levels, lift, clean, colours, strands } from './ribbon.js'
+/** The first screen: one sentence of the recorded example goes round without sound. The lines behind the film are its voice, and the second row is written as that voice speaks. */
+import { levels, eased, lift, LEVELS, band, colours, everyFrame, look } from './ribbon.js'
 
-const $ = (id) => document.getElementById(id), FILM = 'example/pencil.mp4', FROM = 16.1, TO = 25.1, LONG = TO - FROM
+/** The sentence, from folded hands to folded hands. The film changes to its next clip at 24.8, so the end lies before that. While the last `OVER` seconds run, the other copy starts again underneath, and one fades into the other. */
+const $ = (id) => document.getElementById(id), FILM = 'example/pencil.mp4', FROM = 16.1, TO = 24.7, OVER = 0.36, LONG = TO - FROM - OVER
 const round = (t) => FROM + ((((t - FROM) % LONG) + LONG) % LONG)
 
 export function createCover() {
-  const film = $('cover-film'), canvas = $('cover-line'), hold = $('hold'), hush = $('cover-quiet'), slow = matchMedia('(prefers-reduced-motion: reduce)'), forced = matchMedia('(forced-colors: active)'), small = matchMedia('(max-width: 68rem), (max-height: 33rem)')
-  let on = false, held = slow.matches, frame = 0, tape = null, env = null, quiet = null, hue = null, inside = true
+  const films = [$('cover-film'), $('cover-film-2')], hold = $('hold'), lines = band([$('cover-left'), $('cover-right')]), said = $('cover-said'), slow = matchMedia('(prefers-reduced-motion: reduce)'), forced = matchMedia('(forced-colors: active)'), small = matchMedia('(max-width: 68rem), (max-height: 33rem)')
+  let on = false, held = slow.matches, stop = null, tape = null, env = null, starts = [], hue = null, inside = true, front = 0, written = -1
 
-  function draw() {
-    const got = clean(canvas); if (!got) return; const [g, w, h] = got, t = film.currentTime || FROM, phone = small.matches, box = canvas.getBoundingClientRect(), f = film.getBoundingClientRect(); hue ??= colours(forced.matches)
-    const speed = phone ? Math.max(350, w * 0.6) : w * 0.34, now = phone ? w : f.left - box.left + f.width * 0.2, at = (x) => round(t + (x - now) / speed), hot = (x) => { const s = at(x); return Boolean(quiet) && s >= quiet.start && s < quiet.end }
-    strands(g, w, { y: phone ? h * 0.56 : h * 0.6, gap: phone ? 7 : 13, high: phone ? 58 : 176, most: phone ? 38 : 116, wave: phone ? 92 : 178, thick: phone ? 2.1 : 3, t, rise: (x) => (env ? lift(env, at(x)) : 0), hot, hue })
-    const word = hush.getBoundingClientRect(); hush.classList.toggle('on', hot(word.left - box.left + 24) && hot(word.right - box.left - 4)) // the words stand only where the lines are straight
+  /** The words of the second row, one element each, so that they can come one after the other. */
+  const spans = []; for (const n of [...said.childNodes]) { if (n.nodeType !== 3) { spans.push(n); continue } n.replaceWith(...n.data.split(/(\s+)/).filter(Boolean).map((t) => { if (!t.trim()) return t; const w = document.createElement('i'); w.textContent = t; spans.push(w); return w })) }
+  /** The row never empties: what is still to be said stands there quietly. */
+  function write(t) {
+    const n = held || !starts.length ? spans.length : starts.filter((s) => t >= s).length; if (n === written) return; written = n
+    spans.forEach((w, i) => { w.classList.toggle('later', i >= n); w.classList.toggle('saying', i === n - 1 && !held && n < spans.length) })
   }
-  const loop = () => { if (film.currentTime >= TO || film.currentTime < FROM - 0.2) film.currentTime = FROM; if (inside) draw(); frame = requestAnimationFrame(loop) }
+
+  function draw(t = films[front].currentTime || FROM) {
+    hue ??= colours(forced.matches); const phone = small.matches, w = lines.wide, h = lines.high; if (!h) return
+    const speed = phone ? Math.max(350, w * 0.6) : w * 0.34, now = phone ? w : lines.first + w * 0.05
+    lines.draw({ ...look(h, phone), phase: (t - FROM) / LONG, colour: hue.voice, rise: (x) => (env ? lift(env, round(t + (x - now) / speed) - FROM + LONG) : 0) }); write(round(t))
+  }
+  const place = () => { lines.measure(); if (on) draw() }
+  const begin = (film, t = FROM) => { film.currentTime = t }
+  /** Gives the turn to the other copy. It stands ready at the first picture, so nothing has to be searched for while the visitor looks. The second copy lies over the first one for good: only how much of it is seen changes, a little with every picture. */
+  let last = null // ends a turn that is still going on
+  const seen = (k) => { films[1].style.opacity = String(k) }
+  function turn() { last?.(); const old = films[front]; front = 1 - front; films[front].play().catch(() => {}); last = () => { last = null; seen(front); old.pause(); begin(old) }; follow() }
+  function follow() { stop?.(); stop = on && !held ? everyFrame(films[front], (t) => { if (t >= TO - OVER) return turn(); if (last) { const k = Math.max(0, (t - FROM) / OVER); if (k >= 1) last(); else seen((front ? k : 1 - k).toFixed(2)) } if (inside) draw(t) }) : null }
   function run() {
-    cancelAnimationFrame(frame); hold.classList.toggle('held', held); hold.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film')
-    if (on && !held) { film.play().catch((e) => { if (e.name === 'NotAllowedError') { held = true; run() } }); loop() } else { film.pause(); if (on) draw() }
+    hold.classList.toggle('held', held); hold.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); written = -1; last?.(); const film = films[front]; follow()
+    if (on && !held) film.play().catch((e) => { if (e.name === 'NotAllowedError') { held = true; run() } }); else { for (const f of films) f.pause(); if (on) draw() }
   }
-  /** Where the film stands when it is opened: just before the voice stops, or, when nothing should move, inside the quiet part. */
-  const start = () => { film.currentTime = held ? (quiet ? quiet.start + 0.45 : FROM + 4.5) : FROM + 2.6 }
-  film.addEventListener('loadedmetadata', () => { start(); run() }); film.addEventListener('seeked', () => { if (on && held) draw() }); film.addEventListener('ended', () => { film.currentTime = FROM; run() })
+  films.forEach((film, i) => { film.addEventListener('loadedmetadata', () => { begin(film, i === front && held ? FROM + 1.4 : FROM); if (i === front) run() }); film.addEventListener('seeked', () => { if (on && held && i === front) draw() }); film.addEventListener('ended', () => { if (i === front) turn() }) })
   hold.addEventListener('click', () => { held = !held; run() }); slow.addEventListener('change', () => { held = slow.matches; run() }); forced.addEventListener('change', () => { hue = null; if (on) draw() })
-  new ResizeObserver(() => on && draw()).observe(canvas); new IntersectionObserver(([e]) => { inside = e.isIntersecting }).observe(canvas); document.fonts?.ready.then(() => on && draw())
+  const sizes = new ResizeObserver(place); for (const id of ['cover-left', 'cover-right', 'cover']) sizes.observe($(id)); new IntersectionObserver(([e]) => { inside = e.isIntersecting }).observe($('cover-left'))
   return {
-    /** Runs only while it is seen. */
-    show(yes) { if (yes === on) return; on = yes; if (on && !film.src) { film.muted = true; film.src = FILM } run() },
+    /** Runs only while it is seen. The second copy is fetched once the first one can play. */
+    show(yes) { if (yes === on) return; on = yes; if (on && !films[0].src) { films[0].src = FILM; films[0].addEventListener('canplaythrough', () => { films[1].src = FILM }, { once: true }) } if (on) lines.measure(); run() },
     /** The recording, once. A live run later does not change what the first screen shows. */
     tape(s) {
       if (tape || !s.recorded || s.source !== 'example') return
-      tape = s.recorded; env = levels(s.lines, s.seconds); quiet = s.lines.flatMap((l) => l.placed?.quiet ?? []).filter((q) => q.start >= FROM && q.end <= TO).sort((a, b) => b.end - b.start - a.end + a.start)[0] ?? null
-      hush.textContent = quiet ? `Quiet for ${words.seconds(quiet.end - quiet.start)}` : ''; $('cover-label').textContent = words.exampleLabel(tape); if (held && film.readyState) start(); if (on) draw()
+      tape = s.recorded; const one = levels(s.lines, s.seconds).slice(Math.round(FROM * LEVELS), Math.round((FROM + LONG) * LEVELS)); env = eased(Float32Array.from([...one, ...one, ...one])) // three times the same, so that the middle one has its neighbours
+      const l = s.lines.find((k) => k.start <= FROM && k.end >= TO), v = l?.placed?.voice
+      if (v) { const all = l.take.result.said.length; let at = 0; starts = spans.map((w) => { const t = Math.max(FROM + 0.12, v.start) + (at / all) * (v.end - v.start); at += w.textContent.length + 1; return t }) }
+      written = -1; if (on) draw()
     },
   }
 }

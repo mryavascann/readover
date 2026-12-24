@@ -20,13 +20,12 @@ const studio = createStudio({ film: media, readClip, speak, mix, listen: (buffer
 /** Goes to a place in the film. The page shows it at once; the picture follows when it is ready. */
 function go(t) { player.seek(t); view.time(t, player.playing) }
 
-/** Opens on the most telling picture. The first press on Play then starts where that sentence starts, so nothing is missed. */
-let rest = null
-function settle() { const t = view.openOn(); go(t); rest = t }
+/** Stands on the most telling picture. */
+const settle = () => go(view.openOn())
 
 const cover = createCover(), WORK = '#example', OWN = '#video', own = () => studio.state.source === 'own'
-/** The first screen stands in front of the example until someone asks for it. It never comes between a visitor and their own film. */
-function place(led = false) { const work = own() || location.hash === WORK; view.show(work ? 'work' : 'first', led); cover.show(!work); if (work) siteShares() }
+/** The first screen stands in front of the example until someone asks for it. It never comes between a visitor and their own film. Whoever comes to the example sees its open sentence once, without having to press anything. */
+function place(led = false) { const work = own() || location.hash === WORK, came = view.show(work ? 'work' : 'first', led); cover.show(!work); if (work) siteShares(); if (came && work && !own()) view.arrive() }
 const address = (hash) => { if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname + location.search) }
 /** A new step in the browser's history, so that Back leads to where the visitor came from. */
 const enter = (hash) => { if (location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search) }
@@ -40,17 +39,16 @@ const view = createView(studio, {
   again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || (await keyed() && await consent('voice'))) await studio.again(id) },
   key: () => enterKey(),
   get: download,
-  play: (from, to) => { const start = from ?? (rest !== null && Math.abs(view.video.currentTime - rest) < 0.05 ? view.startOf() : undefined); return player.play(start, to) }, pause: () => player.pause(), seek: go,
-  voiceOn: () => player?.voiceOn ?? true, setVoice: (on) => player.setVoice(on),
+  play: (from, to) => player.play(from, to), pause: () => player.pause(), seek: go,
+  voiceOn: () => player?.voiceOn ?? false, setVoice: (on) => player.setVoice(on),
 })
-player = createPlayer(view.video, studio, view.time)
-view.video.addEventListener('play', () => { rest = null }) // only once the film moves: a second press while the sound card opens still starts at the sentence
+player = createPlayer(view.video, studio, view.time); player.setVoice(false) // someone who does not hear it should not play it to a room without knowing
 
 studio.subscribe((s) => {
   if (s.film !== shown) { // a new film, or none
     shown = s.film; player.pause(); if (blob) URL.revokeObjectURL(blob); blob = s.film && !s.film.load ? URL.createObjectURL(s.film) : null
     const src = s.film?.src ?? blob; if (src) view.video.src = src; else { view.video.removeAttribute('src'); view.video.load() }
-    view.video.setAttribute('aria-label', s.source === 'example' ? 'Example film: one person signing in ASL' : `Your film, ${s.name}`)
+    view.video.setAttribute('aria-label', s.source === 'example' ? 'Example film: one person signing in American Sign Language' : `Your film, ${s.name}`)
   }
   cover.tape(s); if (own() && s.phase !== 'opening') enter(OWN)
   view.draw(s); if (own()) place()
@@ -94,7 +92,7 @@ async function openExample(asked = false) {
     const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine === turn && studio.state.busy) { view.fail('working'); return false } // work was started meanwhile
     if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return false // someone may have kept typing meanwhile
     await studio.openExample(example, { sound: async (n) => sounds[n], blob: { src, load: () => (file ??= get(src).then((r) => r.blob()).catch((e) => { file = null; throw e })) } })
-    if (location.hash === OWN) address(WORK); else if (asked) enter(WORK); place(); settle(); return true
+    if (location.hash === OWN) address(WORK); else if (asked) enter(WORK); place(); settle(); view.arrive(); return true
   } catch (e) { if (mine === turn) view.fail(e.code ?? 'network'); return false }
 }
 

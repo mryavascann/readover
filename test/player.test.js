@@ -52,3 +52,11 @@ test('the sound card is asked for in the press itself, at every press: some brow
   const r = rig(); let asked = 0; const Card = globalThis.AudioContext; globalThis.AudioContext = class extends Card { resume() { asked++; return new Promise(() => {}) } }
   const a = r.player.play(4, 6); assert.equal(asked, 1, 'before anything is waited for'); await a; r.player.pause(); const before = asked; const b = r.player.play(4, 6); assert.equal(asked, before + 1, 'also when it was silent before'); await b; assert.equal(r.video.paused, false)
 })
+test('one stretch ends at its end, also while the page is out of sight and no picture is shown', async () => {
+  const r = rig(); await r.player.play(4, 6); r.video.currentTime = 5.9; r.video.dispatchEvent(new Event('timeupdate')); assert.equal(r.video.paused, false); r.video.currentTime = 6.1; r.video.dispatchEvent(new Event('timeupdate')); assert.equal(r.video.paused, true)
+  await r.player.play(); r.video.currentTime = 9; r.video.dispatchEvent(new Event('timeupdate')); assert.equal(r.video.paused, false, 'the end of an old stretch does not stop the next play')
+})
+test('with the voice off nothing is heard and nothing is waited for; turned on while the film runs, it is heard from there', async () => {
+  const r = rig(); r.player.setVoice(false); r.gate.sound = new Promise(() => {}); await r.player.play(4, 6); await tick(); assert.equal(r.video.paused, false); assert.deepEqual(r.heard(), []); assert.equal(r.player.voiceOn, false)
+  const s = rig(); s.player.setVoice(false); await s.player.play(4, 6); s.video.currentTime = 5; s.player.setVoice(true); await tick(); assert.deepEqual(s.sounds.filter((n) => n.playing).map((n) => n.at), [5])
+})
