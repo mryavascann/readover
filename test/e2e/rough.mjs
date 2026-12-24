@@ -18,8 +18,10 @@ const using = async (p, work) => { try { await work(p) } finally { await p.close
 
 const slowCard = `{ const open = AudioContext.prototype.resume; AudioContext.prototype.resume = async function () { await new Promise((ok) => setTimeout(ok, 400)); return open.call(this) } }`
 await using(await page({ inject: slowCard }), (p) => check('a sound card that opens slowly: a second press on Play still starts where the sentence starts', async () => {
-  await p.click('button', /^Play with sound/); await p.wait(700); await p.eval(`document.querySelector('#video').pause()`); await p.eval(`document.querySelector('#scrub').focus()`); await p.key('End'); await p.key('PageUp'); await p.wait(300); const at = () => p.eval(`(() => { const v = document.querySelector('#video'); return { t: v.currentTime, paused: v.paused } })()`), rest = await at(); assert.ok(rest.t > 20 && rest.paused, JSON.stringify(rest))
+  await p.click('button', /^Play with sound/); await p.wait(700); await p.eval(`document.querySelector('#video').pause()`); await p.eval(`document.querySelector('#video').currentTime = 26`); await p.wait(300); const at = () => p.eval(`(() => { const v = document.querySelector('#video'); return { t: v.currentTime, paused: v.paused } })()`), rest = await at(); assert.ok(rest.t > 20 && rest.paused, JSON.stringify(rest))
   await p.eval(`document.querySelector('#line-play').click(); setTimeout(() => document.querySelector('#line-play').click(), 150)`); await p.until(`!document.querySelector('#video').paused`, 10); const now = await at(); assert.ok(now.t >= 16 && now.t < 17.5, JSON.stringify(now))
+  // and from a place that was chosen: from there, also when the end of the film was passed on the way
+  await p.eval(`document.querySelector('#video').pause()`); await p.wait(300); await p.eval(`document.querySelector('#scrub').focus()`); await p.key('End'); await p.key('PageDown'); await p.wait(300); const place = await at(); assert.ok(place.t > 24 && place.t < 27 && place.paused, JSON.stringify(place)); await p.eval(`document.querySelector('#line-play').click(); setTimeout(() => document.querySelector('#line-play').click(), 150)`); await p.until(`!document.querySelector('#video').paused`, 10); const on = await at(); assert.ok(on.t >= place.t - 0.1 && on.t < place.t + 1.5, JSON.stringify([place, on]))
 }))
 
 let refuse = null, unread = null
@@ -104,7 +106,7 @@ await using(await page({}, { width: 1366, height: 768 }), async (p) => {
 const cut = `{ const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!String(u).includes('pencil.json')) return r; const d = await r.json(); d.lines[3].take.live = 'One can only wonder what the keyboard will become.'; return Response.json(d) } }`
 await using(await page({ inject: cut }), async (p) => {
   await check('when one check stops short, every word it did not write is marked in the approved English, and said', async () => {
-    await p.click('button', /^Sentence 4 .+/); const marks = await p.eval(`[...document.querySelectorAll('#ghost mark')].map((m) => m.textContent).join(' ')`); assert.match(marks, /something newer comes along/); assert.match(await words(p, '#line'), /The other check did not write “when something newer comes along”/); assert.match(await words(p, '#finish'), /2 sentences still need a decision/)
+    await p.click('button', /^Sentence 4 .+/); const marks = await p.eval(`[...document.querySelectorAll('#ghost mark')].map((m) => m.textContent).join(' ')`); assert.match(marks, /something newer comes along/); assert.match(await words(p, '#line'), /One check did not write “when something newer comes along”/); assert.match(await words(p, '#finish'), /2 sentences still need a decision/)
   })
 })
 

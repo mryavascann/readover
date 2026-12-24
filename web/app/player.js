@@ -23,8 +23,8 @@ export function createPlayer(video, studio, onTime = () => {}) {
     if (!(await card().then(() => true, () => false)) || late() || video.currentTime >= buffer.duration) return
     node = audio.createBufferSource(); node.buffer = buffer; node.connect(audio.destination); node.start(0, video.currentTime)
   }
-  /** Once for every picture that is shown. The film itself also tells the time now and then, so that one stretch ends where it should while the page is out of sight. */
-  const end = (t) => { if (stopAt === null || t < stopAt) return; stopAt = null; video.pause() }, show = (t) => { onTime(t, !video.paused); end(t) }
+  /** Once for every picture that is shown. The film itself also tells the time now and then, so that one stretch ends where it should while the page is out of sight. After a jump back, a picture of the old place may still come in: it ends nothing. */
+  const end = (t) => { if (stopAt === null || t < stopAt || video.currentTime < stopAt - 0.1) return; stopAt = null; video.pause() }, show = (t) => { onTime(t, !video.paused); end(t) }
   video.muted = true // the film's own sound is never part of this
   for (const e of ['playing', 'seeked']) video.addEventListener(e, sing)
   for (const e of ['pause', 'seeking', 'waiting', 'ended']) video.addEventListener(e, silence)

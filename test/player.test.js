@@ -60,3 +60,8 @@ test('with the voice off nothing is heard and nothing is waited for; turned on w
   const r = rig(); r.player.setVoice(false); r.gate.sound = new Promise(() => {}); await r.player.play(4, 6); await tick(); assert.equal(r.video.paused, false); assert.deepEqual(r.heard(), []); assert.equal(r.player.voiceOn, false)
   const s = rig(); s.player.setVoice(false); await s.player.play(4, 6); s.video.currentTime = 5; s.player.setVoice(true); await tick(); assert.deepEqual(s.sounds.filter((n) => n.playing).map((n) => n.at), [5])
 })
+test('an earlier stretch chosen while a later one plays: the picture that was still on its way does not stop it', async () => {
+  const r = rig(); let frame = null; Object.assign(r.video, { requestVideoFrameCallback: (f) => { frame = f; return 1 }, cancelVideoFrameCallback: () => {} }); const show = (mediaTime) => frame(0, { mediaTime })
+  await r.player.play(20.6, 24.8); r.video.currentTime = 22; show(22); await r.player.play(4, 6.9); assert.equal(r.video.currentTime, 4); show(22.03); assert.equal(r.video.paused, false, 'a picture of the old place')
+  r.video.currentTime = 6.88; show(6.9); assert.equal(r.video.paused, true, 'and it still ends at its own end')
+})

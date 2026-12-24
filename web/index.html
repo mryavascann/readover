@@ -87,7 +87,7 @@
 
     <section class="line" id="line" aria-labelledby="line-title" tabindex="-1" hidden>
       <div class="event" id="event">
-        <p class="place" id="place"><span class="step" id="step" hidden></span><span id="line-count"></span> <span id="line-at"></span></p>
+        <p class="place" id="place"><span class="step" id="step" hidden></span><span id="line-count"></span> <span id="line-at"></span> <button class="btn link prev" id="prev" type="button" hidden>Back</button></p>
         <h2 class="big" id="line-title" tabindex="-1"><span id="line-short"></span></h2>
         <p class="long" id="line-long"></p>
       </div>
@@ -121,6 +121,7 @@
       </div>
 
       <div class="folds" id="folds">
+        <ul class="notes" id="told" hidden></ul>
         <details id="draft-box" hidden><summary id="draft-title">The first draft</summary><p class="quote" id="draft"></p></details>
         <details id="how" hidden>
           <summary>How it was checked</summary>

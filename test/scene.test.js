@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { sceneOf, longest } from '../web/app/scene.js'
+import { sceneOf, longest, rowOf, wordAt } from '../web/app/scene.js'
 import * as words from '../web/app/words.js'
 import { compare, verdict } from '../web/check/heard.js'
 import { tour } from '../web/check/findings.js'
+import { hurried } from '../web/check/lines.js'
 
 const take = (text, ...read) => { const result = compare(text, read); return { approved: text, result, verdict: verdict(result) } }
 const line = (id, text, read, { quiet = [], ...more } = {}) => ({ id, text, take: take(text, ...read), placed: { quiet: quiet.map(([start, end]) => ({ start, end })) }, ...more })
@@ -53,6 +54,33 @@ test('the quiet part has its length in words, and what became of it when the pau
 test('a sentence with nothing to look at is not counted, and never called right', () => { const s = at(example(), 4, 'word'); assert.equal(s.title, 'No difference found.'); assert.equal(s.count, ''); assert.equal(s.text, 'Both checks wrote every important word you approved.'); assert.equal(s.next.key, '3:word'); assert.equal(sceneOf({ line: line(1, A, ['We signed the least on Monday.', 'We signed the least on Monday.']), stops: ['1:word'] }).count, '1 thing to look at') })
 test('something that was put right already is not offered as the next stop', () => { const lines = example(), stops = tour([], lines); lines[2] = { ...lines[2], placed: { quiet: [] } }; assert.equal(at(lines, 3, 'word', { stops }).next.key, '1:quiet') })
 test('the longest quiet part of a sentence', () => { assert.deepEqual(longest({ placed: { quiet: [{ start: 1, end: 3 }, { start: 4, end: 8 }] } }), { start: 4, end: 8 }); assert.equal(longest({ placed: null }), null) })
+
+test('while the second check runs, the row holds what the one check wrote, without a mark, and says so', () => {
+  const l = line(1, A, ['We signed the least on Monday.']), row = rowOf({ ...l, busy: 'checking' }); assert.equal(row.label, 'One check wrote'); assert.equal(row.said, 'We signed the least on Monday.'); assert.deepEqual([row.marks, row.mine, row.gap], [[], [], null])
+  assert.equal(rowOf({ ...line(1, A, ['']), busy: 'checking' }), null, 'nothing to show'); assert.equal(rowOf({ id: 1, text: A, take: null, busy: 'voicing' }), null)
+  const old = rowOf({ ...line(1, A, ['We signed the least on Monday.', 'We signed the least on Monday.']), busy: 'trying' }); assert.equal(old.label, 'The voice said'); assert.deepEqual(old.marks.map((m) => old.said.slice(m.start, m.end)), ['least'], 'while a new voice is tried, the old one keeps its marks')
+})
+test('two checks that disagree: the words above speak of the reading that stands on the screen, and never of another one', () => {
+  for (const read of [[A, A.replace('lease', 'least')], [A.replace('lease', 'least'), A]]) assert.equal(sceneOf({ line: line(1, A, read) }).text, 'One check wrote “least” for “lease”.')
+  const s = sceneOf({ line: line(1, A, ['We signed a lease on Monday.', 'We signed the least on Monday.']) }); assert.equal(s.said, 'We signed the least on Monday.'); assert.equal(s.text, 'One check wrote “least” for “lease”. The other check wrote “a” for “the”.', 'the reading on the screen is named first')
+  for (const read of [[A, ''], ['', A]]) { const e = sceneOf({ line: line(1, A, read) }); assert.equal(e.said, A); assert.equal(e.text, 'The other check wrote nothing.', 'not the one whose words stand there') }
+})
+test('a mark stands on the word itself, not on letters inside another one', () => {
+  const text = 'In 2010 we bought 12 dogs.', s = sceneOf({ line: line(1, text, ['In 2010 we bought 10 dogs.', text]) }); assert.equal(s.sort, 'ways'); assert.equal(s.said, 'In 2010 we bought 10 dogs.'); assert.deepEqual(s.marks, [{ start: 18, end: 20 }])
+  const twice = 'We saw two cats and ten dogs.', t = sceneOf({ line: line(1, twice, ['We saw two cats and two dogs.', twice]) }); assert.deepEqual(t.marks, [{ start: 20, end: 23 }], 'the second “two”, not the first')
+  assert.equal(wordAt('In 2010 we bought 10 dogs.', '10'), 18); assert.equal(wordAt('two cats and two dogs', 'two', 13), 13); assert.equal(wordAt('two cats and two dogs', 'two'), 0); assert.equal(wordAt('In 2010.', '10'), -1)
+})
+test('no try was better: no text asks for a press that is not there', () => {
+  const none = /No new try/, press = /try again/i, one = sceneOf({ line: line(1, A, [A], { noneBetter: true }) }), no = sceneOf({ line: line(1, A, [], { noneBetter: true }) }), odd = sceneOf({ line: line(1, PEOPLE, ['Gi now write messages on computer screens.'], { noneBetter: true }) })
+  const tiny = line(1, 'We signed the lease on Monday.', ['We signed a lease on Monday.', 'We signed a lease on Monday.'], { noneBetter: true }); assert.equal(tiny.take.verdict, 'small')
+  for (const s of [one, no, odd, sceneOf({ line: tiny })]) { assert.match(s.text, none); assert.doesNotMatch(s.text, press); assert.equal(s.main, 'next') } assert.match(odd.text, /The check wrote “Gi” for “People”/); assert.match(sceneOf({ line: { ...tiny, noneBetter: false } }).text, press)
+})
+test('a quiet part that is gone is told as that, whatever the words of the sentence did', () => { const lines = example(), stops = tour([], lines); lines[2].placed.quiet = []; const s = at(lines, 3, 'quiet', { stops }); assert.equal(s.title, 'No long quiet part now.'); assert.equal(s.main, 'next') })
+test('from the second thing on there is a way back to the one before it, also when that one was kept or put right', () => {
+  const lines = example(), stops = tour([], lines); assert.equal(at(lines, 3, 'word').prev, null); assert.deepEqual(at(lines, 3, 'quiet').prev, { key: '3:word', label: 'Back to 1 of 4 things to look at' }); assert.equal(at(lines, 2, 'quiet').prev.key, '1:quiet'); assert.equal(at(lines, 4, 'word').prev, null, 'not one of the things to look at')
+  lines[2] = { ...lines[2], kept: true }; assert.equal(at(lines, 3, 'quiet', { stops }).prev.key, '3:word')
+})
+test('no caption of the recorded example goes by too fast, so its scene has no note about that', () => { const { lines } = JSON.parse(readFileSync(new URL('../web/example/pencil.json', import.meta.url), 'utf8')); assert.equal(hurried(lines.map((l, i) => ({ id: i + 1, ...l }))).size, 0) })
 
 /* The first screen is written into the page, so that it can be read before any script runs. It has to say what words.js says, and its two rows have to be the example’s own. */
 test('the first screen says the same in the page and in words.js, and its two rows come from the recorded example', () => {

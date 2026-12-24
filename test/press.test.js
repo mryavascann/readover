@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { strays, strayKeys } from '../web/app/press.js'
+import { strays, strayKeys, oncePerPress } from '../web/app/press.js'
 
 const see = { id: 'see' }, sound = { id: 'sound' }, again = { id: 'again' }
 test('a second press at the same place that would land on something new does nothing, and neither does a third', () => {
@@ -19,4 +19,16 @@ test('a key pressed twice while the screen changes counts once; after another ke
 })
 test('two buttons on one screen, one right after the other, are two wishes: a screen reader goes from one to the next without a key the page hears of', () => {
   const stray = strayKeys(); stray({ key: 'Enter', at: 0, on: see, again: false, view: 'work' }); assert.equal(stray({ key: 'Enter', at: 250, on: sound, again: false, view: 'work' }), false)
+})
+test('a first press on nothing at all is not one that a second press can be the tail of', () => {
+  const stray = strays(); assert.equal(stray({ x: 100, y: 100, at: 0, on: null }), false); assert.equal(stray({ x: 104, y: 100, at: 250, on: see }), false, 'the first one missed the button')
+})
+test('a press that was dropped does not make the wait longer: the time runs from the first one', () => {
+  const stray = strays(); stray({ x: 100, y: 100, at: 0, on: see }); assert.equal(stray({ x: 100, y: 100, at: 500, on: sound }), true); assert.equal(stray({ x: 100, y: 100, at: 650, on: sound }), false)
+  const key = strayKeys(); key({ key: 'Enter', at: 0, on: see, again: false, view: 'first' }); assert.equal(key({ key: 'Enter', at: 500, on: sound, again: false, view: 'work' }), true); assert.equal(key({ key: 'Enter', at: 650, on: sound, again: false, view: 'work' }), false)
+})
+test('a finger that moved the page has pressed nothing, so the next press counts', () => {
+  const page = Object.assign(new EventTarget(), { on: see, closest: () => page.on }), send = (type, at) => { const e = Object.defineProperties(new Event(type, { cancelable: true }), { timeStamp: { value: at }, clientX: { value: 100 }, clientY: { value: 100 } }); page.dispatchEvent(e); return e.defaultPrevented }
+  oncePerPress(page); assert.equal(send('pointerdown', 0), false); page.on = sound; assert.equal(send('pointerdown', 200), true, 'without a move it is a second press')
+  assert.equal(send('pointerdown', 2000), false); page.on = again; send('pointercancel', 2050); assert.equal(send('pointerdown', 2200), false)
 })

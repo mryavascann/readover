@@ -15,19 +15,19 @@ export function byBoth(d, quote) {
 }
 /**
  * @param {object} r from `compare`
- * @param {{ quote: (word: string) => string, shown?: boolean, most?: number }} how `shown`: both readings stand right above, the closest one first, so the second is "the other". `most`: how many places are told.
+ * @param {{ quote: (word: string) => string, shown?: boolean, first?: number, most?: number }} how `shown`: both readings stand right above, the closest one first, so the second is "the other". `first`: the check whose reading stands above alone, so it is named first. `most`: how many places are told.
  * @returns {{ both: string[], alone: string[], left: number }} what every check wrote another way, what only one did, and how many places are not told
  */
-export function tell(r, text, { quote, shown = false, most = Infinity }) {
+export function tell(r, text, { quote, shown = false, first = null, most = Infinity }) {
   if (!r.checks) return { both: [], alone: [], left: 0 }
   if (r.empty === r.checks) return { both: [r.checks > 1 ? 'Neither check wrote anything.' : 'The check wrote nothing.'], alone: [], left: 0 }
   const every = changes(r, text), single = r.checks < 2, inOrder = (list) => changes({ different: [...list].sort((a, b) => a.start - b.start) }, text)
   if (single || r.empty) { // only one reading has words in it
     const all = inOrder([...r.different, ...r.split, ...r.small.filter((d) => single || d.check !== 1)].map(({ second, ...d }) => ({ ...d, check: 0 }))), some = all.slice(0, most)
-    return { both: [], alone: [some.length && byOne(single ? 'The check' : 'One check', some, quote), r.empty && `${shown || some.length ? 'The other' : 'One'} check wrote nothing.`].filter(Boolean), left: all.length - some.length }
+    return { both: [], alone: [some.length && byOne(single ? 'The check' : 'One check', some, quote), r.empty && `${shown || first !== null || some.length ? 'The other' : 'One'} check wrote nothing.`].filter(Boolean), left: all.length - some.length }
   }
-  const small = inOrder(r.small.filter((d) => d.check == null)), main = every.slice(0, most), lone = [0, 1].map((check) => inOrder([...r.split, ...r.small].filter((d) => d.check === check)))
-  const all = lone.flat(), some = all.slice(0, most - main.length), tiny = small.slice(0, most - main.length - some.length), names = [0, 1].map((check) => some.filter((d) => d.check === check)).filter((l) => l.length)
+  const small = inOrder(r.small.filter((d) => d.check == null)), main = every.slice(0, most), order = first ? [1, 0] : [0, 1], lone = order.map((check) => inOrder([...r.split, ...r.small].filter((d) => d.check === check)))
+  const all = lone.flat(), some = all.slice(0, most - main.length), tiny = small.slice(0, most - main.length - some.length), names = order.map((check) => some.filter((d) => d.check === check)).filter((l) => l.length)
   const both = [...new Set(main.map((d) => byBoth(d, quote)))]
   return { both, alone: [...names.map((l, n) => byOne(n || (shown && l[0].check) ? 'The other check' : 'One check', l, quote)), ...new Set(tiny.map((d) => byBoth(d, quote)))].filter((x) => !both.includes(x)), left: every.length - main.length + all.length - some.length + small.length - tiny.length }
 }

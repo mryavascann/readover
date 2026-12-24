@@ -203,12 +203,12 @@ const matters = (u) => u.kind !== 'sign' && !u.scale && (u.kind === 'number' || 
 /**
  * @param {string} approved
  * @param {(string|null)[]} readings what each separate check wrote down; null = it did not run, '' = it ran and wrote nothing
- * @returns {{ checks: number, empty: number, different: object[], small: object[], said: string, saidMarks: object[], other: string|null, beside: string|null, besideMarks: object[], split: object[] }}
+ * @returns {{ checks: number, empty: number, different: object[], small: object[], said: string, saidMarks: object[], saidOdd: object[], other: string|null, beside: string|null, besideMarks: object[], split: object[] }}
  *   `empty`: how many checks ran and wrote nothing.
  *   `different`: approved words no check heard, with `instead` = what was heard in their place, and `cut` when only their end was missing; names that every check wrote as the same other name; and words every check heard that nobody approved.
  *   `small`: little words that were lost, changed or added, names spelled another way, other forms and cut-off ends, with `by` = how many checks wrote it so, and `form` when it is the same word in another form or spelling.
  *   `second` in either of them: what the other check wrote in that place, when it is not the same.
- *   `said`: the reading closest to the approved line. `beside`: the other reading, when it says something else about a word that is named. `other`: the same, only when the checks do not agree about a word that matters; `split`: those words, with what the one check wrote instead.
+ *   `said`: the reading closest to the approved line. `saidOdd`: where it alone says something else, when the checks do not agree. `beside`: the other reading, when it says something else about a word that is named. `other`: the same, only when the checks do not agree about a word that matters; `split`: those words, with what the one check wrote instead.
  */
 export function compare(approved, readings) {
   const places = [], flat = [...approved.matchAll(/\s+|\S/g)].map((m) => { places.push(m.index); return /\s/.test(m[0]) ? ' ' : m[0] }).join(''), found = compareFlat(flat, readings.map((t) => t?.replace(/\s+/g, ' ')))
@@ -218,7 +218,7 @@ export function compare(approved, readings) {
 const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 function compareFlat(approved, readings) {
   const R = readings.filter((t) => t != null).map((t) => oneCheck(approved, t.trim())), end = { text: '', start: approved.length, end: approved.length }
-  if (!R.length) return { checks: 0, empty: 0, different: [], small: [], said: '', saidMarks: [], other: null, beside: null, besideMarks: [], split: [] }
+  if (!R.length) return { checks: 0, empty: 0, different: [], small: [], said: '', saidMarks: [], saidOdd: [], other: null, beside: null, besideMarks: [], split: [] }
   // "it's" can be one word against one reading and two against the other, so a word is known by its place in the text.
   const A = R[0].A, meets = (u, w) => u.start < w.end && w.start < u.end
   /** For every word of A, the words of another reading's own list that stand in the same place; "TX" can be "texas" in one and "tx" in the other. What fits nowhere goes to the word before it, so nothing a check wrote is hidden. */
@@ -274,7 +274,7 @@ function compareFlat(approved, readings) {
     const { by, form, ...swap } = small.splice(k, 1)[0]; list[i] = swap
   })
   different.sort((a, b) => a.start - b.start)
-  return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, other: other?.text ?? null, beside, besideMarks: beside == null ? [] : wrongIn(order[1]), split }
+  return { checks: R.length, empty: R.filter((r) => !r.text).length, different, small, said: best.text, saidMarks, saidOdd: other ? wrongIn(best) : [], other: other?.text ?? null, beside, besideMarks: beside == null ? [] : wrongIn(order[1]), split }
 }
 
 /** Words that stand next to each other and changed into the same thing are one change, when it is the same check that wrote them so. */

@@ -26,7 +26,7 @@ export const SPREAD_MORE = 'Longer pauses. The words keep their speed.'
 /** A sentence whose voice was checked, one finding at a time: what happened, in one line. */
 export const SCENE = {
   different: 'The voice said a different word.', lost: 'The voice left out a word.', added: 'The voice added a word.', silent: 'Neither check wrote a word.',
-  ways: 'The two checks disagree.', part: 'This voice was not fully checked.', small: 'There is a small difference.', none: 'No difference found.', all: 'Both checks wrote every important word you approved.',
+  ways: 'The two checks disagree.', part: 'This voice was not fully checked.', small: 'There is a small difference.', none: 'No difference found.', calm: 'No long quiet part now.', all: 'Both checks wrote every important word you approved.',
   quiet: 'The voice stopped. The signing went on.', kept: 'You kept this voice.', tight: 'This voice has no pause to make longer.', spread: 'The voice now has longer pauses.', gone: 'The extra word is gone.',
 }
 export const nowSays = (word) => `Now the voice says “${word}”.`
@@ -34,6 +34,8 @@ export const nowSays = (word) => `Now the voice says “${word}”.`
 export const noVoice = (s, before = null) => (s == null ? `No long quiet part now, ${before.toFixed(1)} seconds before` : `No voice for ${s.toFixed(1)} seconds${before == null ? '' : `, ${before.toFixed(1)} before`}`)
 export const sentence = (n, of) => `Sentence ${n}${of ? ` of ${of}` : ''}`
 export const thing = (n, of) => (of === 1 ? '1 thing to look at' : `${n} of ${of} things to look at`)
+/** From the second thing on: the way back to the one before it. */
+export const backTo = (n, of) => `Back to ${thing(n, of)}`
 /** The button that leads on says where to. */
 export const NEXT = { quiet: 'where the voice stopped', more: 'where it stopped again', different: 'a different word', lost: 'a word that was left out', added: 'an added word', silent: 'a voice no check could read', ways: 'the checks disagree', part: 'a voice not fully checked' }
 export const WHOLE = 'See the whole video'
@@ -104,7 +106,7 @@ const LIMITED = ['rate_limited', 'daily_limit', 'out_of_credit', 'closed', 'need
 export const notReread = (code) => `${NOT_REREAD} ${LIMITED.includes(code) ? problem(code) : 'To run it again, start the example over.'}`
 /** Which voice the lines have now. Someone who does not hear it reads it here. */
 export const voiceName = (voice) => String(voice).replace('default-', '')
-export const TOO_LONG = 'These two are too long to read in one go.'
+export const TOO_LONG = 'These two are too long to read in one go.', TOO_NEAR = 'Move at least 1 second away from a mark.'
 export const NOT_YET = 'Approve a sentence first. Captions and the voice use approved sentences only.'
 /** While a file is held over the page. */
 export const DROP = { free: 'Drop your video to open it', busy: 'Stop the work first, then drop your video' }
@@ -127,11 +129,11 @@ export const NOTICE = {
 export const KEY = { link: 'API key', held: 'API key in use', empty: 'Paste your key first.', trying: 'Trying the key…', taken: 'Your key is in use.', gone: 'The key is forgotten.' }
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const quote = (w) => `“${w}”`, more = (n) => (n ? `${count(n, 'more word')} ${n === 1 ? 'differs' : 'differ'}.` : '')
-/** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. */
-export function differs(r, text, then = '', shown = false) {
+/** What differs in one line, in words: first what neither check wrote (`then` belongs right after it), then what one of them did not. A long list helps nobody: both readings stand right above it. `first`: the check whose reading stands above alone. */
+export function differs(r, text, then = '', shown = false, first = null) {
   const lone = changes({ different: r.split }, text), who = new Set(lone.map((d) => d.check))
   if (!r.different.length && !r.empty && r.checks > 1 && lone.length > 2) return [`${who.size > 1 ? 'The checks differ' : shown && lone[0].check ? 'The other check differs' : 'One check differs'} in ${count(new Set([...lone, ...r.small].map((d) => `${d.start} ${d.end}`)).size, 'place')}.`, then].filter(Boolean).join(' ')
-  const { both, alone, left } = tell(r, text, { quote, shown, most: 3 })
+  const { both, alone, left } = tell(r, text, { quote, shown, first, most: 3 })
   return [...both, both.length ? then : '', ...alone, more(left), both.length ? '' : then].filter(Boolean).join(' ')
 }
 /** The same for the list and under the film: only what neither check wrote. The rest is told where the line is opened. */

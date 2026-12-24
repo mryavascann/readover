@@ -147,6 +147,7 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 .event { min-width: 0; padding-top: .375rem }
 .place { display: flex; flex-wrap: wrap; gap: 0 1rem; font-size: 1.0625rem; line-height: 1.3; font-weight: 560; font-stretch: 90%; color: var(--soft) } .place :empty { display: none } .place #line-count { color: var(--c2) }
 .place .step { flex: 1 0 100%; color: var(--c2) }
+.prev { position: relative; z-index: 1; margin-block: calc((1.3em - 2.75rem) / 2); min-width: 2.75rem; justify-content: flex-start; font-size: inherit; line-height: inherit } /* a finger finds it, and the row stays as high as it was */
 .event h2 { margin-top: .25rem; font-size: 2.375rem } #line-title:focus-visible { outline-offset: .25rem }
 #line-short { display: block; font-size: calc(1em * var(--n, 1)); white-space: pre-line; text-wrap: balance } #line-short.wrap { overflow-wrap: anywhere }
 .line[data-mode='mark'] h2 { font-size: 1.5rem; font-stretch: 90%; letter-spacing: 0; word-spacing: 0; line-height: 1.2 }
@@ -205,7 +206,7 @@ summary { min-height: 2.75rem; padding: .625rem 0; font-size: 1.0625rem; font-we
 details[open] { padding-bottom: 1rem }
 .quote { font-size: 1.1875rem; line-height: 1.4; font-weight: 480; font-stretch: 94% }
 .how .label { font-size: 1rem } .how { display: grid; gap: .875rem; font-size: 1.0625rem } .how details { margin: 0 } .how :is(#one, #other, #tried .quote, #before) { color: var(--said) } .how mark { color: var(--c3) } #differs:empty { display: none }
-.notes { display: grid; gap: .25rem } .notes:empty { display: none } .folds > .notes { padding-bottom: .75rem; font-size: 1.0625rem }
+.notes { display: grid; gap: .25rem } .notes:empty { display: none } .folds > .notes { padding-bottom: 1rem; font-size: 1.0625rem; color: var(--soft) }
 .tries { display: grid; gap: .75rem }
 .steps { display: grid; gap: .625rem }
 .step { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-variant-numeric: tabular-nums }
