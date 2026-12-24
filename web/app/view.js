@@ -3,7 +3,7 @@
  * It keeps a few things of its own: which sentence is open and which finding of it, where a mark is being dragged, and which way out was chosen.
  */
 import * as words from './words.js'
-import { cues, hurried } from '../check/lines.js'
+import { cues, hurried, LONGEST } from '../check/lines.js'
 import { findings, tour, keyOf } from '../check/findings.js'
 import { unread } from './studio.js'
 import { sceneOf, rowOf, wordAt, longest, idOf, kindOf } from './scene.js'
@@ -50,7 +50,7 @@ const why = (code, s) => (s.source === 'example' && s.unread && s.unread === cod
 function standing(l, s) {
   if (s.phase === 'marking') return { short: `Sentence ${s.lines.indexOf(l) + 1} of ${s.lines.length}`, long: '' }
   if (l.busy === 'voicing') return { short: 'Making the voice', long: 'The first check runs right after it.' }
-  if (l.busy === 'checking') return { short: 'One check done', long: 'The second check is running.' }
+  if (l.busy === 'checking') return l.take && !l.take.result.checks ? { short: 'The voice is made', long: 'The first check could not run. The second one is running.' } : { short: 'One check done', long: 'The second check is running.' }
   if (l.busy === 'trying') return { short: 'Trying the voice again', long: l.tried.length ? `${count(l.tried.length, 'try', 'tries')} so far.` : 'Same English, same voice, said again.' }
   if (l.take) { const v = words.VERDICT[l.take.verdict], at = l.take.result; return { bars: l.take.verdict, short: v.short, long: l.kept ? [differs(at, l.text, '', true), 'You kept this voice.'].filter(Boolean).join(' ') : differs(at, l.text, l.noneBetter ? words.noneBetter(l.take.verdict) : v.long, true) } }
   if (l.read === 'waiting') return { short: 'Waiting to be read', long: 'Other parts are being read first.' }
@@ -340,11 +340,11 @@ export function createView(studio, act) {
   }
   /** Everything behind the finding: what each check wrote, what differs, the tries, and what a check cannot do. */
   function drawHow(l, s, q) {
-    const mark = s.phase === 'marking', t = l.take, r = t?.result; show($('how'), !mark && t)
+    const mark = s.phase === 'marking', t = l.take, r = t?.result, both = t && l.busy !== 'checking'; show($('how'), !mark && both) // while the second check runs there is only the row above
     const written = (el, text, marks, none) => fill($(el), JSON.stringify([text, marks]), () => { const i = document.createElement('i'); marked(i, text || none, text ? joined(marks, text) : []); return i.childNodes })
-    if (t) {
+    if (both) {
       show($('one-box'), r.checks); put($('one-label'), r.checks === 1 ? 'The one check wrote' : r.beside == null ? 'Both checks wrote' : 'One check wrote'); written('one', r.said, r.saidMarks, 'nothing'); show($('other-box'), r.beside != null); if (r.beside != null) written('other', r.beside, r.besideMarks, 'nothing')
-      put($('differs'), [r.checks ? '' : heardIn(r), l.take.verdict === 'none' && !differs(r, l.text, '', true) ? `${words.VERDICT.none.short}. ${words.VERDICT.none.long}` : differs(r, l.text, l.noneBetter ? words.noneBetter(t.verdict) : words.VERDICT[t.verdict].long, true)].filter(Boolean).join(' '))
+      put($('differs'), [r.checks ? '' : heardIn(r), l.take.verdict === 'none' && !differs(r, l.text, '', true) ? `${words.VERDICT.none.short}. ${words.VERDICT.none.long}` : differs(r, l.text, l.kept ? words.VERDICT[t.verdict].kept : l.noneBetter ? words.noneBetter(t.verdict) : words.VERDICT[t.verdict].long, true)].filter(Boolean).join(' '))
     }
     const notes = (l.placed?.quiet ?? []).filter((k) => mode === 'write' || mode === 'word' || k !== q).map((k) => `No voice for ${seconds(long(k))}, while the signing goes on. It starts at ${clock(k.start)}.`)
     const told = mark ? [] : [l.placed?.late > 1 && `The voice starts ${seconds(l.placed.late)} after the signing.`, rushed.has(l.id) && `This caption goes by fast, ${rushed.get(l.id)} letters a second. Shorter English is easier to read.`].filter(Boolean) // these two can be put right, so they stand where they are seen
@@ -404,7 +404,7 @@ export function createView(studio, act) {
     if (s.busy || building) put($('job-text'), building ? 'Putting the voice into your video. Keep this page open.' : stopping ? 'Stopping. This can take a few seconds.' : `${s.step ? `Step ${s.step} of 2. ` : ''}${{ reading: 'Reading the signing', voicing: 'Making the voice and checking it twice', trying: 'Trying the voice of this sentence again' }[s.busy] ?? ''}. ${s.busy === 'trying' ? '' : `${count(left, 'sentence')} left. `}${clock((Date.now() - since) / 1000)} so far.`); show($('stop'), s.busy); put($('job-warn'), s.busy && s.trouble ? noSecond(s.trouble) : '')
 
     // before there are lines
-    const intro = { opening: ['Opening your video', 'Readover looks for where your signing starts and stops. It does this inside the page, and nothing is sent.'], marking: ['Mark your sentences', `${s.signing.length ? `${count(s.lines.length, 'part')} with signing found` : 'The whole video is one part for now'}. Each one should hold one sentence. If a mark is wrong, move it, join two parts, or press “End a sentence here”.${s.hasSound ? ' The film’s own sound stays off here.' : ''}`], empty: ['Start with a video', 'Open one of yours, or go back to the recorded example. Your video stays in this page until you agree to have it read.'] }[loading && s.phase === 'empty' ? '' : s.phase] ?? (loading && s.phase === 'empty' ? ['Opening the recorded example…', ''] : null)
+    const intro = { opening: ['Opening your video', 'Readover looks for where your signing starts and stops. It does this inside the page, and nothing is sent.'], marking: ['Mark your sentences', `${s.signing.length ? `${count(s.lines.length, 'part')} with signing found` : s.seconds > LONGEST ? `The first ${LONGEST} seconds are one part for now` : 'The whole video is one part for now'}. Each one should hold one sentence. If a mark is wrong, move it, join two parts, or press “End a sentence here”.${s.hasSound ? ' The film’s own sound stays off here.' : ''}`], empty: ['Start with a video', 'Open one of yours, or go back to the recorded example. Your video stays in this page until you agree to have it read.'] }[loading && s.phase === 'empty' ? '' : s.phase] ?? (loading && s.phase === 'empty' ? ['Opening the recorded example…', ''] : null)
     show($('intro'), intro); if (intro) { put($('intro-title'), intro[0]); put($('intro-text'), intro[1]) }
     show($('intro-bar'), s.phase === 'opening'); $('intro-bar').value = s.progress; show($('intro-ways'), s.phase === 'marking')
 
@@ -481,7 +481,7 @@ export function createView(studio, act) {
     // Whatever else was found is open too, without taking anyone away from what they are doing.
     else if (from.busy === 'voicing' && !s.busy && line()?.take && was !== $('text')) { if (waited && stops[0]) open = s.lines.find((l) => String(l.id) === idOf(stops[0])).id; if (!undecided(line())) kind = kindFor(open) }
     drawAround(); drawLine(); drawList(); covered() // before anything is scrolled into sight, a new warning has to have its height
-    if (s.moves.length) { paint(); drawSegs(); drawGaps(); drawEdges(); $('scrub').setAttribute('aria-valuemax', String(s.seconds)) }
+    lit = subject(); if (s.moves.length) { paint(); drawSegs(); drawGaps(); drawEdges(); $('scrub').setAttribute('aria-valuemax', String(s.seconds)) }
     if (seen === 'work' && (s.film !== from.film || (from.phase === 'marking' && s.phase === 'editing'))) scrollTo({ top: 0, behavior: 'instant' }) // another film, or its first sentence: seen from the top
     time(now.t, now.playing && !video.paused); if (!beat) ribbon(); tell(before, s, stopped)
     if (present()) return; if (first && seen === 'work') { if (!now.playing) act.seek(rest()); heading().focus({ preventScroll: true }); reveal($('line')) } else if (gone(was) && (document.activeElement === was || document.activeElement === document.body)) land(was, from)
@@ -520,7 +520,7 @@ export function createView(studio, act) {
   /** Shows a finding: its words get the focus, so that they are read aloud, and its part of the film plays once. */
   function visit(key) { const l = state.lines.find((k) => String(k.id) === idOf(key)); if (!l) return; pick(l.id, { kind: kindOf(key) }); $('line-title').focus({ preventScroll: true }); reveal($('line')); if (slow.matches) stand(); else playPart() }
   /** From the whole video back to what was open. */
-  function back() { watching = false; draw(state); if (scene) return visit(`${open}:${kind}`); stand(); $('line-title').focus({ preventScroll: true }); reveal($('line')) }
+  function back() { watching = resume = false; draw(state); if (scene) return visit(`${open}:${kind}`); stand(); $('line-title').focus({ preventScroll: true }); reveal($('line')) }
   /** The picture that says most about the open sentence: the middle of its quiet part, or the first word. */
   const rest = () => { const [from, to = from] = target(); return kind === 'quiet' ? (from + to) / 2 : from + Math.min(1.4, (to - from) / 3) }
   const stand = () => { act.pause(); act.seek(rest()) }
@@ -538,7 +538,7 @@ export function createView(studio, act) {
   oncePerPress()
   const on = (id, f, type = 'click') => $(id).addEventListener(type, f)
   /** A second press right after the first is a shaking hand, not a wish to take it back. */
-  const pressed = new Map(), twice = (what) => { const t = performance.now(), soon = t - (pressed.get(what) ?? -1e6) < 600; pressed.set(what, t); return soon }
+  const pressed = new Map(), twice = (what) => { const t = performance.now(), soon = t - (pressed.get(what) ?? -1e6) < 600; if (!soon) pressed.set(what, t); return soon } // the time runs from the press that counted
   put($('limits'), words.LIMITS); put($('live'), words.LIVE); put($('live-more'), words.LIVE_MORE)
   on('skip', (e) => { e.preventDefault(); const el = $('line').hidden ? $('page') : $('line'); if (el === $('page')) el.tabIndex = -1; el.focus({ preventScroll: true }); reveal(el) })
   for (const id of ['own', 'choose', 'cover-own', 'last-own']) on(id, () => (state.busy ? fail('working') : $('file').click())); on('file', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act.own(f) }, 'change')
@@ -552,7 +552,7 @@ export function createView(studio, act) {
   $('approve').addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault() }); $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault() }) // one press, one line
   on('approve', (e) => { const l = line(); if (e.detail > 1 || twice(`approve${l.id}`)) return; if (l.approved) { studio.approve(l.id, false); return say('Not approved any more.') } studio.approve(l.id); if (state.source !== 'own') say('Approved.'); else { const next = toApprove(), rest = undone(state); say(next ? `Approved. Next, ${words.sentence(state.lines.indexOf(next) + 1).toLowerCase()}.` : rest ? `Approved. ${count(rest, 'sentence')} still being read.` : 'Approved. Every sentence is approved.'); if (next || !rest) $(next ? (touch.matches ? 'line' : 'text') : 'finish').focus({ preventScroll: Boolean(next) }) } })
   on('approve-all', () => { studio.approveAll(); say(state.lines.every((l) => l.approved) ? 'Every sentence is approved.' : 'Every sentence that has English is approved.') })
-  on('again', async () => { const id = open, old = line().take; if (twice(`again${id}`)) return; await act.again(id); if (open !== id || line().take === old) return; if ($('line').contains(document.activeElement) || document.activeElement === document.body) reveal($('line')); if (slow.matches) stand(); else playPart() }) // the new voice is shown at once, from the start of its sentence
+  on('again', async () => { const id = open, old = line().take; if (twice(`again${id}`)) return; await act.again(id); if (open !== id || line().take === old || watching || scrub.held) return; if ($('line').contains(document.activeElement) || document.activeElement === document.body) reveal($('line')); if (slow.matches) stand(); else playPart() }) // the new voice is shown at once, from the start of its sentence
   on('next', () => { if (twice('next')) return; if (watching) return back(); if (scene?.next) return visit(scene.next.key); const el = $('whole'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) })
   on('prev', () => { if (!twice('prev') && scene?.prev) visit(scene.prev.key) })
   // The answer to Keep stands in the large words, so those have to be in sight.
@@ -561,19 +561,19 @@ export function createView(studio, act) {
   const step = (edge, by) => { const m = marksOf(state.lines).find((k) => k.parts.some((p) => p.id === line().id && p.edge === edge)); nudge(m.parts, by); act.seek(placeOf(m.parts)); say(`${edge === 'start' ? 'Starts' : 'Ends'} ${exact(placeOf(m.parts))}.`) }
   on('from-less', () => step('start', -0.1)); on('from-more', () => step('start', 0.1)); on('to-less', () => step('end', -0.1)); on('to-more', () => step('end', 0.1))
   on('join', () => { if (twice('join')) return; const n = state.lines.length; studio.join(line().id); if (state.lines.length === n) { stuck = { of: state.lines, id: line().id, text: words.TOO_LONG }; drawLine(); say(words.TOO_LONG) } else say('Joined. You can undo this.') }); on('remove', () => { if (twice('remove')) return; studio.remove(line().id); pressed.set('undo', performance.now()); $('undo').focus({ preventScroll: true }); reveal($('undo-box')); say('Removed. You can undo this.') }); on('undo', () => { if (twice('undo')) return; studio.undo(); say('Undone.') })
-  on('cut', () => { if (twice('cut')) return; const n = state.lines.length, t = now.t; studio.cut(t); const made = state.lines.length > n && state.lines.find((l) => Math.abs(l.start - t) < 0.001); if (made) { pick(made.id); say(`Split at ${exact(t)}. You can undo this.`) } else { stuck = { of: state.lines, id: line().id, text: words.TOO_NEAR, till: performance.now() + 3000 }; drawLine(); say('Move at least one second away from a mark first.') } put($('now-text'), made ? '' : words.TOO_NEAR) })
+  on('cut', () => { if (twice('cut')) return; const n = state.lines.length, t = now.t; studio.cut(t); const made = state.lines.length > n && state.lines.find((l) => Math.abs(l.start - t) < 0.001); if (made) { pick(made.id); say(`Split at ${exact(t)}. You can undo this.`) } else { const why = state.lines.some((l) => t >= l.start && t <= l.end) ? words.TOO_NEAR : words.NO_PART; stuck = { of: state.lines, id: line().id, text: why, till: performance.now() + 3000 }; drawLine(); say(why) } put($('now-text'), made ? '' : stuck.text) })
   on('way-captions', () => { way = way === 'captions' ? null : 'captions'; drawAround() }); on('way-voice', () => { way = way === 'voice' ? null : 'voice'; drawAround() })
   for (const r of document.getElementsByName('voice')) r.addEventListener('change', () => { if (!state.lines.some((l) => l.take)) { chosen = null; return studio.choose(r.value) } chosen = r.value === state.voice ? null : r.value; drawAround(); drawLine(); if (chosen && state.lines.some((l) => l.placed)) say(`Nothing has changed yet. The next button is: ${$('voice-all').textContent}.`, NOTE, () => chosen === r.value && !state.busy) }); on('voice-all', () => act.voice(undefined, chosen))
   for (const kind of ['film', 'wav', 'vtt', 'srt', 'sheet']) on(`get-${kind}`, () => { if (building) return; if (/vtt|srt/.test(kind) && !state.lines.some((l) => l.approved)) return say(words.NOT_YET, ACT); act.get(kind) })
 
   /** Someone who picks a place in the film wants the film from there, not the one part that was playing, and wants to know what happens there: the scene tells that moment, also while nothing plays. With the marks open it is only a place, to end a sentence at. */
-  const free = () => { resume = true; part = asked = false; if (stuck?.till) { stuck = null; put($('steps-more'), '') } if (state.phase === 'editing' && !watching && !marking()) watch() }
+  const free = () => { if (part && state.phase === 'editing' && marking()) act.pause(); resume = true; part = asked = false; if (stuck?.till) { stuck = null; put($('steps-more'), '') } if (state.phase === 'editing' && !watching && !marking()) watch() }
   let wanted = null, finger = null, opened = false // `finger`: one that has just come down, and may still move the page; `opened`: the scene was another one before this press
   const choose = () => { wanted = null; free(); act.seek(scrub.last) }
   const follow = (e, now = false) => { scrub.last = timeAt(e); head.style.transform = `translateX(${(scrub.last / state.seconds) * wide()}px)`; if (now) choose(); else wanted ??= requestAnimationFrame(choose) }
   const hold_ = (e) => { finger = null; scrub.held = true; follow(e, true) }
   scrub.addEventListener('pointerdown', (e) => { if (e.button) return; opened = !watching; if (e.pointerType === 'touch') { finger = e; return } scrub.setPointerCapture(e.pointerId); hold_(e) })
-  scrub.addEventListener('pointermove', (e) => { if (scrub.held) follow(e); else if (finger && Math.abs(e.clientX - finger.clientX) > 6) hold_(e) })
+  scrub.addEventListener('pointermove', (e) => { if (scrub.held) follow(e); else if (finger && Math.abs(e.clientX - finger.clientX) > Math.max(6, Math.abs(e.clientY - finger.clientY))) hold_(e) }) // more up or down than along it: that finger moves the page
   const near = (e) => Math.hypot(e.clientX - finger.clientX, e.clientY - finger.clientY) < 10
   scrub.addEventListener('pointerup', (e) => { if (finger && near(e)) hold_(e); finger = null; if (!scrub.held) return; scrub.held = false; if (!opened || !watching) return; if ($('film').getBoundingClientRect().top < -1) $('page').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }); else if (away($('line-title'))) reveal($('line')) }) // now that the hand is off, the page may move to the picture and to what is told
   scrub.addEventListener('pointercancel', () => { finger = null; scrub.held = false })

@@ -65,6 +65,9 @@ test('two checks that disagree: the words above speak of the reading that stands
   const s = sceneOf({ line: line(1, A, ['We signed a lease on Monday.', 'We signed the least on Monday.']) }); assert.equal(s.said, 'We signed the least on Monday.'); assert.equal(s.text, 'One check wrote “least” for “lease”. The other check wrote “a” for “the”.', 'the reading on the screen is named first')
   for (const read of [[A, ''], ['', A]]) { const e = sceneOf({ line: line(1, A, read) }); assert.equal(e.said, A); assert.equal(e.text, 'The other check wrote nothing.', 'not the one whose words stand there') }
 })
+test('one check wrote another word and the other wrote nothing: the row does not speak for both, and the words say so', () => {
+  for (const read of [[A.replace('lease', 'least'), ''], ['', A.replace('lease', 'least')]]) { const s = sceneOf({ line: line(1, A, read) }); assert.equal(s.title, 'The voice said a different word.'); assert.equal(s.label, 'One check wrote'); assert.equal(s.said, 'We signed the least on Monday.'); assert.equal(s.text, 'The other check wrote nothing.') }
+})
 test('a mark stands on the word itself, not on letters inside another one', () => {
   const text = 'In 2010 we bought 12 dogs.', s = sceneOf({ line: line(1, text, ['In 2010 we bought 10 dogs.', text]) }); assert.equal(s.sort, 'ways'); assert.equal(s.said, 'In 2010 we bought 10 dogs.'); assert.deepEqual(s.marks, [{ start: 18, end: 20 }])
   const twice = 'We saw two cats and ten dogs.', t = sceneOf({ line: line(1, twice, ['We saw two cats and two dogs.', twice]) }); assert.deepEqual(t.marks, [{ start: 20, end: 23 }], 'the second “two”, not the first')

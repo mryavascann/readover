@@ -52,10 +52,10 @@ export const STEPS = ['Step 1 of 4: mark the sentences', 'Step 2 of 4: approve t
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },
   small: { short: 'Small difference', long: 'Read it, then leave it or try again.' },
-  'two-ways': { short: 'The checks disagree', long: 'Read both. Then try again, or keep this voice.' },
+  'two-ways': { short: 'The checks disagree', long: 'Read both. Then try again, or keep this voice.', kept: '' }, // `kept`: once the choice is made, nothing asks for it
   different: { short: 'Different word', long: '' }, // both readings stand right above it
-  'one-check': { short: 'Only one check ran', long: 'One of the two checks could not run, so this sentence is not cleared. Try again, or keep this voice.' },
-  unchecked: { short: 'Not checked', long: 'Neither check could run on this sentence. Try again for a new voice and new checks.' },
+  'one-check': { short: 'Only one check ran', long: 'One of the two checks could not run, so this sentence is not cleared. Try again, or keep this voice.', kept: 'One of the two checks could not run.' },
+  unchecked: { short: 'Not checked', long: 'Neither check could run on this sentence. Try again for a new voice and new checks.', kept: 'Neither check could run on this sentence.' },
 }
 
 /** What to say when something did not work: what happened, then what to do. */
@@ -106,7 +106,7 @@ const LIMITED = ['rate_limited', 'daily_limit', 'out_of_credit', 'closed', 'need
 export const notReread = (code) => `${NOT_REREAD} ${LIMITED.includes(code) ? problem(code) : 'To run it again, start the example over.'}`
 /** Which voice the lines have now. Someone who does not hear it reads it here. */
 export const voiceName = (voice) => String(voice).replace('default-', '')
-export const TOO_LONG = 'These two are too long to read in one go.', TOO_NEAR = 'Move at least 1 second away from a mark.'
+export const TOO_LONG = 'These two are too long to read in one go.', TOO_NEAR = 'Move at least 1 second away from a mark.', NO_PART = 'No sentence is marked here. Choose a place inside one.'
 export const NOT_YET = 'Approve a sentence first. Captions and the voice use approved sentences only.'
 /** While a file is held over the page. */
 export const DROP = { free: 'Drop your video to open it', busy: 'Stop the work first, then drop your video' }

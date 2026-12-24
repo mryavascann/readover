@@ -32,6 +32,8 @@ export function wordAt(text, word, near = 0) {
   const alone = (i) => !/[\p{L}\p{N}]/u.test(text[i - 1] ?? '') && !/[\p{L}\p{N}]/u.test(text[i + word.length] ?? ''), all = []; for (let i = word ? text.indexOf(word) : -1; i >= 0; i = text.indexOf(word, i + 1)) if (alone(i)) all.push(i)
   return all.sort((a, b) => Math.abs(a - near) - Math.abs(b - near))[0] ?? -1
 }
+/** Two checks ran, and one of them wrote nothing: what the other wrote is not said of both. */
+const blank = (r) => r.checks > 1 && r.empty === 1
 /** The two rows: what was approved and what the voice said, each with its marks. With two checks that disagree, the second row is the one that wrote it another way (`from`: which one that is). */
 function rowsOf({ verdict, result: r }, text) {
   if (!r.checks) return { label: words.SAID, said: null, marks: [], gap: null, mine: [], from: 0 }
@@ -39,7 +41,7 @@ function rowsOf({ verdict, result: r }, text) {
   const lone = changes({ different: r.split }, text), ways = verdict === 'two-ways', other = ways && lone[0]?.check === 1 && r.beside, all = ways ? lone.filter((d) => d.check === lone[0].check) : changes(r, text)
   const said = other || r.said, marks = other ? r.besideMarks : ways ? r.saidOdd : r.saidMarks
   const lost = all.find((d) => d.text && !d.instead && !d.second)
-  return { label: ways ? 'One check wrote' : r.checks === 1 ? 'The one check wrote' : words.SAID, said, marks: joined(marks, said), gap: lost && said ? gapIn(said, text, lost) : null, mine: all.filter((d) => d.text).map(({ start, end }) => ({ start, end })), from: other ? 1 : 0 }
+  return { label: ways || blank(r) ? 'One check wrote' : r.checks === 1 ? 'The one check wrote' : words.SAID, said, marks: joined(marks, said), gap: lost && said ? gapIn(said, text, lost) : null, mine: all.filter((d) => d.text).map(({ start, end }) => ({ start, end })), from: other ? 1 : 0 }
 }
 /** The second row while there is no finding to tell: what the one check wrote as long as the other still runs, or the voice there was while a new one is tried. Null when there is nothing to write. */
 export function rowOf({ take, text, busy }) {
@@ -67,7 +69,7 @@ export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was =
   if (l.kept) return done('kept', SCENE.kept)
   if (t.verdict === 'none' || t.verdict === 'small') { const now = putRight(l), more = t.verdict === 'none' ? SCENE.all : now ? words.differs(r, text) : `${differs} ${l.noneBetter ? words.noneBetter('small') : words.VERDICT.small.long}`; return now ? done('fixed', now, more) : done(t.verdict === 'none' ? 'clear' : 'small', SCENE[t.verdict], more) }
   // Only one reading stands on the screen here. And once no try was better, nothing asks for another one: that button is gone.
-  const more = [sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
+  const more = [sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : blank(r) ? 'The other check wrote nothing.' : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
   return done('open', SCENE[sort], more, l.noneBetter ? 'next' : 'again')
 }
 /** What a finding is called on the button that leads to it. */
