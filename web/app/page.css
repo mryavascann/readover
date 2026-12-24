@@ -82,8 +82,8 @@ mark[data-for] > i { grid-area: 1 / 1; font-style: normal; text-decoration: unde
 .ribbon.right { display: none }
 
 /* the first screen */
-.cover { position: relative; display: flex; flex-direction: column; padding: 0 var(--edge); --reel: clamp(11.5rem, 100svh - 33.5rem, 75vw) }
-#cover-title { font-size: min(13.4vw, 7.3svh); line-height: 1 } #cover-title span { display: block; white-space: nowrap }
+.cover { position: relative; display: flex; flex-direction: column; padding: 0 var(--edge); --reel: clamp(11.5rem, 100svh - 32.25rem, 84vw) }
+#cover-title { font-size: min((100vw - 2 * var(--edge)) / 8.3, 7.3svh); line-height: 1 } #cover-title span { display: block; white-space: nowrap }
 .about { margin-top: .5rem; font-size: 1rem; line-height: 1.34; font-weight: 460; text-wrap: balance }
 .reel { position: relative; isolation: isolate; align-self: center; width: min(100vw, var(--reel) * 1.5); height: var(--reel); margin: .75rem calc(var(--edge) * -1) 0; overflow: hidden; background: #a59a8b }
 .reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62% }
@@ -104,7 +104,7 @@ mark[data-for] > i { grid-area: 1 / 1; font-style: normal; text-decoration: unde
 .go { order: 8; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-top: .75rem }
 .go .solid { min-height: 3.375rem; padding-inline: 1rem; font-size: 1.125rem; font-stretch: 88% } .go .link { font-size: 1rem; font-stretch: 82% }
 
-@media (max-width: 24rem) { .go { column-gap: .75rem } .go .solid { padding-inline: .8125rem } } /* both ways in stay on one line */
+@media (max-width: 26rem) { .go { column-gap: .75rem } .go .solid { font-stretch: 82% } } @media (max-width: 24rem) { .go { column-gap: .625rem } .go .solid { padding-inline: .75rem; font-stretch: 78% } .go .link { font-stretch: 78% } } /* both ways in stay on one line */
 
 /* the work: one column first */
 .page { position: relative; display: flex; flex-direction: column; padding: 0 var(--edge) }
@@ -121,21 +121,25 @@ mark[data-for] > i { grid-area: 1 / 1; font-style: normal; text-decoration: unde
 .play svg { width: 1rem; height: 1rem; fill: currentColor }
 @media (max-width: 24rem) { .deck .play { padding-inline: .625rem; font-size: 1rem; font-stretch: 84% } }
 .under { flex: 1 1 100%; min-width: 0 }
-.cap:empty, .now:has(#now-text:empty) { display: none } body:not([data-voiced]) .deck { padding-top: .625rem }
-body:not([data-playing='whole'], [data-phase='marking']) .under { display: none }
+.cap:empty, .now:has(#now-text:empty), .event .under { display: none } body:not([data-voiced]) .deck { padding-top: .625rem }
 .cap { min-height: 1.25em; font-size: 1.0625rem; line-height: 1.25; font-weight: 560; font-stretch: 84%; text-wrap: pretty }
 .now { display: flex; align-items: center; gap: .5rem; min-height: 1.35em; font-size: .9375rem; line-height: 1.35; font-stretch: 86%; color: var(--soft); text-wrap: balance }
 #now-text { min-width: 0; overflow-wrap: anywhere }
-.now[data-kind='quiet'], .now[data-kind='loud'] { color: var(--c3); font-weight: 560 }
+.now:is([data-kind='quiet'], [data-kind='loud'], [data-kind='odd']) { color: var(--c3); font-weight: 560 }
 .meter { display: none; flex: none; gap: 2px; height: .875rem; align-items: center }
 .now[data-kind='loud'] .meter { display: flex }
 .meter i { width: 3px; height: 100%; background: currentColor; transform: scaleY(.4) }
 .time { font-size: 1rem; line-height: 1.25; font-weight: 540; font-stretch: 92%; font-variant-numeric: tabular-nums; white-space: nowrap }
 
-.intro { padding-top: 1rem }
+.intro { padding-top: 1rem } .intro .step { margin-bottom: .25rem; font-size: 1.0625rem; line-height: 1.3; font-weight: 560; font-stretch: 90% }
 .intro h2 { font-size: clamp(2.75rem, 13vw, 4.5rem); text-wrap: balance }
 .intro-more { display: grid; gap: .875rem; padding-top: .875rem; max-width: 34rem }
 progress { width: 100%; height: .625rem; accent-color: var(--c2) }
+
+/* the whole video plays: what is said at this moment, large, and what the voice does. Nothing else speaks meanwhile */
+.line[data-mode='whole'] :is(.place, .long, .rows, .strips, .folds, .undo, .acts > .fine, .acts .btn:not(#next)) { display: none }
+.line[data-mode='whole'] .under { display: block; padding-top: .5rem } .line[data-mode='whole'] .cap { font-size: 1.5rem; line-height: 1.24; font-weight: 600; font-stretch: 80%; text-wrap: balance } [data-playing] .line[data-mode='whole'] .cap { display: block; min-height: 2.48em }
+.line[data-mode='whole'] .now { margin-top: .5rem; font-size: 1.1875rem; color: var(--said) } .line[data-mode='whole'] .now[data-kind]:not([data-kind='']) { color: var(--c3) }
 
 /* one sentence, one finding */
 .line { display: flex; flex-direction: column; min-width: 0 }
@@ -200,7 +204,7 @@ details { border-top: 1px solid var(--rule) }
 summary { min-height: 2.75rem; padding: .625rem 0; font-size: 1.0625rem; font-weight: 560; cursor: pointer }
 details[open] { padding-bottom: 1rem }
 .quote { font-size: 1.1875rem; line-height: 1.4; font-weight: 480; font-stretch: 94% }
-.how { display: grid; gap: .875rem; font-size: 1.0625rem } .how details { margin: 0 } .how :is(#one, #other, #tried .quote, #before) { color: var(--said) } .how mark { color: var(--c3) } #differs:empty { display: none }
+.how .label { font-size: 1rem } .how { display: grid; gap: .875rem; font-size: 1.0625rem } .how details { margin: 0 } .how :is(#one, #other, #tried .quote, #before) { color: var(--said) } .how mark { color: var(--c3) } #differs:empty { display: none }
 .notes { display: grid; gap: .25rem } .notes:empty { display: none } .folds > .notes { padding-bottom: .75rem; font-size: 1.0625rem }
 .tries { display: grid; gap: .75rem }
 .steps { display: grid; gap: .625rem }
@@ -327,6 +331,9 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 }
 @media (max-width: 40rem) {
   .finish .btn:not(.link), .live .btn:not(.link), .acts .solid { width: 100% }
+  .about { max-width: 19rem; text-wrap: wrap } .deck .play { padding-inline: .75rem }
+  /* with a film of one's own open, the name leads back to the example */
+  .top, .ways { column-gap: .75rem } body:not([data-phase='empty']) #to-example { display: none }
 }
 @media (min-width: 40.01rem) and (max-width: 68rem) and (min-height: 33.01rem) { .cover { --reel: clamp(15rem, 100svh - 40.25rem, 75vw) } .reel { max-width: 100%; margin-inline: 0 } #cover-title { font-size: min(5rem, 7.8svh) } .about { max-width: 40rem; font-size: 1.125rem } .cover .rows p { grid-template-columns: 8rem minmax(0, 1fr) } .cover .label { font-size: 1.0625rem; font-stretch: 86% } .event h2 { font-size: 3.25rem } }
 
@@ -339,7 +346,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .ribbon { z-index: 0; align-self: end; height: var(--band); margin: 0 } .ribbon.left { grid-column: 1; width: calc(100% + var(--edge)); margin-left: calc(var(--edge) * -1) } .ribbon.right { display: block; grid-column: 3; width: 100% }
 
   .cover { grid-template-rows: 4.25rem auto auto minmax(var(--band), 1fr) var(--deck) minmax(calc(100svh - var(--stage) - var(--deck)), auto) }
-  #cover-title { grid-area: 2 / 1; padding-top: .375rem; font-size: min(var(--col) / 7, (var(--stage) - 4.25rem - var(--band) - var(--about, 8.25rem)) / 3.12) }
+  #cover-title { grid-area: 2 / 1; padding-top: .375rem; font-size: min(var(--col) / 8.4, (var(--stage) - 4.25rem - var(--band) - var(--about, 8.25rem)) / 3.12) }
   .about { grid-area: 3 / 1; margin: 1rem var(--gap) 0 0; font-size: clamp(1.0625rem, 1.3vw, 1.5rem); line-height: 1.36 }
   .reel { grid-area: 1 / 2 / 5 / 3; align-self: end; width: var(--film); height: var(--stage); margin: 0 } .reel video { object-position: 50% 50% }
   #cover-left { grid-area: 1 / 1 / 5 / 2; margin-top: 0 } #cover-right { grid-area: 1 / 3 / 5 / 4 }
@@ -355,9 +362,9 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .film { grid-area: 1 / 2 / 6 / 3; align-self: end; left: 0; transform: none; width: var(--film); z-index: 2 }
   .film:has(.empty:not([hidden])) { height: var(--stage); display: grid; padding-top: 1.5rem }
   .bay .ribbon { grid-row: 1 / 6; margin-block: 0 }
-  .deck { grid-area: 6 / 1 / 7 / 3; justify-self: end; width: max(var(--film), 26rem); min-height: var(--deck); padding: .5rem 0; z-index: 2; flex-wrap: nowrap; align-items: center } .under { flex: 1 1 0; padding-left: .5rem } .deck .btn { flex: none }
-  [data-upright]:not([data-phase='marking']) .deck { width: 100%; justify-content: flex-end } [data-upright] .under { order: -1; padding: 0 .5rem 0 var(--edge); text-align: right } [data-upright] .now { justify-content: flex-end }
-  .now { font-size: 1rem } .cap { min-height: 0 }
+  .deck { grid-area: 6 / 1 / 7 / 3; justify-self: end; width: max(var(--film), 26rem); min-height: var(--deck); padding: .5rem 0; z-index: 2; flex-wrap: nowrap; align-items: center; justify-content: flex-end } .deck .under { flex: 1 1 0; padding-left: .5rem } .deck .btn { flex: none } #line-play { min-width: 12.25rem }
+  [data-upright]:not([data-phase='marking']) .deck { width: 100% }
+  .deck .now { font-size: 1rem } .deck .cap { min-height: 0 }
   .line { grid-area: 1 / 1 / 10 / 4; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; z-index: 1 }
   .line:focus-visible { outline-offset: -4px }
   .line > .event { grid-area: 2 / 1; padding: 0 var(--gap) 0 0 } .line > .acts { grid-area: 4 / 1; padding: 1rem var(--gap) 0 0 }
@@ -375,12 +382,14 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .line[data-mode='write'] .rows { grid-area: 3 / 1; padding: 1rem var(--gap) 0 0 } .line[data-mode='write'] .rows > * { display: block } .line[data-mode='write'] .rows .label { margin-bottom: .375rem }
   .line[data-mode='write'] :is(.ghost, .field textarea) { font-size: clamp(1.25rem, 1.7vw, 1.75rem); font-stretch: 90% } .line[data-mode='write'] .event h2 { font-size: min(var(--col) / 9, 8svh, 4.5rem) }
 
-  .intro { grid-area: 2 / 1 / 6 / 2; padding: .375rem var(--gap) 0 0 } .intro h2 { font-size: min(var(--col) / 6.2, 13svh, 6.5rem) }
+  .line[data-mode='whole'] .event h2 { font-size: min(var(--col) / 9, 8svh, 4.5rem) } .line[data-mode='whole'] .under { padding-top: 1rem } .line[data-mode='whole'] .cap { font-size: clamp(1.75rem, min(var(--col) / 16, 5.4svh), 3.25rem) } .line[data-mode='whole'] .now { margin-top: .75rem; font-size: clamp(1.1875rem, 1.5vw, 1.625rem) }
+
+  .intro .step { font-size: 1.125rem } .intro { grid-area: 2 / 1 / 6 / 2; padding: .375rem var(--gap) 0 0 } .intro h2 { font-size: min(var(--col) / 6.2, 13svh, 6.5rem) }
 
   /* marking: the film gives room to the timeline, so both are in sight */
   body[data-phase='marking'] { --stage: max(14rem, min(30vw, 100svh - 25rem)); --exit: var(--edge) }
   [data-phase='marking'] .page { grid-template-columns: minmax(0, 1fr) var(--film) minmax(0, 1fr); padding-right: var(--edge) } [data-phase='marking'] .top { width: 100%; padding-right: var(--edge); margin-bottom: 0 }
-  [data-phase='marking'] .page { grid-template-rows: 0 auto auto auto 1fr auto auto auto auto } [data-phase='marking'] .deck { grid-area: 6 / 2; width: 100%; flex-wrap: wrap }
+  [data-phase='marking'] .page { grid-template-rows: 0 auto auto auto 1fr auto auto auto auto } [data-phase='marking'] .deck { grid-area: 6 / 2; width: 100%; flex-wrap: wrap; justify-content: flex-start } [data-phase='marking'] #line-play { min-width: 0 }
   [data-phase='marking'] .intro h2 { font-size: min((50vw - var(--film) / 2 - var(--edge) - var(--gap)) / 5.4, 5rem) }
   .line[data-mode='mark'] { grid-area: 1 / 3 / 7 / 4; align-self: start; display: flex; padding-left: var(--gap) } .line[data-mode='mark'] > * { padding-right: 0 } .line[data-mode='mark'] .folds { margin: 0; padding-top: .5rem } .line[data-mode='mark'] .acts .btn { min-height: 2.75rem }
   [data-phase='marking'] .tracks { --lane-b: 2.875rem; padding-top: .5rem }
@@ -401,7 +410,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 }
 @media (min-width: 68.01rem) and (max-width: 82rem) and (min-height: 33.01rem) { .cover { --about: 8.75rem } }
 /* a short phone: the film, the two rows and the button come before the words that explain */
-@media (max-width: 40rem) and (max-height: 46rem) { .cover { --reel: clamp(9.5rem, 100svh - 27.5rem, 75vw) } .about { order: 9; margin-top: 1rem } }
+@media (max-width: 40rem) and (max-height: 46rem) { .cover { --reel: clamp(9.5rem, 100svh - 26rem, 75vw) } .about { order: 9; margin-top: 1rem } }
 /* wide and low, like a phone on its side, or a tablet on its side: the film beside the words */
 @media (min-width: 40.01rem) and (max-height: 33rem), (min-width: 58rem) and (max-width: 68rem) and (orientation: landscape) {
   .cover { display: grid; grid-template-columns: minmax(0, 1fr) min(44vw, 92svh); grid-template-rows: auto auto auto 1fr auto; column-gap: 1.75rem } .cover > * { grid-column: 1 }

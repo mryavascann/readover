@@ -43,7 +43,7 @@ const wrote = (t) => (t == null ? 'did not run' : t.trim() || 'wrote nothing')
 const quote = (w) => `"${w}"`
 /** A plain text record of the whole check, to keep or send along with the video. */
 export function report(lines, { title, when }) {
-  const out = [`Voice check for ${title}, ${when}`, 'Each line shows the English that was approved and what two separate speech-to-text checks wrote down from the voice.', 'The checks cover words and timing. They cannot judge tone, and both can miss the same mistake.', '']
+  const out = [`Voice check for ${title}, ${when}`, 'Each sentence shows the English that was approved and what two separate speech-to-text checks wrote down from the voice.', 'The checks cover words and timing. They cannot judge tone, and both can miss the same mistake.', '']
   const voice = lines.find((l) => l.take?.voice)?.take.voice; if (voice) out.splice(1, 0, `Voice: synthetic, ${voice.replace('default-', '')}.`)
   for (const [i, l] of lines.entries()) {
     out.push(`${i + 1}. ${clock(l.start)} to ${clock(l.end)}`)

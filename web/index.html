@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Readover</title>
-<meta name="description" content="For Deaf creators who film in American Sign Language. Readover drafts the English from your signing, you approve it, and a synthetic voice says it.">
+<meta name="description" content="For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it, and you check it by eye.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1d1226">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231d1226'/%3E%3Cg fill='none' stroke='%23ffc83d' stroke-width='2.6'%3E%3Cpath d='M2 12c4-9 6-9 9 0s4 1 7 0h12M2 20c4-9 6-9 9 0s4 1 7 0h12'/%3E%3C/g%3E%3C/svg%3E">
@@ -40,8 +40,8 @@
 
 <main>
   <section class="cover" id="cover" aria-labelledby="cover-title">
-    <h2 class="big" id="cover-title"><span>Your signing gets</span> <span>an English voice.</span> <span>Read what it said.</span></h2>
-    <p class="about" id="about">For Deaf creators who film in American Sign Language. Readover drafts the English from your signing, you approve it, and a synthetic voice says it.</p>
+    <h2 class="big" id="cover-title"><span>Your signing gets</span> <span>an English voice.</span> <span>Read what the voice said.</span></h2>
+    <p class="about" id="about">For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it, and you check it by eye.</p>
     <div class="reel" id="reel">
       <video id="cover-film" muted playsinline preload="auto" aria-label="One person signing in front of a plain wall. The film has no sound."></video>
       <video id="cover-film-2" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
@@ -53,7 +53,7 @@
       <p class="mine"><span class="label">You approved</span> <span class="words"><b>People</b> now write messages</span></p>
       <p class="said"><span class="label">The voice said</span> <span class="words" id="cover-said"><mark data-for="People"><i>Gibel</i></mark> now write messages</span></p>
     </div>
-    <div class="go"><a class="btn solid" id="see" href="#example">See it catch a mistake</a><button class="btn link" id="cover-own" type="button">Use my own video</button></div>
+    <div class="go"><a class="btn solid" id="see" href="#example">See it catch a wrong word</a><button class="btn link" id="cover-own" type="button">Use my own video</button></div>
   </section>
 
   <div class="page" id="page">
@@ -70,7 +70,7 @@
       <div class="deck" id="panel">
         <button class="btn play" id="line-play" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path id="line-shape" d="M4 2 18 10 4 18Z"/></svg><span id="line-word">Play this sentence</span></button>
         <button class="btn play" id="voice-on" type="button">Play with sound</button>
-        <div class="under">
+        <div class="under" id="under">
           <p class="cap" id="cap"></p>
           <p class="now" id="now"><span class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="now-text"></span></p>
         </div>
@@ -87,7 +87,7 @@
 
     <section class="line" id="line" aria-labelledby="line-title" tabindex="-1" hidden>
       <div class="event" id="event">
-        <p class="place"><span class="step" id="step" hidden></span><span id="line-count"></span> <span id="line-at"></span></p>
+        <p class="place" id="place"><span class="step" id="step" hidden></span><span id="line-count"></span> <span id="line-at"></span></p>
         <h2 class="big" id="line-title" tabindex="-1"><span id="line-short"></span></h2>
         <p class="long" id="line-long"></p>
       </div>
@@ -244,7 +244,7 @@
 
 <dialog id="leave" aria-labelledby="leave-title">
   <h2 class="big" id="leave-title">Leave this film?</h2>
-  <p>Your lines are only in this page. Download what you need first.</p>
+  <p>Your sentences are only in this page. Download what you need first.</p>
   <div class="row"><button class="btn solid" id="leave-no" type="button">Keep working</button><button class="btn" id="leave-yes" type="button">Leave it</button></div>
 </dialog>
 </body>

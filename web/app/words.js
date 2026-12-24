@@ -5,10 +5,10 @@ import { tell, byBoth } from '../check/tell.js'
 export const NAME = 'Readover'
 /** The first screen: whose film it is, what the page does with it, and one place where the voice went wrong. */
 export const COVER = {
-  title: ['Your signing gets', 'an English voice.', 'Read what it said.'],
-  about: 'For Deaf creators who film in American Sign Language. Readover drafts the English from your signing, you approve it, and a synthetic voice says it.',
+  title: ['Your signing gets', 'an English voice.', 'Read what the voice said.'],
+  about: 'For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it, and you check it by eye.',
   rest: 'now write messages', was: 'People', came: 'Gibel',
-  see: 'See it catch a mistake', own: 'Use my own video', film: 'Example film', voice: 'The English voice',
+  see: 'See it catch a wrong word', own: 'Use my own video', film: 'Example film', voice: 'The English voice',
 }
 /** What the example is. The film is older; the voice and its checks were made on that day. */
 export const exampleLabel = (when) => `Example film. Voice checked ${when}.`
@@ -19,8 +19,8 @@ export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The si
 export const LIVE = 'Run this example live'
 export const LIVE_MORE = 'A live run makes a new voice for every sentence and checks each one again. It runs on a Sign-Speak API key.'
 export const AGAIN_MORE = 'Try again voices and checks this sentence again.'
-/** The first press in the recorded example: that second voice was made and checked on the same day. */
-export const AGAIN_TAPED = 'Recorded example: Try again opens a second voice made the same day.'
+/** The first press in the recorded example: the second recording was made and checked on the same day. */
+export const AGAIN_TAPED = 'Recorded example: Try again opens a second recording of the same synthetic voice.'
 export const SPREAD_MORE = 'Longer pauses. The words keep their speed.'
 
 /** A sentence whose voice was checked, one finding at a time: what happened, in one line. */
@@ -35,8 +35,12 @@ export const noVoice = (s, before = null) => (s == null ? `No long quiet part no
 export const sentence = (n, of) => `Sentence ${n}${of ? ` of ${of}` : ''}`
 export const thing = (n, of) => (of === 1 ? '1 thing to look at' : `${n} of ${of} things to look at`)
 /** The button that leads on says where to. */
-export const NEXT = { quiet: 'the voice stops', more: 'the voice stops again', different: 'a different word', lost: 'a word that was left out', added: 'an added word', silent: 'a voice no check could read', ways: 'the checks disagree', part: 'a voice not fully checked' }
+export const NEXT = { quiet: 'where the voice stopped', more: 'where it stopped again', different: 'a different word', lost: 'a word that was left out', added: 'an added word', silent: 'a voice no check could read', ways: 'the checks disagree', part: 'a voice not fully checked' }
 export const WHOLE = 'See the whole video'
+/** The large words over a draft, in a film of one's own. */
+export const ASK = 'Is this what you signed?'
+/** While all of it plays: the caption, and one line about the voice at that moment. `back`: the way to the sentence that was open. */
+export const MOMENT = { title: 'The whole video', speaks: 'The voice speaks here.', quiet: 'No voice here. The signing goes on.', none: 'No voice here.', unchecked: 'This voice was not checked.', wordless: 'Captions show here once there is English.', back: (n) => `Back to sentence ${n}` }
 /** Under the film. Nobody has to hear it, so it starts without sound. */
 export const PLAY = { word: 'Play this sentence', quiet: 'Play this part', pause: 'Pause', whole: 'Play the whole video', loud: 'Play with sound', on: 'Sound: on' }
 
