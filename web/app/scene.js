@@ -48,7 +48,7 @@ function putRight(l) {
  */
 export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was = null, can = false }) {
   const { take: t, text } = l, r = t.result, key = `${l.id}:${kind}`, at = stops.indexOf(key), open = findings(lines).map(keyOf), on = stops.slice(at + 1).find((k) => k !== key && open.includes(k)) ?? null
-  const base = { kind, count: at < 0 ? '' : words.thing(at + 1, stops.length), place: words.sentence(lines.indexOf(l) + 1, lines.length), next: on && { key: on, label: `Next: ${NEXT[nameOf(on, lines)]}` } }
+  const base = { kind, count: at < 0 ? '' : words.thing(at + 1, stops.length), place: words.sentence(lines.indexOf(l) + 1, lines.length), next: on && { key: on, label: `Next: ${NEXT[kind === 'quiet' && kindOf(on) === 'quiet' ? 'more' : nameOf(on, lines)]}` } }
   if (kind === 'quiet') {
     const q = longest(l), s = q && long(q), wide = Boolean(l.wide) && was != null
     return { ...base, state: wide ? 'spread' : q ? 'open' : 'clear', title: wide ? SCENE.spread : q ? SCENE.quiet : SCENE.none, text: q && !can ? SCENE.tight : '', quiet: q, gap: q || wide ? words.noVoice(s, wide ? was : null) : '', main: q && can && !wide ? 'spread' : 'next' }

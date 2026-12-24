@@ -83,7 +83,7 @@ mark[data-for] > i { grid-area: 1 / 1; font-style: normal; text-decoration: unde
 
 /* the first screen */
 .cover { position: relative; display: flex; flex-direction: column; padding: 0 var(--edge); --reel: clamp(11.5rem, 100svh - 33.5rem, 75vw) }
-#cover-title { font-size: min(10.9vw, 5.7svh); line-height: 1 } #cover-title span { display: block; white-space: nowrap }
+#cover-title { font-size: min(13.4vw, 7.3svh); line-height: 1 } #cover-title span { display: block; white-space: nowrap }
 .about { margin-top: .5rem; font-size: 1rem; line-height: 1.34; font-weight: 460; text-wrap: balance }
 .reel { position: relative; isolation: isolate; align-self: center; width: min(100vw, var(--reel) * 1.5); height: var(--reel); margin: .75rem calc(var(--edge) * -1) 0; overflow: hidden; background: #a59a8b }
 .reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62% }
@@ -100,9 +100,11 @@ mark[data-for] > i { grid-area: 1 / 1; font-style: normal; text-decoration: unde
 .cover .label { font-size: .875rem; font-stretch: 76% }
 .cover .words { font-size: min(6.15vw, 2.5rem); line-height: 1.26; font-weight: 620; font-stretch: 72%; white-space: nowrap }
 .cover .mine .words { color: var(--soft) } .cover .mine b { font-weight: inherit; color: var(--c2) }
-#cover-said i { font-style: normal } #cover-said > * { transition: opacity .16s, text-decoration-color .3s .1s } #cover-said .later { opacity: .62 } #cover-said mark.later > i { text-decoration-color: transparent } #cover-said .saying { color: var(--c3) }
+#cover-said i { font-style: normal } #cover-said > * { transition: opacity .16s, text-decoration-color .3s .1s } #cover-said .later { opacity: .8 } #cover-said mark.later > i { text-decoration-color: transparent } #cover-said .saying { color: var(--c3) }
 .go { order: 8; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-top: .75rem }
 .go .solid { min-height: 3.375rem; padding-inline: 1rem; font-size: 1.125rem; font-stretch: 88% } .go .link { font-size: 1rem; font-stretch: 82% }
+
+@media (max-width: 24rem) { .go { column-gap: .75rem } .go .solid { padding-inline: .8125rem } } /* both ways in stay on one line */
 
 /* the work: one column first */
 .page { position: relative; display: flex; flex-direction: column; padding: 0 var(--edge) }
@@ -145,6 +147,8 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 #line-short { display: block; font-size: calc(1em * var(--n, 1)); white-space: pre-line; text-wrap: balance } #line-short.wrap { overflow-wrap: anywhere }
 .line[data-mode='mark'] h2 { font-size: 1.5rem; font-stretch: 90%; letter-spacing: 0; word-spacing: 0; line-height: 1.2 }
 .new #line-short { animation: arrive .45s cubic-bezier(.2, .7, .2, 1) }
+/* first the word changes in its row, then the large words say so */
+.new.after #line-short { animation-delay: .6s; animation-fill-mode: backwards }
 @keyframes arrive { from { opacity: 0; transform: translateY(.18em) } }
 .long { margin-top: .5rem; font-size: 1.0625rem; line-height: 1.36; font-weight: 480; font-stretch: 96%; max-width: 36rem }
 .long:empty { display: none }
@@ -324,7 +328,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 @media (max-width: 40rem) {
   .finish .btn:not(.link), .live .btn:not(.link), .acts .solid { width: 100% }
 }
-@media (min-width: 40.01rem) and (max-width: 68rem) and (min-height: 33.01rem) { .cover { --reel: clamp(15rem, 100svh - 40.25rem, 75vw) } .reel { max-width: 100%; margin-inline: 0 } #cover-title { font-size: min(4rem, 6svh) } .about { max-width: 40rem; font-size: 1.125rem } .cover .rows p { grid-template-columns: 8rem minmax(0, 1fr) } .cover .label { font-size: 1.0625rem; font-stretch: 86% } .event h2 { font-size: 3.25rem } }
+@media (min-width: 40.01rem) and (max-width: 68rem) and (min-height: 33.01rem) { .cover { --reel: clamp(15rem, 100svh - 40.25rem, 75vw) } .reel { max-width: 100%; margin-inline: 0 } #cover-title { font-size: min(5rem, 7.8svh) } .about { max-width: 40rem; font-size: 1.125rem } .cover .rows p { grid-template-columns: 8rem minmax(0, 1fr) } .cover .label { font-size: 1.0625rem; font-stretch: 86% } .event h2 { font-size: 3.25rem } }
 
 /* wide: the film stands against the upper edge, the words beside it, and what was said below. The lines come out from behind the film on both sides */
 @media (min-width: 68.01rem) and (min-height: 33.01rem) {
@@ -335,12 +339,12 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .ribbon { z-index: 0; align-self: end; height: var(--band); margin: 0 } .ribbon.left { grid-column: 1; width: calc(100% + var(--edge)); margin-left: calc(var(--edge) * -1) } .ribbon.right { display: block; grid-column: 3; width: 100% }
 
   .cover { grid-template-rows: 4.25rem auto auto minmax(var(--band), 1fr) var(--deck) minmax(calc(100svh - var(--stage) - var(--deck)), auto) }
-  #cover-title { grid-area: 2 / 1; padding-top: .375rem; font-size: min(var(--col) / 7.9, (var(--stage) - 4.25rem - var(--band) - var(--about, 6.75rem)) / 4.12) }
+  #cover-title { grid-area: 2 / 1; padding-top: .375rem; font-size: min(var(--col) / 7, (var(--stage) - 4.25rem - var(--band) - var(--about, 8.25rem)) / 3.12) }
   .about { grid-area: 3 / 1; margin: 1rem var(--gap) 0 0; font-size: clamp(1.0625rem, 1.3vw, 1.5rem); line-height: 1.36 }
   .reel { grid-area: 1 / 2 / 5 / 3; align-self: end; width: var(--film); height: var(--stage); margin: 0 } .reel video { object-position: 50% 50% }
   #cover-left { grid-area: 1 / 1 / 5 / 2; margin-top: 0 } #cover-right { grid-area: 1 / 3 / 5 / 4 }
   .reel-name { grid-area: 5 / 2; justify-self: end; align-self: center; margin: 0; padding: 0; background: none; font-size: 1.0625rem }
-  .voice-name { grid-area: 1 / 3 / 5 / 4; align-self: end; margin: 0 0 var(--band); padding: 0 .5rem .25rem .75rem; font-size: 1.0625rem }
+  .voice-name { grid-area: 1 / 1 / 5 / 2; align-self: end; margin: 0 0 var(--band); font-size: 1.0625rem }
   .go { grid-area: 5 / 2; align-self: center; justify-self: start; margin: 0; flex-wrap: nowrap } .go .btn { white-space: nowrap } .go .solid { padding-inline: 1.375rem; font-size: 1.1875rem; font-stretch: 94% } .go .link { font-size: 1.0625rem; font-stretch: 88% }
   .cover .rows { grid-area: 6 / 1 / 7 / 4; align-self: center; margin: 0; padding-bottom: .75rem } .cover .rows p { grid-template-columns: var(--row-label) minmax(0, 1fr) }
   .cover .label { font-size: 1.125rem; font-stretch: 86% } .cover .words { font-size: min(2.9vw, 6svh); line-height: 1.16; font-stretch: 78% }
@@ -395,13 +399,13 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   [data-view='work'] .credits { padding-top: 4.5rem }
   dialog { padding: 2rem } dialog h2 { font-size: 3.25rem }
 }
-@media (min-width: 68.01rem) and (max-width: 82rem) and (min-height: 33.01rem) { .cover { --about: 8.25rem } }
+@media (min-width: 68.01rem) and (max-width: 82rem) and (min-height: 33.01rem) { .cover { --about: 8.75rem } }
 /* a short phone: the film, the two rows and the button come before the words that explain */
 @media (max-width: 40rem) and (max-height: 46rem) { .cover { --reel: clamp(9.5rem, 100svh - 27.5rem, 75vw) } .about { order: 9; margin-top: 1rem } }
 /* wide and low, like a phone on its side, or a tablet on its side: the film beside the words */
 @media (min-width: 40.01rem) and (max-height: 33rem), (min-width: 58rem) and (max-width: 68rem) and (orientation: landscape) {
   .cover { display: grid; grid-template-columns: minmax(0, 1fr) min(44vw, 92svh); grid-template-rows: auto auto auto 1fr auto; column-gap: 1.75rem } .cover > * { grid-column: 1 }
-  #cover-title { font-size: min(2.75rem, 8.2svh) } .about { font-size: 1rem }
+  #cover-title { font-size: min(3.25rem, 10.6svh) } .about { font-size: 1rem }
   .reel { grid-area: 1 / 2 / 5 / 3; width: 100%; height: auto; aspect-ratio: 4 / 3; margin: 0; align-self: start } .voice-name { grid-area: 5 / 2; align-self: start; justify-self: start } .reel-name { grid-area: 5 / 2; align-self: start; justify-self: end; margin: -.25rem 0 0 } #cover-left { grid-area: 5 / 2; width: calc(100% + var(--edge)); margin: 2rem 0 0 }
   .cover .rows { grid-row: 3 } .cover .words { font-size: 1.625rem } .go { grid-row: 4; align-self: start }
 }

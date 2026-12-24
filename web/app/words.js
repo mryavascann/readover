@@ -5,8 +5,8 @@ import { tell, byBoth } from '../check/tell.js'
 export const NAME = 'Readover'
 /** The first screen: whose film it is, what the page does with it, and one place where the voice went wrong. */
 export const COVER = {
-  title: ['You film in', 'sign language.', 'Read what the', 'English voice said.'],
-  about: 'For Deaf creators who use American Sign Language. You approve the English, Readover voices it, then shows you in writing what the voice said.',
+  title: ['Your signing gets', 'an English voice.', 'Read what it said.'],
+  about: 'For Deaf creators who film in American Sign Language. Readover drafts the English from your signing, you approve it, and a synthetic voice says it.',
   rest: 'now write messages', was: 'People', came: 'Gibel',
   see: 'See it catch a mistake', own: 'Use my own video', film: 'Example film', voice: 'The English voice',
 }
@@ -35,7 +35,7 @@ export const noVoice = (s, before = null) => (s == null ? `No long quiet part no
 export const sentence = (n, of) => `Sentence ${n}${of ? ` of ${of}` : ''}`
 export const thing = (n, of) => (of === 1 ? '1 thing to look at' : `${n} of ${of} things to look at`)
 /** The button that leads on says where to. */
-export const NEXT = { quiet: 'the voice stops', different: 'a different word', lost: 'a word that was left out', added: 'an added word', silent: 'a voice no check could read', ways: 'the checks disagree', part: 'a voice not fully checked' }
+export const NEXT = { quiet: 'the voice stops', more: 'the voice stops again', different: 'a different word', lost: 'a word that was left out', added: 'an added word', silent: 'a voice no check could read', ways: 'the checks disagree', part: 'a voice not fully checked' }
 export const WHOLE = 'See the whole video'
 /** Under the film. Nobody has to hear it, so it starts without sound. */
 export const PLAY = { word: 'Play this sentence', quiet: 'Play this part', pause: 'Pause', whole: 'Play the whole video', loud: 'Play with sound', on: 'Sound: on' }

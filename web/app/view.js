@@ -280,8 +280,8 @@ export function createView(studio, act) {
     const q = longest(l); if (t && !l.wide) { if (q) quietWas.set(t, long(q)); else quietWas.delete(t) }
     scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(t) ?? null : null, can }) : null
     const sc = scene, waits = s.busy === 'voicing'
-    put($('line-count'), sc && !waits ? sc.count : ''); put($('line-at'), mark ? '' : words.sentence(s.lines.indexOf(l) + 1, s.lines.length))
-    if (sc && $('line-short').textContent !== titled(sc.title) && $('line-short').textContent) { const h = $('line-title'); h.classList.remove('new'); if (!slow.matches) requestAnimationFrame(() => h.classList.add('new')) }
+    put($('line-count'), sc && !waits ? sc.count : ''); put($('line-at'), mark ? '' : words.sentence(s.lines.indexOf(l) + 1, s.lines.length)); $('line-at').classList.toggle('vh', Boolean($('line-count').textContent)) // one count at a time is enough to look at
+    if (sc && $('line-short').textContent !== titled(sc.title) && $('line-short').textContent) { const h = $('line-title'); h.classList.remove('new'); h.classList.toggle('after', sc.state === 'fixed'); if (!slow.matches) requestAnimationFrame(() => h.classList.add('new')) }
     put($('line-short'), sc ? titled(sc.title) : st.short); put($('line-long'), sc ? sc.text : st.long)
 
     show($('pair'), !mark); show($('said-box'), mode === 'word' && (sc?.said != null || (l.busy && r?.checks)))

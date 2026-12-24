@@ -18,8 +18,8 @@ test('the example has four things to look at, and every step says what comes nex
   const lines = example(), seen = []; let key = '3:word'
   while (key) { const [id, kind] = key.split(':'), s = at(lines, Number(id), kind); seen.push([s.count, s.place, s.title, s.next?.label ?? null]); key = s.next?.key }
   assert.deepEqual(seen, [
-    ['1 of 4 things to look at', 'Sentence 3 of 4', 'The voice said a different word.', 'Next: the voice stops'], ['2 of 4 things to look at', 'Sentence 3 of 4', 'The voice stopped. The signing went on.', 'Next: the voice stops'],
-    ['3 of 4 things to look at', 'Sentence 1 of 4', 'The voice stopped. The signing went on.', 'Next: the voice stops'], ['4 of 4 things to look at', 'Sentence 2 of 4', 'The voice stopped. The signing went on.', null]])
+    ['1 of 4 things to look at', 'Sentence 3 of 4', 'The voice said a different word.', 'Next: the voice stops'], ['2 of 4 things to look at', 'Sentence 3 of 4', 'The voice stopped. The signing went on.', 'Next: the voice stops again'],
+    ['3 of 4 things to look at', 'Sentence 1 of 4', 'The voice stopped. The signing went on.', 'Next: the voice stops again'], ['4 of 4 things to look at', 'Sentence 2 of 4', 'The voice stopped. The signing went on.', null]])
 })
 test('a different word: both rows, the difference marked in each, and Try again is the thing to press', () => {
   const s = at(example(), 3, 'word'); assert.equal(s.label, 'The voice said'); assert.equal(s.said, 'Gibel now write messages on computer screens.'); assert.deepEqual(marked(s), ['Gibel']); assert.deepEqual(mine(s, PEOPLE), ['People']); assert.equal(s.main, 'again'); assert.equal(s.text, '')
