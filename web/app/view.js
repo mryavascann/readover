@@ -353,9 +353,9 @@ export function createView(studio, act) {
   }
   const sticks = (el) => ['sticky', 'fixed'].includes(getComputedStyle(el).position)
   let named = null, unseen = false // the warning that is up, and whether it still has to be brought into sight
-  /** In a very low window the warning does not stick, and it may stand far above the line. Then the focus goes there; Close leads back. While work is running, the strip says it. */
+  /** In a very low window the warning does not stick, and it may stand far above the line. Then the focus goes there; Close leads back. While work is running, the strip says it, except that something has to wait for that work: this answers a press. */
   function present() {
-    if (!unseen || state.busy) return false; unseen = false; const el = $('alarm'), { top, bottom } = el.getBoundingClientRect(); if (sticks(el) || (top >= 0 && bottom <= innerHeight) || document.activeElement === $('text')) return false
+    if (!unseen || (state.busy && local !== 'working')) return false; unseen = false; const el = $('alarm'), { top, bottom } = el.getBoundingClientRect(); if (sticks(el) || (top >= 0 && bottom <= innerHeight) || document.activeElement === $('text')) return false
     el.scrollIntoView({ block: 'start' }); $($('alarm-act').hidden ? 'alarm-close' : 'alarm-act').focus({ preventScroll: true }); return true
   }
   let quietTrouble = null
@@ -382,6 +382,7 @@ export function createView(studio, act) {
     if ((s.problem && s.problem !== before.problem) || (s.trouble && s.trouble !== before.trouble)) local = null // what went wrong last is what is said
     if (before.phase === 'marking' && s.phase === 'editing') $('marks').open = false
     if (s.film !== before.film) local = null; if (s.film !== before.film || s.phase === 'empty') { painted = ''; way = chosen = null; noFilm = false }
+    if (before.busy && !s.busy && local === 'working') local = null // nothing has to wait any more
     if (s.busy && s.busy !== before.busy) { since = Date.now(); local = null } // new work: what went wrong before it is over
     const stopped = stopping; if (!s.busy) stopping = false
     if (Boolean(s.busy) !== Boolean(ticking)) { clearInterval(ticking); ticking = s.busy ? setInterval(() => { drawAround(); drawLine(); drawList(); if (Date.now() - spoke > 15_000) say(`Still working. ${count(undone(state), 'line')} left.`, NOTE, () => Boolean(state.busy)) }, 1000) : 0 }
@@ -394,7 +395,7 @@ export function createView(studio, act) {
     if (s.moves.length) { paint(); drawSegs(); drawGaps(); drawEdges(); $('scrub').setAttribute('aria-valuemax', String(s.seconds)) }
     if (seen === 'work' && (s.film !== from.film || (from.phase === 'marking' && s.phase === 'editing'))) scrollTo({ top: 0, behavior: 'instant' }) // another film, or its first sentence: seen from the top
     time(now.t, now.playing); if (!beat) ribbon(); tell(before, s, stopped)
-    if (present()) return; if (first) { if (!now.playing) act.seek(line().start + 0.01); $('line').focus({ preventScroll: true }); reveal($('line')) } else if (gone(was) && (document.activeElement === was || document.activeElement === document.body)) land(was, from)
+    if (present()) return; if (first && seen === 'work') { if (!now.playing) act.seek(line().start + 0.01); $('line').focus({ preventScroll: true }); reveal($('line')) } else if (gone(was) && (document.activeElement === was || document.activeElement === document.body)) land(was, from)
   }
   /** Says aloud, for a screen reader, what a sighted visitor sees change. */
   function tell(a, s, stopped) {
@@ -480,7 +481,7 @@ export function createView(studio, act) {
   addEventListener('dragover', (e) => { if (holds(e)) e.preventDefault() }); addEventListener('drop', (e) => { if (!holds(e)) return; e.preventDefault(); over = 0; show($('drophint'), false); if (document.querySelector('dialog[open]')) return; // the answer is about the film that is open
     if (state.busy) return fail('working'); const f = e.dataTransfer.files[0]; if (f) act.own(f) })
 
-  function fail(code) { local = code; if (code === 'no_sound_encoder') noFilm = true; warn(words.problem(code)); drawAround(); present() }
+  function fail(code) { local = code; named = null; if (code === 'no_sound_encoder') noFilm = true; warn(words.problem(code)); drawAround(); present() }
 
   // ---------- windows ----------
   /** Opens a window and waits. The focus goes back to where it was. */

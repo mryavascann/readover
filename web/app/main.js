@@ -55,7 +55,7 @@ studio.subscribe((s) => {
   view.draw(s); if (own()) place()
 })
 
-/** The notice comes up once for every film of your own, and once for the example. Whoever only wants a voice agrees to that alone: the film is not sent until they agree to have it read. */
+/** The notice comes up once for every film of your own, and for the example when nothing was agreed to yet. Whoever only wants a voice agrees to that alone: the film is not sent until they agree to have it read. */
 async function consent(kind = 'film') {
   const { source, film: f } = studio.state, own = source === 'own', to = agreedTo.of === f ? agreedTo : {}
   if (own ? to.film || to[kind] : studio.agreed) return true
@@ -83,7 +83,8 @@ async function openExample(asked = false) {
   const mine = ++turn, { edits } = studio.state; player.pause()
   try {
     const example = await (await get(EXAMPLE)).json(), src = FOLDER + example.film, names = example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio); let file = null
-    const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return false // someone may have kept typing meanwhile
+    const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine === turn && studio.state.busy) { view.fail('working'); return false } // work was started meanwhile
+    if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return false // someone may have kept typing meanwhile
     await studio.openExample(example, { sound: async (n) => sounds[n], blob: { src, load: () => (file ??= get(src).then((r) => r.blob()).catch((e) => { file = null; throw e })) } })
     if (location.hash === OWN) address(WORK); else if (asked) enter(WORK); place(); settle(); return true
   } catch (e) { if (mine === turn) view.fail(e.code ?? 'network'); return false }
@@ -105,6 +106,7 @@ async function download(kind) {
 
 addEventListener('beforeunload', (e) => { if (working()) e.preventDefault() })
 /** Back, forward, and the links between the two views. An own film is only left through the question that protects it. */
+history.scrollRestoration = 'manual' // the views go to the top themselves; whoever stays with their film stays where they were
 addEventListener('hashchange', async () => {
   const { hash } = location; if (!['', WORK, OWN].includes(hash)) return
   view.close() // a question belongs to the view it was asked in

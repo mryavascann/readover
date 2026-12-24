@@ -177,8 +177,8 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 .field { display: grid; padding: .5rem .75rem; border: 1.5px solid var(--frame); border-radius: 3px; overflow-wrap: anywhere }
 .field:hover, .field:focus-within { border-color: var(--c2) }
 .field:focus-within { outline: 3px solid var(--c2); outline-offset: 2px }
-.ghost, .field textarea, .words { width: 100%; margin: 0; font: 500 1.1875rem/1.42 Archivo, 'Segoe UI', sans-serif; font-stretch: 88%; letter-spacing: 0; white-space: pre-wrap; overflow-wrap: break-word; text-align: left }
-.ghost, .field textarea { grid-area: 1 / 1; padding: 0; border: 0 }
+.ghost, .field textarea, .words { width: 100%; margin: 0; font: 500 1.1875rem/1.42 Archivo, 'Segoe UI', sans-serif; font-stretch: 88%; letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left }
+.ghost, .field textarea { grid-area: 1 / 1; min-width: 0; padding: 0; border: 0 }
 .ghost { color: transparent; pointer-events: none; min-height: 1.42em }
 .field textarea { display: block; height: 100%; background: none; color: var(--c2); resize: none; overflow: hidden; border-radius: 0 }
 .field textarea::placeholder { color: var(--soft); opacity: 1 }
@@ -223,7 +223,7 @@ details[open] { padding-bottom: 1rem }
 .lanes canvas { width: 100% }
 #signing { height: var(--lane-a) }
 #voice { height: var(--lane-b) }
-.cuts i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule) }
+.cuts i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule) } .cuts i:last-child { transform: translateX(-1px) }
 .scrub { position: absolute; inset: 0; cursor: ew-resize; touch-action: pan-y }
 .scrub:focus-visible { outline-offset: -3px }
 .gaps li { position: absolute; bottom: 0; height: var(--lane-b); transition: left .25s, width .25s }
@@ -260,11 +260,11 @@ details[open] { padding-bottom: 1rem }
 .row-line:hover .text { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .25em }
 .row-line[aria-current] { background: var(--lift); box-shadow: -.75rem 0 var(--lift), .75rem 0 var(--lift) }
 .row-line .at { padding-top: .0625rem; font-weight: 560; font-variant-numeric: tabular-nums }
-.row-line .text { font-size: 1.1875rem; line-height: 1.36; font-weight: 500; font-stretch: 92% }
+.row-line .text { overflow-wrap: anywhere; font-size: 1.1875rem; line-height: 1.36; font-weight: 500; font-stretch: 92% }
 .row-line .none { color: var(--soft) }
 .row-line .state { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: center; font-size: 1.0625rem; line-height: 1.36; font-stretch: 94%; color: var(--soft) }
 .row-line .short { font-weight: 600; color: var(--c2) }
-.row-line .more:empty { display: none }
+.row-line .more { min-width: 0; overflow-wrap: anywhere } .row-line .more:empty { display: none }
 .row-line.timed { grid-template-columns: minmax(0, 1fr) auto } .row-line.timed .text { display: none } .row-line.timed .state { grid-column: auto }
 .list li:last-child .row-line { border-bottom: 1px solid var(--rule) }
 .limits { margin-top: 1rem; font-weight: 500 }
