@@ -162,7 +162,7 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 .icon svg { width: 1.375rem; height: .875rem; fill: currentColor }
 .icon .out { fill: none; stroke: currentColor; stroke-width: 1.5 }
 .acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; padding-top: .8125rem }
-.acts .row { gap: .625rem 1.125rem } .acts .solid { padding-inline: 1.5rem }
+.acts .fine { text-wrap: balance } .acts .row { gap: .625rem 1.125rem } .acts .solid { padding-inline: 1.5rem }
 .undo p { font-weight: 560 }
 
 .page .rows { display: grid; gap: .5rem; padding-top: .75rem }
@@ -370,7 +370,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
   .line:focus-visible { outline-offset: -4px }
   .line > .event { grid-area: 2 / 1; padding: 0 var(--gap) 0 0 } .line > .acts { grid-area: 4 / 1; padding: 1rem var(--gap) 0 0 }
   .place { font-size: 1.125rem } .event h2 { margin-top: .375rem; font-size: min(var(--col) / 6.1, 12.6svh, 7.5rem) } .long { font-size: clamp(1.0625rem, 1.25vw, 1.25rem); margin-top: .625rem }
-  .acts .btn { white-space: nowrap; font-size: clamp(1.0625rem, 1.2vw, 1.25rem) } .acts .solid { min-height: 3.5rem }
+  .acts .row { gap: .625rem } .acts .link { margin-left: .5rem } .acts .btn { white-space: nowrap; font-size: clamp(1.0625rem, 1.2vw, 1.25rem) } .acts .solid { min-height: 3.5rem }
   .page .rows { grid-area: 7 / 1 / 8 / 4; gap: .25rem; padding: .25rem var(--edge) 0 0; align-content: start } .page .rows > * { display: grid; grid-template-columns: var(--row-label) minmax(0, 1fr); align-items: baseline }
   .page .rows .label { margin: 0; font-size: 1.125rem }
   .ghost, .field textarea, .page .rows .words { font-size: min(2.02vw, 2.5rem); line-height: 1.3; font-stretch: 78% }
