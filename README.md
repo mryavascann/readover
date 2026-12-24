@@ -1,28 +1,36 @@
 # Readover
 
-**You approved "People now write messages." Your ASL video's English voice came out as "Gibel now write messages."**
+**Your signing gets an English voice. Read what the voice said.**
 
-Readover writes down what the voice said, so you can read it before you publish. It also shows where the voice went quiet while you were still signing. It is for Deaf and hard of hearing people who publish in American Sign Language (ASL) and want an English voice on the video too. Readover makes the voice from English you approve, then writes down what it said.
+Readover is for Deaf and hard of hearing people who film in American Sign Language (ASL) and want an English voice on the video too. Sign-Speak's IRIS 5 drafts the English from your signing, you approve it, and a synthetic voice says it. Then Readover writes down what the voice said and shows where it stopped while you were still signing, so you can read it before you publish.
 
-![Readover with the example film open. The signer is still signing after the voice has stopped. The approved English starts with "People"; one check wrote "Gibel", the other wrote "Gi".](docs/readover.png)
+![Readover with the example film open. The large words say: The voice said a different word. Under the film there are two rows. You approved: People now write messages on computer screens. The voice said: Gibel now write messages on computer screens.](docs/readover.png)
 
 **Watch:** [VIDEO LINK]
 **Try it:** [LIVE LINK]
 
-1. Press **See this example**. A finished film is waiting: no key, no account, nothing to upload.
-2. Press **Redo the whole example live** and paste a Sign-Speak API key when the page asks for one. The same film now goes through Sign-Speak on that key: a new voice, two new checks and a fresh IRIS 5 reading.
-3. Press **Use my own video** and open an ASL video of up to 2 minutes. The key you entered works there too, until you press **Forget key** or leave the page.
+## Check it in one minute
+
+The first three rows need no key, no account and no video of your own: a finished film is waiting. The last two run live and need your own Sign-Speak API key.
+
+| What we say | What you press | What you see |
+|---|---|---|
+| The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, then **How it was checked** under the two rows | You approved "People". The voice said "Gibel". The other check wrote "Gi". |
+| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 4.2 seconds" becomes 2.7 seconds. |
+| A new voice takes over only when neither check wrote a different word. | Reload the page, then **Try again** | "Now the voice says “People”." The small difference that is left is named too. |
+| The same checks run live. *Needs your key.* | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
+| It works on your video. *Needs your key.* | **Use my own video**, up to 2 minutes of ASL | Your sentences are found in the page. Sign-Speak drafts the English after you agree. |
 
 Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a company that makes sign language AI. Its IRIS 5 model turns signing into English; its other models make the voice and write down what it said.
 
 ## How it works
 
 1. **Open your ASL video.** Readover finds where your signing starts and stops. You move, split or join the marks: you know best where a sentence ends.
-2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each line.
+2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each sentence.
 3. **Choose captions only, or add an English voice.** Both are finished results.
-4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must".
+4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". The page shows one finding at a time; **How it was checked** opens what each check wrote.
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, make the pauses between the words longer (**Spread the voice**), or leave it.
-6. **Try again** has the same voice say the line again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
+6. **Try again** has the same voice say the sentence again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
 7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
 It says "No difference found", never "correct". Every step works from the keyboard, and no step needs sound.
@@ -32,7 +40,7 @@ It says "No difference found", never "correct". Every step works from the keyboa
 | Step | API | Model |
 |---|---|---|
 | Signing to an English draft | `/v1/files`, `/v1/sign/translations` | `iris.5.gaze` |
-| Approved line to voice | `/v1/audio/speech` | `tts.1` |
+| Approved sentence to voice | `/v1/audio/speech` | `tts.1` |
 | First check of the voice | `/v1/audio/transcriptions` | `asr.1` |
 | Second check, live over WebRTC | `/v1/realtime/client_secrets`, `/v1/realtime/calls` | `asr.1` |
 
@@ -68,12 +76,12 @@ SIGN_SPEAK_API_KEY=your-key
 
 A site that is set up with a key of its own shares it with its visitors. It then has limits for each visitor and a fair share of the credit for each day; to keep them, it holds the visitor's IP address and a counter in memory.
 
-Eight more scripts open a real browser: the page itself, a visitor's own key, the first screen and how the example reads, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
+Eight more scripts open a real browser: the page itself, a visitor's own key, the first screen and the example, one finding at a time, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection), and one that cuts a clip and puts a voice into it. They need Chrome's path:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
 CHROME="/path/to/chrome" node test/e2e/key.mjs
-CHROME="/path/to/chrome" node test/e2e/hat.mjs
+CHROME="/path/to/chrome" node test/e2e/scene.mjs
 CHROME="/path/to/chrome" node test/e2e/back.mjs
 CHROME="/path/to/chrome" node test/e2e/visit.mjs
 CHROME="/path/to/chrome" node test/e2e/access.mjs
