@@ -272,3 +272,12 @@ test('the mark stands on the word that differs, not on its twin earlier in the s
   const said = 'The planet has a plan for planets.', r = compare('The planet has a plan for planet.', [said, said]); assert.deepEqual(r.small.map((d) => [d.text, d.start]), [['planet', 26]])
   const s = 'Jon met Jon.', n = compare('Jon met John.', [s, s]); assert.ok(n.saidMarks.every((m) => m.start === 8), JSON.stringify(n.saidMarks))
 })
+
+test('a code that was handed to the voice figure by figure is heard as that code, and nothing less is', () => { // written by the service on 25 December 2026
+  const n = 'The 802.11n standard operates on both the 2.4Ghz and 5.0Ghz frequencies.', three = 'This will allow it to be backwards compatible with 802.11a, 802.11b and 802.11g, provided that the base station has dual radios.'
+  assert.deepEqual(compare(n, ['The eight zero two point one one n standard operates on both the two point four gigahertz and five gigahertz frequencies.']).different, [])
+  assert.deepEqual(compare(three, ['This will allow it to be backwards compatible with eight zero two point one one a, eight zero two point one one b, and eight zero two point one one g provided that the base station has dual radios.']).different, [])
+  assert.deepEqual(compare('The 802.11n standard.', ['The eight oh two dot one one n standard.']).different, [])
+  for (const heard of ['The eight zero two point one one standard.', 'The eight zero two point one two n standard.', 'The eight zero three point one one n standard.', 'The eight hundred two point one thousand standard.']) assert.notEqual(compare('The 802.11n standard.', [heard]).different.length, 0, heard)
+  assert.deepEqual(compare(three, ['This will allow it to be backwards compatible with eight hundred two point one one a, eight hundred two point one one g provided that the base station has dual radios.']).different.map((d) => d.text), ['802.11', 'b'])
+})

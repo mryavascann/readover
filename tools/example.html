@@ -1,7 +1,8 @@
 <!doctype html><meta charset="utf-8"><title>record the example</title>
+<script>addEventListener('error', (e) => fetch('/_report', { method: 'POST', body: JSON.stringify({ ok: false, message: e.message }) }))</script>
 <script type="module">
 import * as film from '/media/film.js'
-import { readClip, speak, agreed } from '/media/api.js'
+import { readClip, speak, sending } from '/media/api.js'
 import { voiceLines, tryAgain } from '/check/takes.js'
 import { listen } from '/check/listen.js'
 const post = (path, body) => fetch(path, { method: 'POST', body })
@@ -9,16 +10,16 @@ const ms = {}, clock = async (name, f) => { const t = performance.now(), r = awa
 const plain = ({ bytes, buffer, result, ...t }) => ({ ...t, seconds: buffer?.duration, different: result?.different, other: result?.other })
 try {
   const { approved, voice, steps } = await (await fetch('/_script')).json(), out = { ms }
-  const blob = await (await fetch('/example/pencil.mp4')).blob()
-  const s = await clock('signing', () => film.signingIn(blob, { longest: 20 })); out.hz = s.hz; out.moves = s.moves.map((m) => Math.round(m * 10) / 10); out.spans = s.spans
+  const blob = await (await fetch('/_film')).blob()
+  const s = steps.includes('voice-only') ? { moves: [], spans: [] } : await clock('signing', () => film.signingIn(blob, { longest: 20 })); out.hz = s.hz; out.moves = s.moves.map((m) => Math.round(m * 10) / 10); out.spans = s.spans
   if (steps.includes('pieces')) for (const [i, p] of s.spans.entries()) await post(`/_part?piece-${i + 1}.mp4`, await film.pieceOf(blob, p.start, p.end))
   const only = steps.find((x) => x.startsWith('read:'))?.slice(5).split('-').map(Number)
   if (only || steps.includes('read')) {
     out.drafts = await clock('read', () => Promise.all(s.spans.filter((_, i) => !only || only.includes(i)).map(async (p, i) => { const clip = await film.pieceOf(blob, p.start, p.end), t = performance.now(); try { return { bytes: clip.size, lines: await readClip(clip), ms: Math.round(performance.now() - t) } } catch (e) { return { bytes: clip.size, failed: e.code } } })))
     await post('/_part?read', JSON.stringify(out))
   }
-  if (steps.includes('voice')) {
-    const tools = { speak, listen: (b) => listen(b, { headers: agreed }) }
+  if (steps.includes('voice') || steps.includes('voice-only')) {
+    const tools = { speak, listen: (b) => listen(b, { headers: sending() }) }
     const { takes, trouble } = await clock('voice', () => voiceLines(approved, voice, tools)); out.trouble = trouble; out.takes = takes.map(plain)
     for (const [i, t] of takes.entries()) if (t.bytes) await post(`/_part?line-${i + 1}.mp3`, t.bytes)
     out.again = {}
