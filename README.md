@@ -11,16 +11,16 @@ Readover is for Deaf and hard of hearing people who film in American Sign Langua
 
 ## Check it in one minute
 
-The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two run live and need your own Sign-Speak API key. Every step can be taken with or without sound: each word lights up as the voice says it.
+The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two run live, on your own Sign-Speak API key; captions that you write yourself need none. Every step can be taken with or without sound: each word lights up as the voice says it.
 
 | What we say | What you press | What you see |
 |---|---|---|
 | The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, or **Watch without sound** | You approved "People". One check wrote "Gibel", the other "Gi". **Try again**, and the voice says "People". |
-| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 3.9 seconds" becomes "Longest silence: 1.5 seconds": the voice now takes longer breaths where the phrases end, and stays with the signing longer. |
-| It holds for a whole film. | **See the whole video**, then **Spread the voice in every sentence** | 1 of 4 sentences came out wrong, now none does. The longest silence was 4.2 seconds, now it is 1.5. |
-| Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none. **Spread the voice in every sentence** brings the longest silence from 11.6 seconds down to 4.1. |
-| The same checks run live. *Needs your key.* | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
-| It works on your video. *Needs your key.* | **Use my own video**, up to 2 minutes of ASL | Your sentences are found in the page. Sign-Speak drafts the English after you agree. |
+| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 3.9 seconds" becomes "Longest silence: 1.5 s": the voice now takes longer breaths where the phrases end, and stays with the signing longer. |
+| It holds for a whole film. | **See the whole video**, then **Spread the voice in 2 sentences** | 1 of 4 sentences came out wrong, now none does. The longest silence was 4.2 seconds in the first voice, now it is 1.5. |
+| Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none, after up to 3 tries each. With **Spread the voice in all 3 sentences** as well, the longest silence goes from 11.6 seconds to 4.1. |
+| The same checks run live, *on your key*. | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
+| It works on your video. *The draft and the voice need your key.* | **Use my own video**, up to 2 minutes of ASL | Readover marks where you sign. Sign-Speak drafts the English once you accept its terms, or you write it yourself and take the captions, without a key. |
 
 Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a company that makes sign language AI. Its IRIS 5 model turns signing into English; its other models make the voice and write down what it said.
 
@@ -29,7 +29,7 @@ Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a com
 1. **Open your ASL video.** Readover finds where your signing starts and stops. You move, split or join the marks: you know best where a sentence ends.
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each sentence.
 3. **Choose captions only, or add an English voice.** Both are finished results.
-4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". The page shows one finding at a time; **How it was checked** opens what each check wrote.
+4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". In a sentence you see one finding at a time; **How it was checked** opens what each check wrote.
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Leave it, or **spread the voice**: Readover finds where one phrase ends and the next begins, and lets the voice breathe there, so it stays with the signing longer. No word is cut or slowed down.
 6. **Try again** has the same voice say the sentence again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
 7. **Every word lights up as it is said**, and none does while the voice is silent. So the page shows with the eye what the sound does. The times come from the sound itself: the API gives none for single words.

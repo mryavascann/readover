@@ -57,3 +57,8 @@ test('where a voice can breathe is looked for in the reading with the most words
   for (const said of [recorded, live]) assert.deepEqual(wordsOf({ buffer, recorded, live, times: { recorded: times(6), live: times(3) }, result: { said }, approved: live }).map((w) => w.text), recorded.split(' '))
   assert.deepEqual(wordsOf({ buffer, recorded: null, live: null, result: { said: live }, approved: live }).map((w) => w.text), live.split(' '), 'a voice without times of its own')
 })
+test('a word that starts just before a pause that was made longer is said after it, and one that ends just after it is said before', () => {
+  const line = (cut) => ({ placed: { voice: { parts: [{ at: 5, from: 0, to: cut }, { at: 8, from: cut, to: 1.5 }] } }, take: { buffer: { sampleRate: 1000, getChannelData: () => new Float32Array(1500).fill(0.5) }, recorded: 'close to a', times: { recorded: [[0, 0.5], [0.5, 1], [1, 1.5]] } } })
+  assert.deepEqual(sayingIn(line(0.55), 'close to a', 5.53), { on: 0, past: 0 }, 'still the word before'); assert.deepEqual(sayingIn(line(0.55), 'close to a', 6), { on: -1, past: 1 }); assert.deepEqual(sayingIn(line(0.55), 'close to a', 8.1), { on: 1, past: 1 })
+  assert.deepEqual(sayingIn(line(0.95), 'close to a', 5.9), { on: 1, past: 1 }); assert.deepEqual(sayingIn(line(0.95), 'close to a', 6.5), { on: -1, past: 2 }); assert.deepEqual(sayingIn(line(0.95), 'close to a', 8.01), { on: 2, past: 2 })
+})

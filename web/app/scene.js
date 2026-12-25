@@ -70,7 +70,7 @@ export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was =
   const base = { kind, count: at < 0 ? '' : words.thing(at + 1, stops.length), place: words.sentence(lines.indexOf(l) + 1, lines.length), next: on && { key: on, label: `Next: ${NEXT[kind === 'quiet' && kindOf(on) === 'quiet' ? 'more' : nameOf(on, lines)]}` }, prev: at > 0 ? { key: stops[at - 1], label: words.backTo(at, stops.length) } : null }
   if (kind === 'quiet') {
     const q = longest(l), s = q && long(q), wide = Boolean(l.wide) && was != null
-    return { ...base, state: wide ? 'spread' : q ? 'open' : 'clear', title: wide ? SCENE.spread : q ? SCENE.quiet : SCENE.calm, text: q && !can ? SCENE.tight : '', quiet: q, gap: wide ? words.noVoice(l.placed.still ?? s, was) : q ? words.noVoice(s) : '', main: q && can && !wide && !compared ? 'spread' : 'next' }
+    return { ...base, state: wide ? 'spread' : q ? 'open' : 'clear', title: wide ? (was == null || (l.placed.still ?? s) < was ? SCENE.spread : SCENE.pauses) : q ? SCENE.quiet : SCENE.calm, text: q && !can ? SCENE.tight : '', quiet: q, gap: wide ? words.noVoice(l.placed.still ?? s, was) : q ? words.noVoice(s) : '', main: q && can && !wide && !compared ? 'spread' : 'next' }
   }
   const rows = rowsOf(t, text), sort = sortOf(t, text), differs = words.differs(r, text, '', true), done = (state, title, more = '', main = 'next') => ({ ...base, ...rows, state, sort, title, text: more, main })
   if (l.kept) return done('kept', SCENE.kept)

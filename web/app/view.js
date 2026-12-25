@@ -198,18 +198,18 @@ export function createView(studio, act) {
 
   const segs = new Map(), gaps = [], edges = new Map()
   /** Takes the first size in which nothing is cut off, also when the visitor's own letters are wider than ours. */
-  function fit(el, all, then = () => {}) { for (const size of all) { for (const k of ['bare', 'tight', 'mute', 'thin', 'tiny']) el.classList.toggle(k, k === size || (k === 'bare' && ['tight', 'num', 'mute'].includes(size)) || (k === 'tight' && size === 'num')); then(size); if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) return } }
+  function fit(el, all, then = () => {}) { for (const size of all) { for (const k of ['bare', 'tight', 'mute', 'short', 'tiny']) el.classList.toggle(k, k === size || (k === 'bare' && ['tight', 'num', 'mute'].includes(size)) || (k === 'tight' && size === 'num')); then(size); if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) return } }
   const sizes = new ResizeObserver(() => { if (state.moves.length) { drawSegs(); drawGaps() } })
   function drawSegs() {
     const keep = new Set()
     for (const l of state.lines) {
       let b = segs.get(l.id); keep.add(l.id)
       if (!b) { b = button('seg'); b.tabIndex = -1; b.append(make('span', 'icon'), make('span', 'at')); b.addEventListener('click', () => pick(l.id, { seek: true })); segs.set(l.id, b) }
-      b.style.left = x(l.start); b.style.width = x(l.end - l.start); b.classList.toggle('on', l === subject()); b.dataset.n = state.lines.indexOf(l) + 1; setIcon(b.firstChild, l.take && !l.busy ? l.take.verdict : null)
+      b.style.left = x(l.start); b.style.width = x(l.end - l.start); b.classList.toggle('on', l === subject()); b.dataset.n = state.lines.indexOf(l) + 1; { const v = l.take && !l.busy ? l.take.verdict : null; setIcon(b.firstChild, v); b.dataset.more = v && v !== 'none' ? `, ${words.VERDICT[v].short.replace(/^The /, '').toLowerCase()}` : '' }
       if (b.parentNode !== $('segs')) { $('segs').append(b); sizes.observe(b.lastChild) }
     }
-    const all = [...segs].filter(([id]) => keep.has(id)).map(([, b]) => b), named = (size) => all.every((b) => { put(b.lastChild, words.sentence(b.dataset.n)); for (const k of ['bare', 'tight', 'mute']) b.classList.toggle(k, k === size || (k === 'bare' && size === 'tight')); return b.scrollWidth <= b.clientWidth })
-    if (!['', 'bare', 'tight'].some(named)) for (const b of all) fit(b, ['', 'bare', 'tight', 'num', 'mute'], (size) => put(b.lastChild, size === 'num' ? b.dataset.n : words.sentence(b.dataset.n)))
+    const all = [...segs].filter(([id]) => keep.has(id)).map(([, b]) => b), named = (size) => all.every((b) => { put(b.lastChild, words.sentence(b.dataset.n) + (size === 'full' ? b.dataset.more : '')); for (const k of ['bare', 'tight', 'mute']) b.classList.toggle(k, k === size || (k === 'bare' && size === 'tight')); return b.scrollWidth <= b.clientWidth })
+    if (!['full', '', 'bare', 'tight'].some(named)) for (const b of all) fit(b, ['', 'bare', 'tight', 'num', 'mute'], (size) => put(b.lastChild, size === 'num' ? b.dataset.n : words.sentence(b.dataset.n)))
     for (const [id, b] of segs) if (!keep.has(id)) { b.remove(); segs.delete(id) }
     const lined = marksOf(state.lines), box = $('cuts'); while (box.children.length > lined.length) box.lastChild.remove(); while (box.children.length < lined.length) box.append(make('i')); lined.forEach((m, i) => { box.children[i].style.left = x(m.at) })
   }
@@ -217,7 +217,7 @@ export function createView(studio, act) {
     const all = quiets(), box = $('gaps')
     while (gaps.length > all.length) gaps.pop().li.remove()
     while (gaps.length < all.length) { const li = make('li'), b = button('gap'); b.append(make('span', 'said-for', 'No voice'), make('b')); b.addEventListener('click', () => { const q = quiets()[gaps.findIndex((g) => g.b === b)]; if (q) { pick(q.id, { kind: 'quiet' }); play(q.start, q.end, true) } }); li.append(b); box.append(li); gaps.push({ li, b }); sizes.observe(b.lastChild) }
-    all.forEach((q, i) => { const { li, b } = gaps[i], scale = wide() / state.seconds / rem(), own = long(q) * scale, px = Math.max(own, Math.min(70, (q.end - (all[i - 1]?.end ?? 0)) * scale - 4)); li.style.left = x(q.end - (px / scale)); li.style.width = x(px / scale); put(b.lastChild, brief(long(q))); fit(b, px < 40 ? ['tiny'] : px < 90 ? ['thin', 'tiny'] : ['', 'thin', 'tiny']); b.setAttribute('aria-label', `No voice for ${seconds(long(q))} in sentence ${state.lines.findIndex((l) => l.id === q.id) + 1}, while the signing goes on. Play this part.`) })
+    all.forEach((q, i) => { const { li, b } = gaps[i], scale = wide() / state.seconds / rem(), own = long(q) * scale, px = Math.max(own, Math.min(70, (q.end - (all[i - 1]?.end ?? 0)) * scale - 4)); li.style.left = x(q.end - (px / scale)); li.style.width = x(px / scale); put(b.lastChild, brief(long(q))); for (const size of ['', 'short', 'tiny']) { for (const k of ['short', 'tiny']) b.classList.toggle(k, k === size); if ([...b.children].reduce((n, c) => n + c.offsetWidth, size ? 0 : 4 * rem()) <= px * rem()) break } /* by the width it is going to have, not the one it is sliding from */ b.setAttribute('aria-label', `No voice for ${seconds(long(q))} in sentence ${state.lines.findIndex((l) => l.id === q.id) + 1}, while the signing goes on. Play this part.`) })
     show(box, all.length)
   }
 
@@ -379,8 +379,8 @@ export function createView(studio, act) {
     if (mode === 'whole') {
       scene = null; const some = spokenAll(), sum = some ? wholeOf({ tally: s.tally, retry: studio.retry(), room: studio.room(), harder: s.source === 'example' && !act.isHarder(), source: s.source }) : null, back = MOMENT.back(s.lines.indexOf(l) + 1), led = drawWay(null), turned = drawMoments()
       name(sum?.title ?? MOMENT.title, turned); put($('line-long'), sum?.text ?? ''); put($('line-count'), ''); put($('line-at'), ''); show($('prev'), some && !(led && stops.includes(`${l.id}:${kind}`))); $('prev').setAttribute('aria-label', back)
-      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, studio.retry())); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main))
-      const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [s.tally.wrong[1] ? words.HARDER : words.EITHER, s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
+      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, sum.main === 'spread' ? studio.room() : studio.retry(), s.tally.sentences)); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main))
+      const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [words.harderNote({ wrong: s.tally.wrong[1], room: studio.room(), still: s.tally.still[1], tries: Math.max(0, ...s.lines.map((k) => k.tried?.length ?? 0)) }), s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
     }
     show($('lead'), false); show($('to-files'), false); show($('harder-more'), false); drawMoments()
     const q = longest(l), seen_ = Boolean(t) && (l.wide || compared.has(t))
@@ -409,7 +409,7 @@ export function createView(studio, act) {
     show($('next'), sc && !waits); solid('next', main === 'next'); put($('next'), sc?.next ? sc.next.label : words.WHOLE)
     show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every sentence is made in it, together
       (l.unsaid || s.lines.some((k) => k.placed)))
-    show($('reread'), !mark && s.source === 'own' && !t && !l.approved && !s.busy && ['failed', 'empty', 'no'].includes(l.read)); put($('reread'), l.read === 'no' ? 'Read this part' : 'Read it again')
+    show($('reread'), !mark && s.source === 'own' && !t && !l.approved && !s.busy && ['failed', 'empty', 'no'].includes(l.read)); put($('reread'), l.read === 'no' ? 'Read my signing in this part' : 'Read it again')
 
     drawHow(l, s, q)
     show($('undo-box'), s.undo && !s.busy); if (s.undo) put($('undo-text'), { split: 'Split into two sentences.', joined: 'Joined into one sentence.', removed: 'One sentence was removed.' }[s.undo.what])
