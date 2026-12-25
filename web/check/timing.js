@@ -16,14 +16,14 @@ const inside = (from, to, spans) => spans.map((s) => ({ start: Math.max(from, s.
 export function layOut(lines, voices, signing = lines) {
   let free = 0
   const placed = lines.map((line, i) => {
-    const pieces = voices[i]; if (!pieces?.length) return { ...line, voice: null, quiet: [], late: 0 }
+    const pieces = voices[i]; if (!pieces?.length) return { ...line, voice: null, quiet: [], still: 0, late: 0 }
     const start = Math.max(line.start, free, pieces[0].from); let at = start // room for the silence the file opens with
     const parts = pieces.map((p) => { at += p.wait ?? 0; const part = { at: round(at), from: p.from, to: p.to }; at += p.to - p.from; return part })
     free = at + GAP
     return { ...line, voice: { start: round(start), end: round(at), parts }, late: round(start - line.start) }
   })
   const spoken = placed.flatMap((p, i) => p.voice?.parts.flatMap((v, k) => sounding(v, voices[i][k].pauses ?? [])) ?? [])
-  return placed.map((p) => (p.voice ? { ...p, quiet: quietIn(p, spoken, signing) } : p))
+  return placed.map((p) => { if (!p.voice) return p; const all = silences(p, spoken, signing); return { ...p, quiet: all.filter((g) => g.end - g.start >= QUIET), still: round(Math.max(0, ...all.map((g) => g.end - g.start))) } })
 }
 /** One placed piece without the silent stretches inside it. */
 function sounding({ at, from, to }, pauses) {
@@ -31,10 +31,11 @@ function sounding({ at, from, to }, pauses) {
   for (const p of [...pauses.filter((p) => p.end > from && p.start < to), { start: to, end: to }]) { if (p.start > last) out.push({ start: at + last - from, end: at + p.start - from }); last = Math.max(last, p.end) }
   return out
 }
-function quietIn(line, spoken, signing) {
+/** Every silence in one line while the signing goes on, the short ones too. */
+function silences(line, spoken, signing) {
   const out = []; let at = line.start
   for (const s of [...spoken.filter((s) => s.end > line.start && s.start < line.end), { start: line.end, end: line.end }]) {
-    for (const g of inside(at, Math.min(s.start, line.end), signing)) if (g.end - g.start >= QUIET) out.push({ start: round(g.start), end: round(g.end) })
+    for (const g of inside(at, Math.min(s.start, line.end), signing)) out.push({ start: round(g.start), end: round(g.end) })
     at = Math.max(at, s.end)
   }
   return out

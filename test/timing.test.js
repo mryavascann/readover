@@ -47,3 +47,8 @@ test('a long silence inside the voice counts as quiet, also when spreading made 
   assert.deepEqual(layOut(line, [piecesOf(sound, 4.5, false)])[0].quiet, [{ start: 0.5, end: 2.5 }]); const [w] = layOut(line, [piecesOf(sound, 4.5, true)]); assert.equal(w.quiet.length, 1); assert.ok(w.quiet[0].end - w.quiet[0].start >= 3.4)
 })
 test('the total is the sum of the lengths that are shown', () => assert.equal(totalQuiet([{ quiet: [{ start: 0, end: 3.54 }] }, { quiet: [{ start: 0, end: 3.04 }, { start: 5, end: 9.64 }] }]), 11.1))
+test('the longest silence of a sentence is measured also when it is too short to be shown as a stop, and only while the signing goes on', () => {
+  const lines = [{ start: 0, end: 10, text: 'a' }], voice = [[{ from: 0, to: 6, wait: 0, pauses: [{ start: 2, end: 3.4 }] }]]
+  const [all] = layOut(lines, voice, [{ start: 0, end: 7 }]); assert.deepEqual(all.quiet, []); assert.equal(all.still, 1.4)
+  assert.equal(layOut(lines, voice, [{ start: 0, end: 10 }])[0].still, 4); assert.equal(layOut(lines, [null])[0].still, 0)
+})

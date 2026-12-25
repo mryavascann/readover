@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { whenSaid, soundsOf, regroup, sayingAt } from '../web/check/when.js'
 import { compare } from '../web/check/heard.js'
-import { sayingIn } from '../web/app/saying.js'
+import { sayingIn, wordsOf } from '../web/app/saying.js'
 
 const RATE = 16000
 /** A sound made of plain stretches: [seconds, loudness, hiss?]. */
@@ -51,4 +51,9 @@ test('the row on the screen: from the recording, from the sound itself, and afte
   const live = line([{ at: 5, from: 0.05, to: 1.55 }], { recorded: 'nah nah', live: null }); assert.deepEqual(sayingIn(live, 'nah nah', 5.3), { on: 0, past: 0 }); assert.equal(sayingIn(live, 'nah nah', 5.75).on, -1); assert.deepEqual(sayingIn(live, 'nah nah', 6.2), { on: 1, past: 1 })
   const taped = line([{ at: 5, from: 0.05, to: 0.8 }, { at: 7, from: 0.8, to: 1.55 }], { recorded: 'nah nah', times: { recorded: [[0.1, 0.6], [1, 1.5]] } }); assert.equal(sayingIn(taped, 'nah nah', 6.5).on, -1); assert.equal(sayingIn(taped, 'nah nah', 7.3).on, 1)
   assert.equal(sayingIn({ placed: null }, 'x', 1), null); assert.equal(sayingIn(live, '', 1), null)
+})
+test('where a voice can breathe is looked for in the reading with the most words, whichever one is shown', () => {
+  const times = (n) => Array.from({ length: n }, (_, i) => [i / n, (i + 1) / n]), recorded = 'eight zero two and eleven b', live = '802 and 11b', buffer = { sampleRate: 1000, getChannelData: () => new Float32Array(1000).fill(0.5) }
+  for (const said of [recorded, live]) assert.deepEqual(wordsOf({ buffer, recorded, live, times: { recorded: times(6), live: times(3) }, result: { said }, approved: live }).map((w) => w.text), recorded.split(' '))
+  assert.deepEqual(wordsOf({ buffer, recorded: null, live: null, result: { said: live }, approved: live }).map((w) => w.text), live.split(' '), 'a voice without times of its own')
 })

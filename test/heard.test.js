@@ -321,3 +321,7 @@ test('the end of a sentence is no decimal point, unless that number was approved
   assert.equal(verdict(compare('It uses the 2.4 GHz band.', ['It uses the two point four gigahertz band.', 'It uses the 2. 4 GHz band.'])), 'none')
 })
 test('802.5 grams are grams: only the name of the network standard is not', () => { assert.deepEqual(compare('It weighs 802.5g.', ['It weighs 802.5 grams.']).different, []) })
+test('of two readings that say the same, the one that looks like the approved line is shown', () => {
+  const text = 'The 802.11n standard operates on 5.0Ghz.', r = compare(text, ['The eight zero two dot eleven n standard operates on five gigahertz.', 'The 802. 11n standard operates on 5 GHz.'])
+  assert.equal(verdict(r), 'none'); assert.equal(r.said, 'The 802.11n standard operates on 5 GHz.')
+})

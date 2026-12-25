@@ -39,18 +39,18 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     state = { ...state, ...('lines' in change ? { undo: null, touched: true, back: false } : {}), ...change } // an undo only ever takes back the very last thing
     if (state.problem === 'not_approved' && !('problem' in change) && toVoice()) state.problem = null // the reason is gone
     const { lines, signing } = state, laid = (sound) => layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(sound(l), l.end - l.start, sound(l) === l.take.sound && l.wide) : null)), signing), placed = laid((l) => l.take.sound)
-    state.lines = lines.map((l, i) => ({ ...l, came: voiced(l) ? cameOf(l) : null, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late } : null }))
+    state.lines = lines.map((l, i) => ({ ...l, came: voiced(l) ? cameOf(l) : null, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, still: placed[i].still, late: placed[i].late } : null }))
     // The first voice is laid out as a copy, and so without the pauses that were made longer.
-    state.quiet = totalQuiet(placed); state.tally = count(state.lines, state.quiet, totalQuiet(laid((l) => ({ ...cameOf(l).sound }))));
+    state.quiet = totalQuiet(placed); state.tally = count(state.lines, laid((l) => ({ ...cameOf(l).sound })), placed);
     state.open = state.lines.filter((l) => l.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept).length; if (state.phase !== 'opening') settled = state
     for (const w of watchers) w(state)
   }
   /** The first voice these words got in this voice. What was put right is counted against it. */
   const cameOf = (l) => (l.came?.sound && l.came.approved === l.take.approved && l.came.voice === l.take.voice ? l.came : l.take)
-  /** What the whole film comes to: how many sentences came out wrong and how long the voice was silent under the signing, each as it first came and as it stands now, and how many are unclear now: the two checks disagree, or did not both write something down. */
-  function count(lines, quiet, cameQuiet) {
+  /** What the whole film comes to: how many sentences came out wrong and the longest silence under the signing, each as it first came and as it stands now, and how many are unclear now: the two checks disagree, or did not both write something down. */
+  function count(lines, came, placed) {
     const all = lines.filter((l) => l.placed), wrote = (t) => t.result.empty < t.result.checks, wrong = (key) => all.filter(({ [key]: t }) => t.verdict === 'different' && wrote(t)).length
-    return { sentences: all.length, wrong: [wrong('came'), wrong('take')], unclear: all.filter(({ take: t }) => ['two-ways', 'one-check', 'unchecked'].includes(t.verdict) || (t.verdict === 'different' && !wrote(t))).length, quiet: [cameQuiet, quiet] }
+    return { sentences: all.length, wrong: [wrong('came'), wrong('take')], unclear: all.filter(({ take: t }) => ['two-ways', 'one-check', 'unchecked'].includes(t.verdict) || (t.verdict === 'different' && !wrote(t))).length, still: [came, placed].map((all_) => Math.max(0, ...all_.map((p) => p.still))) }
   }
   const edit = (id, change) => set({ lines: state.lines.map((l) => (l.id === id ? { ...l, ...(typeof change === 'function' ? change(l) : change) } : l)) })
   /** Counts work that someone would miss: words, marks, and everything that cost a reading or a voice. */

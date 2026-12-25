@@ -37,14 +37,14 @@ async function opened(name, tools = {}) {
   const studio = createStudio({ film: {}, ...tools }); await studio.openExample(example, { blob: {}, sound: async (n) => { const rate = 1000, data = new Float32Array(Math.ceil(of[n].at(-1)[1] * rate)); for (const [from, to] of of[n]) data.fill(0.5, from * rate, to * rate - 40); return { buffer: { getChannelData: () => data, sampleRate: rate, duration: data.length / rate } } } }); return studio
 }
 test('what the whole film comes to: as it first came, and as it stands now', async () => {
-  const studio = await opened('wifi'), { tally } = studio.state; assert.equal(tally.sentences, 3); assert.deepEqual(tally.wrong, [3, 3]); assert.equal(tally.unclear, 0); assert.equal(tally.quiet[0], tally.quiet[1])
+  const studio = await opened('wifi'), { tally } = studio.state; assert.equal(tally.sentences, 3); assert.deepEqual(tally.wrong, [3, 3]); assert.equal(tally.unclear, 0); assert.equal(tally.still[0], tally.still[1])
   await studio.again(1); assert.deepEqual(studio.state.tally.wrong, [3, 2]); await studio.again(2); await studio.again(3); assert.deepEqual(studio.state.tally.wrong, [3, 0])
   const pencil = await opened('pencil'); assert.deepEqual([pencil.state.tally.sentences, pencil.state.tally.wrong, pencil.state.tally.unclear], [4, [1, 1], 0]); await pencil.again(3); assert.deepEqual(pencil.state.tally.wrong, [1, 0])
 })
 test('a longer silence that turns up later does not add a second stop for silence, and a first one is added', () => { assert.deepEqual(tour(['3:word', '3:quiet'], [line(1, 'none', [[13, 18]]), line(3, 'small', [[33, 36]])]), ['3:word', '3:quiet']); assert.deepEqual(tour(['3:word'], [line(1, 'none', [[13, 18]]), line(3, 'small', [[33, 36]])]), ['3:word', '1:quiet']) })
 test('every sentence at once: the recorded tries one after the other, and every silence with room in it', async () => {
   const studio = await opened('wifi'); assert.equal(studio.retry(), 3); assert.equal(studio.room(), 3); await studio.againAll(); assert.deepEqual(studio.state.tally.wrong, [3, 0]); assert.equal(studio.retry(), 0)
-  studio.spreadAll(true); assert.equal(studio.room(), 0); assert.ok(studio.state.lines.every((l) => l.wide)); const [was, now] = studio.state.tally.quiet; assert.ok(now < was, `${now} after, ${was} before`); studio.spreadAll(false); assert.ok(studio.state.lines.every((l) => !l.wide)); assert.equal(studio.room(), 3)
+  studio.spreadAll(true); assert.equal(studio.room(), 0); assert.ok(studio.state.lines.every((l) => l.wide)); const [was, now] = studio.state.tally.still; assert.ok(now < was, `${now} after, ${was} before`); studio.spreadAll(false); assert.ok(studio.state.lines.every((l) => !l.wide)); assert.equal(studio.room(), 3)
   const pencil = await opened('pencil'); pencil.keep(3); assert.equal(pencil.retry(), 0, 'a voice that was kept is not tried again')
 })
 test('a new voice is laid as it comes: what was spread was the old one', async () => {

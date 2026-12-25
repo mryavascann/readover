@@ -218,6 +218,8 @@ export function compare(approved, readings) {
   return flat === approved ? found : { ...found, different: found.different.map(back), small: found.small.map(back), split: found.split.map(back) }
 }
 const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+/** How many words a reading has that the approved line does not have letter for letter. "802.11n" and "eight zero two dot eleven n" say the same, but only one of them can be compared at a glance. */
+const unlike = (said, approved) => { const all = plain(approved).split(' '); return plain(said).split(' ').filter((w) => !all.includes(w)).length }
 function compareFlat(approved, readings) {
   const R = readings.filter((t) => t != null).map((t) => oneCheck(approved, t.trim())), end = { text: '', start: approved.length, end: approved.length }
   if (!R.length) return { checks: 0, empty: 0, different: [], small: [], said: '', saidMarks: [], saidOdd: [], other: null, beside: null, besideMarks: [], split: [] }
@@ -241,7 +243,7 @@ function compareFlat(approved, readings) {
   }
   const extra = (r) => r.added.filter((w) => !(NEGATIVE.test(w.key) && different.some((d) => NEGATIVE.test(d.text.toLowerCase())))), wrote = (gap) => gap.map((w) => w.text).join(' ')
   const lost = (i) => R.every((r) => at(r, i).level === 2 || at(r, i).cut), renamed = (i) => R.length > 1 && R.every((r) => at(r, i).note?.how === 'like' && at(r, i).note.key === at(R[0], i).note?.key)
-  const count = (r, f) => A.filter((u, i) => f(at(r, i))).length, order = [...R].sort((a, b) => !a.text - !b.text || count(a, (x) => x.level === 2) + a.added.length - count(b, (x) => x.level === 2) - b.added.length || count(a, (x) => x.level) + a.little.length - count(b, (x) => x.level) - b.little.length || count(a, (x) => x.note) - count(b, (x) => x.note)), best = order[0], second = order.length > 1 && order[1].text ? order[1] : null, different = []
+  const count = (r, f) => A.filter((u, i) => f(at(r, i))).length, order = [...R].sort((a, b) => !a.text - !b.text || count(a, (x) => x.level === 2) + a.added.length - count(b, (x) => x.level === 2) - b.added.length || count(a, (x) => x.level) + a.little.length - count(b, (x) => x.level) - b.little.length || count(a, (x) => x.note) - count(b, (x) => x.note) || unlike(a.text, approved) - unlike(b.text, approved)), best = order[0], second = order.length > 1 && order[1].text ? order[1] : null, different = []
   const here = (i, to = i) => ({ text: approved.slice(A[i].start, A[to].end), start: A[i].start, end: A[to].end, kind: A[i].kind })
   /** What the second check wrote in the same place, when that is something else. */
   const apart = (one, two) => (second && plain(one) !== plain(two) ? { second: two } : {})
