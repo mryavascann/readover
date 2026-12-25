@@ -18,6 +18,15 @@ export function levels(lines, seconds) {
   }
   return out
 }
+/** The voice on its way from where it was laid to where it lies now, for the same sound cut in other places. `k`: 0 at the start, 1 when it is there. A voice that is another one does not travel. */
+export function between(before, now, k) {
+  const at = (parts, t) => { const p = parts.find((x) => t < x.to) ?? parts.at(-1); return p.at + t - p.from }, whole = (parts) => parts.flatMap((p) => [p.from, p.to])
+  return now.map((l) => {
+    const old = before.find((b) => b.id === l.id), was = l.take && old?.take === l.take && old.placed?.voice?.parts, is = l.placed?.voice?.parts; if (!was || !is || k >= 1) return l
+    const cuts = [...new Set([...whole(was), ...whole(is)])].sort((a, b) => a - b), parts = cuts.slice(1).map((to, i) => { const from = cuts[i], mid = (from + to) / 2, a = at(was, mid), b = at(is, mid); return { at: a + (b - a) * k - (to - from) / 2, from, to } })
+    return { ...l, placed: { ...l.placed, voice: { ...l.placed.voice, parts } } }
+  })
+}
 /** The same without its edges: a word starts and stops at once, but a line that is pulled up at once has a corner in it. Reaches 0.16 seconds into the silence on both sides. */
 export function eased(env, by = 4, times = 2) {
   let out = env

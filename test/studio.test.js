@@ -306,3 +306,24 @@ test('all the wrong sentences are tried again as one job, which one press stops'
   let n = 0; const r = rig({ says: { 'He invented a pencil.': ['He invented a stencil.', 'He invented a stencil.'], 'Writing has changed.': ['Riding has changed.', 'Riding has changed.'] } }); await r.studio.openFile({ name: 'my.mp4', size: 1000 }); r.studio.agree(); await r.studio.read(); r.studio.approveAll(); await r.studio.voiceAll(); assert.equal(r.studio.retry(), 2)
   const busy = []; const off = r.studio.subscribe((s) => { const l = s.lines.find((k) => k.busy === 'trying'); if (l && busy.at(-1) !== l.id) busy.push(l.id); if (busy.length === 1 && !n++) r.studio.stop() }); await r.studio.againAll(); off(); assert.equal(busy.length, 1, 'the second one was not begun'); assert.equal(r.s.busy, null)
 })
+
+const WRONG = { 'He invented a pencil.': ['He invented a stencil.', 'He invented a stencil.'], 'Writing has changed.': ['Riding has changed.', 'Riding has changed.'] }
+const voicedRig = async (o) => { const r = await drafted({ says: { ...WRONG }, ...o }); r.studio.approveAll(); await r.studio.voiceAll(); return r }
+/** Does something the first time a sentence is being tried again. */
+const meanwhile = (r, act) => { let done = false; return r.studio.subscribe((s) => { if (!done && s.lines.some((l) => l.busy === 'trying')) { done = true; act(s) } }) }
+test('a try that was stopped can be made again: the button that is left does something', async () => {
+  let bad = true; const says = new Proxy({}, { get: (_, t) => (bad ? ['Something else.', 'Something else.'] : [t, t]) }), r = await voicedRig({ says }), off = meanwhile(r, () => r.studio.stop()); await r.studio.againAll(); off(); bad = false; const id = r.line(0).id; assert.equal(r.studio.retry(), 2); const tried = []; r.studio.subscribe((s) => { for (const l of s.lines) if (l.busy === 'trying' && !tried.includes(l.id)) tried.push(l.id) }); await r.studio.againAll(); assert.deepEqual(tried, [id, r.line(1).id]); assert.equal(r.studio.retry(), 0)
+})
+test('a voice that is kept while the others are tried stays, and words that are changed meanwhile stop nothing', async () => {
+  const kept = await voicedRig(), voice = kept.line(1).take; let off = meanwhile(kept, () => kept.studio.keep(kept.line(1).id)); await kept.studio.againAll(); off(); assert.equal(kept.line(1).take, voice); assert.equal(kept.line(1).kept, true); assert.deepEqual(kept.line(1).tried, [])
+  const typed = await voicedRig(); off = meanwhile(typed, () => typed.studio.setText(typed.line(1).id, 'Writing is new.')); await typed.studio.againAll(); off(); assert.equal(typed.s.problem, null); assert.equal(typed.line(1).take, null)
+})
+test('the same words typed again bring back what the voice was before, too', async () => {
+  let n = 0; const text = 'He invented a pencil.', r = await drafted({ drafts: [text, 'Writing has changed.'] }); r.studio.approveAll(); await r.studio.voiceAll(); assert.deepEqual(r.s.tally.wrong, [0, 0]); assert.equal(r.s.tally.unclear, 0)
+  const s = createStudio({ film: {}, readClip: async () => [], listen: async (b) => b.map((x) => x.said), speak: async (t) => { const said = n++ ? t : 'Something else entirely.'; return { bytes: [], buffer: Object.assign(sound(t), { said }), heard: said } } }); await s.openExample(recording(), taped()); s.agree(); await s.revoice('default-male')
+  await s.againAll(); const was = s.state.tally.wrong; assert.ok(was[0] > 0 && was[1] < was[0], JSON.stringify(was)); const l = s.state.lines.find((k) => k.before); s.setText(l.id, `${l.text}x`); s.setText(l.id, l.text); assert.deepEqual(s.state.tally.wrong, was)
+})
+test('what only one check could read, or what the two disagree on, is counted as unclear and not as wrong', async () => {
+  const r = await voicedRig({ says: { 'He invented a pencil.': ['He invented a stencil.', 'He invented a pencil.'] } }); assert.deepEqual(r.s.tally.wrong, [0, 0]); assert.equal(r.s.tally.unclear, 1)
+  const none = await voicedRig({ says: { 'He invented a pencil.': ['', ''] } }); assert.deepEqual(none.s.tally.wrong, [0, 0]); assert.equal(none.s.tally.unclear, 1)
+})

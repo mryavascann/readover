@@ -6,7 +6,6 @@ import { signingSpans } from '../check/cuts.js'
 import { voiceLines, tryAgain, bestOf, report } from '../check/takes.js'
 import { compare, verdict } from '../check/heard.js'
 import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake } from '../check/timing.js'
-import { places } from '../check/findings.js'
 import { breathsIn } from '../check/breaths.js'
 import { wordsOf } from './saying.js'
 import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines.js'
@@ -14,9 +13,9 @@ import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
 const line = (l) => ({ draft: null, read: 'no', code: null, unsaid: null, text: '', approved: false, take: null, busy: null, tried: [], noneBetter: false, kept: false, wide: false, placed: null, readNow: false, mine: false, beside: false, was: null, ...l }) // `mine`: words that were typed, not Sign-Speak’s draft; `beside`: a draft that came next to words that stayed
 /** A line that no voice has said yet. */
-const unheard = { unsaid: null, take: null, before: null, tried: [], noneBetter: false, kept: false, again: undefined, was: null }
+const unheard = { unsaid: null, take: null, before: null, tried: [], noneBetter: false, kept: false, wide: false, again: undefined, was: null }
 /** What comes back when the same words are typed again. */
-const memory = ({ text, approved, take, before, tried, noneBetter, kept, again }, voice) => ({ words: text.trim(), voice, of: { approved, take, before, tried, noneBetter, kept, again } })
+const memory = ({ text, approved, take, came, before, tried, noneBetter, kept, wide, again }, voice) => ({ words: text.trim(), voice, of: { approved, take, came, before, tried, noneBetter, kept, wide, again } })
 /** Reasons that lie in one line itself. Every other one is the service, the connection or a limit, and would stop the next line too. */
 /** After one of these, asking again for the next sentence can only fail the same way. A wrong key sent for every sentence would also look like someone guessing keys. */
 const FINAL = ['needs_key', 'bad_key', 'wrong_key', 'too_many_keys', 'key_out_of_credit', 'out_of_credit', 'daily_limit', 'rate_limited', 'closed', 'not_agreed']
@@ -26,7 +25,7 @@ const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[ke
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
 const measure = (take) => { const { buffer } = take, samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate), breaths: breathsIn(samples, buffer.sampleRate, wordsOf(take)) } }
-const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, unread: null, trouble: null, quiet: 0, open: 0, tally: { sentences: 0, wrong: [0, 0], places: [0, 0], quiet: [0, 0] }, live: false, back: false, edits: 0, touched: false, undo: null })
+const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, unread: null, trouble: null, quiet: 0, open: 0, tally: { sentences: 0, wrong: [0, 0], unclear: 0, quiet: [0, 0] }, live: false, back: false, edits: 0, touched: false, undo: null })
 /** The parts that "read the rest" sends: no words yet, and not tried or not reached. A part with no signing in it is only sent again on its own. */
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
 
@@ -48,8 +47,11 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   }
   /** The first voice these words got in this voice. What was put right is counted against it. */
   const cameOf = (l) => (l.came?.sound && l.came.approved === l.take.approved && l.came.voice === l.take.voice ? l.came : l.take)
-  /** What the whole film comes to: how many sentences and places came out differently and how long the voice was silent under the signing, each as it first came and as it stands now. */
-  function count(lines, quiet, cameQuiet) { const all = lines.filter((l) => l.placed), of = (take) => all.map((l) => places(take(l)).length), first = of((l) => l.came), now = of((l) => l.take), sum = (a) => a.reduce((x, y) => x + y, 0), some = (a) => a.filter(Boolean).length; return { sentences: all.length, wrong: [some(first), some(now)], places: [sum(first), sum(now)], quiet: [cameQuiet, quiet] } }
+  /** What the whole film comes to: how many sentences came out wrong and how long the voice was silent under the signing, each as it first came and as it stands now, and how many are unclear now: the two checks disagree, or did not both write something down. */
+  function count(lines, quiet, cameQuiet) {
+    const all = lines.filter((l) => l.placed), wrote = (t) => t.result.empty < t.result.checks, wrong = (key) => all.filter(({ [key]: t }) => t.verdict === 'different' && wrote(t)).length
+    return { sentences: all.length, wrong: [wrong('came'), wrong('take')], unclear: all.filter(({ take: t }) => ['two-ways', 'one-check', 'unchecked'].includes(t.verdict) || (t.verdict === 'different' && !wrote(t))).length, quiet: [cameQuiet, quiet] }
+  }
   const edit = (id, change) => set({ lines: state.lines.map((l) => (l.id === id ? { ...l, ...(typeof change === 'function' ? change(l) : change) } : l)) })
   /** Counts work that someone would miss: words, marks, and everything that cost a reading or a voice. */
   const worked = () => ({ edits: state.edits + 1 })
@@ -193,8 +195,8 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     /** Every one of those, one after the other, as one job that one press stops. */
     async againAll() {
       const ids = state.lines.filter(wrong).map((l) => l.id); if (!ids.length || state.busy) return
-      for (const id of ids) if (find(id).again) await studio.again(id)
-      const left = ids.filter((id) => wrong(find(id)) && !find(id).tried?.length); if (left.length) await job('trying', async (signal) => { for (const id of left) if (!signal.aborted && !state.problem) await tryOne(id, signal) })
+      const taped = ids.filter((id) => find(id).again); for (const id of taped) await studio.again(id) // one press brings either what was recorded or something new, not both
+      const left = ids.filter((id) => !taped.includes(id)); if (left.length) await job('trying', async (signal) => { for (const id of left) if (!signal.aborted && !state.problem && wrong(find(id))) await tryOne(id, signal) }) // a voice may be kept, or its words changed, while the others are tried
     },
     keep(id, yes = true) { edit(id, { kept: yes }) },
     spread(id, yes) { edit(id, (l) => ({ wide: yes && canSpread(l) })) },

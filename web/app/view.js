@@ -3,11 +3,12 @@
  * It keeps a few things of its own: which sentence is open and which finding of it, where a mark is being dragged, and which way out was chosen.
  */
 import * as words from './words.js'
-import { cues, hurried, LONGEST } from '../check/lines.js'
+import { hurried, LONGEST } from '../check/lines.js'
 import { findings, tour, keyOf } from '../check/findings.js'
 import { unread } from './studio.js'
-import { sceneOf, rowOf, wordAt, longest, idOf, kindOf } from './scene.js'
-import { peaks, levels, eased, lift, clean, colours, strands, band, look } from './ribbon.js'
+import { sceneOf, wholeOf, stepsOf, rowOf, wordAt, longest, idOf, kindOf } from './scene.js'
+import { peaks, levels, eased, lift, clean, colours, strands, band, look, between } from './ribbon.js'
+import { write, createVerse } from './sung.js'
 import { oncePerPress } from './press.js'
 
 const $ = (id) => document.getElementById(id)
@@ -15,7 +16,7 @@ const put = (el, text) => { if (el.textContent !== text) el.textContent = text }
 const show = (el, yes) => { if (el.hidden === Boolean(yes)) el.hidden = !yes }
 const make = (tag, className = '', text = '') => { const el = document.createElement(tag); if (className) el.className = className; if (text) el.textContent = text; return el }
 const button = (className, text = '') => Object.assign(make('button', className, text), { type: 'button' })
-const { clock, differs, PLAY, MOMENT } = words, seconds = (s) => words.seconds(s).replace(' ', '\u00a0'), brief = (s) => `${s.toFixed(1)}\u00a0s`
+const { clock, differs, PLAY, MOMENT, SOUND } = words, seconds = (s) => words.seconds(s).replace(' ', '\u00a0'), brief = (s) => `${s.toFixed(1)}\u00a0s`
 /** 0:07.1, for marks that move by a tenth. */
 const exact = (s) => { const t = Math.round(s * 10); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')}.${t % 10}` }
 const long = (q) => q.end - q.start
@@ -83,21 +84,26 @@ function marked(el, text, marks) {
 
 /**
  * @param {ReturnType<import('./studio.js').createStudio>} studio
- * @param {object} act what needs the network, a file or the player: own, example, read, voice, live, again, get, play, pause, seek, voiceOn
+ * @param {object} act what needs the network, a file or the player: own, example, read, voice, live, again, get, play, pause, seek, sound, choose, harder
  */
 export function createView(studio, act) {
   const video = $('video'), lines = band([$('ribbon'), $('ribbon-2')]), slow = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)'), forced = matchMedia('(forced-colors: active)')
-  let state = studio.state, before = null, open = null, way = null, local = null, now = { t: 0, playing: false }, drag = null, loading = true, captions = { of: null, list: [] }, painted = '', building = false, noFilm = false, chosen = null, seen = null, owed = '', part = false, asked = false // `part`: only the open sentence, or its quiet part, is what plays now
-  let watching = false // all of it is played: the scene tells the moment, also while it is paused, until a sentence is opened again
+  let state = studio.state, before = null, open = null, way = null, local = null, now = { t: 0, playing: false }, drag = null, loading = true, painted = '', building = false, opening = false, coming = 0, noFilm = false, chosen = null, seen = null, owed = '', part = false, asked = false // `part`: only the open sentence, or its quiet part, is what plays now
+  let watching = false // the last step: the scene speaks of the whole video, also while it is paused, until a sentence is opened again
   let kind = 'word', stops = [], anew = false, resume = false, keyHeld = false // which finding of the open sentence; every stop in the order it is shown; `anew`: every sentence is getting a new voice; `resume`: the whole video goes on from where it stands
-  const quietWas = new WeakMap() // how long a sentence was quiet before its pauses grew
+  const quietWas = new WeakMap(), quietWide = new WeakMap(), compared = new WeakSet() // how long a voice leaves its sentence quiet, as it came and spread; and the voices that were seen both ways
   const line = () => state.lines.find((l) => l.id === open) ?? state.lines[0]
   const quiets = () => state.lines.flatMap((l) => (l.placed?.quiet ?? []).map((q) => ({ ...q, id: l.id })))
   const openNow = () => findings(state.lines).map(keyOf)
   /** The finding a sentence is opened with: the first one that is still open, or the first it had. */
   const kindFor = (id) => { const mine = stops.filter((k) => idOf(k) === String(id)), now = openNow(); return kindOf(mine.find((k) => now.includes(k)) ?? mine[0] ?? now.find((k) => idOf(k) === String(id)) ?? `${id}:word`) }
-  /** What the button under the film plays: the sentence, or only the stretch without a voice. */
-  const target = () => { const l = line(), q = kind === 'quiet' ? longest(l) : null; return l ? [q?.start ?? l.start, q?.end ?? l.end] : [0, undefined] }
+  /** The film starts a little before the voice: the first word of a sentence is over before the eye has found its row. Not so early that the sentence before it is heard. */
+  const LEAD = 0.5
+  /** What the button under the film plays: the whole sentence, so that its words are seen to end while the hands go on. */
+  const target = () => { const l = line(); if (!l) return [0, undefined]; const v = l.placed?.voice, free = Math.max(0, ...state.lines.slice(0, state.lines.indexOf(l)).map((k) => k.placed?.voice?.end ?? 0)); return v ? [Math.max(free, Math.min(l.start, v.start - LEAD)), Math.max(l.end, v.end)] : [l.start, l.end] }
+  const spokenAll = () => state.lines.some((l) => l.placed)
+  /** Nobody has said yet whether they want the voice with its sound. Until then that is the one thing to press. */
+  const asking = () => act.sound() === null && Boolean(watching ? spokenAll() : line()?.placed)
   const marking = () => state.phase === 'marking' || (state.source === 'own' && state.phase === 'editing' && !state.busy && $('marks').open)
 
   /* What a screen reader is told: a few changes at a time, never one by one. What someone has to act on comes first and is never cut short. */
@@ -133,8 +139,10 @@ export function createView(studio, act) {
     { const [g, w, h] = board('signing'); if (!g) return; g.fillStyle = hue.ink; g.globalAlpha = 0.45; moving(g, 0, w, h, px); g.globalAlpha = 1; if (mine) { g.save(); g.beginPath(); g.rect(mine.start * px, 0, (mine.end - mine.start) * px, h); g.clip(); moving(g, 0, w, h, px); g.restore() } }
 
     // The voice, where the page laid it: the same lines as behind the film, straight where nothing is said.
-    { const [g, w] = board('voice'); if (g && s.lines.some((l) => l.placed?.voice)) strands(g, 0, w, { y: 22 * rem(), gap: 2.4 * rem(), high: 20 * rem(), most: 13 * rem(), wave: 46, thick: 1.5, colour: hue.voice, rise: (at) => lift(env, at / px) }) }
+    { const [g, w] = board('voice'); if (g) slabs(g, hue, 0, px, 4 * rem(), 36 * rem()); if (g && s.lines.some((l) => l.placed?.voice)) strands(g, 0, w, { y: 22 * rem(), gap: 2.4 * rem(), high: 20 * rem(), most: 13 * rem(), wave: 46, thick: 1.5, colour: hue.voice, rise: (at) => lift(env, at / px) }) }
   }
+  /** The pieces of the voice, as the page laid them: a soft field behind the lines, so that it can be seen how one piece becomes several. */
+  function slabs(g, hue, from, px, top, high) { if (forced.matches) return; g.fillStyle = hue.voice; g.globalAlpha = 0.17; for (const l of laid()) for (const p of l.placed?.voice?.parts ?? []) g.fillRect((p.at - from) * px, top, (p.to - p.from) * px, high); g.globalAlpha = 1 }
   /** How much the picture moves, as a filled shape. `from`: the second at the left edge. */
   function moving(g, from, w, h, px) {
     const s = state, top = [...s.moves].sort((a, b) => a - b)[Math.floor(s.moves.length * 0.98)] || 1, v = (i) => s.moves[i] ?? 0, first = Math.max(0, Math.floor(from * s.hz)), last = Math.min(s.moves.length - 1, Math.ceil((from + w / px) * s.hz)), at = (i) => (i / s.hz - from) * px
@@ -146,23 +154,37 @@ export function createView(studio, act) {
   /** Both on the same scale, so that it can be seen where one goes on without the other. */
   function drawStrips(l, sc, force) {
     const on = mode === 'quiet'; show($('strips'), on); if (!on || !l) return; dims.strip = $('strip-voice').clientWidth; put($('strip-name'), words.laneName(state.source))
-    put($('gap-name'), sc?.kind === 'quiet' ? sc.gap : ''); show($('gap-name'), sc?.kind === 'quiet' && sc.gap)
-    const key = JSON.stringify([l.id, l.start, l.end, dims.strip, devicePixelRatio, forced.matches, l.placed?.voice?.parts, l.take?.recorded]); if (key === striped && !force) return void needle(); striped = key
+    const key = JSON.stringify([l.id, l.start, l.end, dims.strip, devicePixelRatio, forced.matches, l.placed?.voice?.parts, l.take?.recorded]); if (key === striped && !force) return tellQuiet(); striped = key
     const px = dims.strip / long(l), hue = colours(forced.matches), a = clean($('strip-signing')), b = clean($('strip-voice')); if (a) { a[0].fillStyle = hue.ink; a[0].beginPath(); a[0].rect(0, 0, a[1], a[2]); a[0].clip(); moving(a[0], l.start, a[1], a[2], px) }
-    if (b) { const [g, w, h] = b, list = voiced(); if (l.placed?.voice) strands(g, 0, w, { y: h - 23 * rem(), gap: 3.6 * rem(), high: 26 * rem(), most: 15 * rem(), wave: 74, thick: 2, colour: hue.voice, rise: (at) => lift(list, l.start + at / px) }) }
-    const q = sc?.quiet, name = $('gap-name'); if (q) name.style.left = `${Math.max(0, Math.min((q.start - l.start) * px, dims.strip - name.offsetWidth))}px`; else name.style.left = ''
+    if (b) { const [g, w, h] = b, list = voiced(); slabs(g, hue, l.start, px, h - 42 * rem(), 38 * rem()); if (l.placed?.voice) strands(g, 0, w, { y: h - 23 * rem(), gap: 3.6 * rem(), high: 26 * rem(), most: 15 * rem(), wave: 74, thick: 2, colour: hue.voice, rise: (at) => lift(list, l.start + at / px) }) }
+    tellQuiet()
+  }
+  let hushed = ''
+  /** The silence of the open sentence: counted second by second while it lasts, and told as a whole before and after. */
+  function tellQuiet() {
+    const l = line(); if (mode !== 'quiet' || !l) return; const px = dims.strip / long(l), q = (now.playing && l.placed?.quiet.find((k) => now.t >= k.start && now.t < k.end)) || null, all = q ?? scene?.quiet, text = q ? words.counted(Math.max(0.1, now.t - q.start)) : scene?.gap ?? '', name = $('gap-name'), field = $('hush')
+    show(name, text); show(field, all); put(name, text); name.classList.toggle('counts', Boolean(q)); if (all) field.style.cssText = `left:${(all.start - l.start) * px}px;width:${((q ? now.t : all.end) - all.start) * px}px`
+    const key = `${striped} ${all?.start} ${q ? 'counts' : text}`; if (hushed !== key) { hushed = key; name.style.left = all ? `${Math.max(0, Math.min((all.start - l.start) * px, dims.strip - name.offsetWidth))}px` : '' } // its width is only read when it changes, not with every picture
     needle()
   }
   function needle() { const l = line(); if (mode !== 'quiet' || !l) return; const at = (now.t - l.start) / long(l), out = at < 0 || at > 1; if ($('needle').hidden !== out) $('needle').hidden = out; if (!out) $('needle').style.transform = `translateX(${at * dims.strip}px)` }
 
+  /** The pieces of a voice slide to where they lie now, all of them together, when it is spread or put back. */
+  let slide = null
+  const GLIDE = 900, laid = () => (slide ? between(slide.from, state.lines, slide.k) : state.lines)
+  function glide() {
+    if (!slide) return; const k = Math.min(1, (performance.now() - slide.t0) / GLIDE); slide.k = k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; slide.list = null; if (k >= 1) slide = null
+    drawStrips(line(), scene, true); paint(true); if (slide) requestAnimationFrame(glide); else ribbon()
+  }
+
   // ---------- the large lines behind the film ----------
   /** How loud the voice is, for the whole film. Made again only when a line or its place changed. */
   let held = { of: null, list: null }
-  const voiced = () => { if (held.of !== state.lines) held = { of: state.lines, list: eased(levels(state.lines, state.seconds)) }; return held.list }
-  const broad = matchMedia('(min-width: 68.01rem) and (min-height: 33.01rem)')
+  const voiced = () => { if (slide) return (slide.list ??= eased(levels(laid(), state.seconds))); if (held.of !== state.lines) held = { of: state.lines, list: eased(levels(state.lines, state.seconds)) }; return held.list }
+  const broad = matchMedia('(min-width: 68.01rem) and (min-height: 33.01rem)'), roomy = matchMedia('(min-width: 40.01rem), (min-height: 46.01rem)') // `roomy`: three sentences can stand there together
   let hue = null, stir = 0, beat = 0, last = 0, about = null // `stir`: 0 at rest, 1 while the film plays; `about`: the sentence the lines stood for last
   /** The sentence the lines speak of: the open one, or the one at this moment while all of it is watched. */
-  const subject = () => (watching ? state.lines.findLast((l) => l.start <= now.t) ?? state.lines[0] : line()), moves = () => !slow.matches && (now.playing || watching)
+  const subject = () => (watching ? state.lines.find((l) => l.placed?.voice && now.t >= l.placed.voice.start && now.t < l.placed.voice.end) ?? state.lines.findLast((l) => l.start <= now.t) ?? state.lines[0] : line()), moves = () => !slow.matches && (now.playing || watching)
   /** At rest the lines show where the open sentence goes wrong: how its voice starts, or how it stops. While the film plays they follow it: what was just said comes out from behind the film. */
   function ribbon() {
     const h = lines.high; if (!h) return; const l = $('line').hidden ? null : subject(), voice = l?.placed?.voice; about = l; if (state.phase === 'marking' || !state.lines.some((k) => k.placed?.voice) || (!voice && !stir)) return void lines.draw(null)
@@ -231,17 +253,30 @@ export function createView(studio, act) {
     const moved = t !== now.t, turned = playing !== now.playing; part = playing && (now.playing ? part : asked); now = { t, playing }; const s = state, total = s.seconds || 0; if (!total) return
     whole = playing && !part; const is = playing ? (part ? 'part' : 'whole') : ''; if ((document.body.dataset.playing ?? '') !== is) { if (is) document.body.dataset.playing = is; else delete document.body.dataset.playing; covered() }
     if (whole && !watching && s.phase === 'editing') watch()
-    if (below) head.style.transform = `translateX(${(Math.min(t, total) / total) * wide()}px)`; if (mode === 'quiet') needle()
+    if (below) head.style.transform = `translateX(${(Math.min(t, total) / total) * wide()}px)`; if (mode === 'quiet' && (moved || turned)) tellQuiet()
     if (moved && stir === 1 && moves() && !beat) ribbon(); else { settle(); if (watching && !stir && about !== subject()) ribbon() }
     if (watching && lit !== subject()) light()
     if (turned || !playing || drawnAs !== is) { drawnAs = is; drawPlay(); put($('play-word'), whole ? PLAY.pause : PLAY.whole); $('play-shape').setAttribute('d', whole ? PLAYING : RESTING) }
     if (below || !playing) put($('time'), `At ${clock(t)} of ${clock(total)}`)
-    if (whole || !playing) under(t, playing, total); if (moved && stuck?.till < performance.now()) { stuck = null; put($('steps-more'), '') }
+    sing(t, playing); meter(t, playing); if (whole || !playing) under(t, playing, total); if (moved && stuck?.till < performance.now()) { stuck = null; put($('steps-more'), '') }
     if (moved && !scrub.held && !drag && dims.wide > dims.slide) { const at = (t / total) * wide(), box = $('slide'); if (at < box.scrollLeft || at > box.scrollLeft + dims.slide - 40) box.scrollLeft = at - 40 }
   }
   let drawnAs = ''
   /** The button under the film says what it will do: hold what plays, or play what the scene is about. */
-  function drawPlay() { const on = part || (watching && now.playing); put($('line-word'), on ? PLAY.pause : watching ? PLAY.whole : PLAY[kind === 'quiet' && longest(line()) ? 'quiet' : 'word']); $('line-shape').setAttribute('d', on ? PLAYING : RESTING); if (watching) show($('next'), !now.playing) }
+  function drawPlay() { const on = part || (watching && now.playing); put($('line-word'), on ? PLAY.pause : watching ? PLAY.whole : PLAY.word); $('line-shape').setAttribute('d', on ? PLAYING : RESTING); if (watching) show($('next'), !spokenAll() && !now.playing) }
+  /** With or without sound: asked in large letters until one of the two is pressed, and in sight from then on. */
+  let silent = null
+  function drawSound() {
+    const s = state, has = Boolean(watching ? spokenAll() : line()?.placed) && s.phase === 'editing', is = act.sound(), asks = asking(), box = $('sound'); show(box, has); box.classList.toggle('asks', asks)
+    for (const [id, k, yes] of [['sound-on', 0, is === 'on' || is === 'stuck'], ['sound-off', 1, is === 'off']]) { put($(k ? 'sound-off' : 'sound-on-word'), (asks ? SOUND.ask : SOUND.is)[k]); if (asks) $(id).removeAttribute('aria-pressed'); else $(id).setAttribute('aria-pressed', String(yes)) }
+    $('sound-on').classList.toggle('solid', asks); show($('line-play'), s.lines.length && ['marking', 'editing'].includes(s.phase) && !asks); show($('stuck'), has && is === 'stuck'); if (is !== silent) { silent = is; if (is === 'stuck') say(SOUND.stuck, ACT) }
+  }
+  /** How loud the voice is at this moment, for someone who wants to see that it is heard. */
+  let bars = ''
+  function meter(t, playing) {
+    const on = playing && act.sound() === 'on', loud = on ? spoken(t)[0] : 0, all = !on ? '' : slow.matches ? (loud ? '1' : '0') : loud.toFixed(2); if (all === bars) return; bars = all; $('meter').classList.toggle('on', on)
+    ;[...$('meter').children].forEach((b, i) => { b.style.transform = on ? `scaleY(${Math.max(0.14, Math.min(1, (slow.matches && loud ? 0.8 : loud) * [0.6, 0.9, 1, 0.8, 0.5][i])).toFixed(2)})` : '' })
+  }
   /** All of it plays now. What stood there spoke of one sentence, and the film is somewhere else: the scene makes room for the moment. */
   function watch() {
     const from = document.activeElement, choosing = scrub.held || from === scrub, at = scrub.getBoundingClientRect().top; watching = true; placedFor = null; drawnAs = null; drawAround(); drawLine(); if (from === $('play')) { $('line-play').focus({ preventScroll: true }); pressed.set('moved', performance.now()) }
@@ -253,18 +288,45 @@ export function createView(studio, act) {
   }
   /** The sentence of this moment stands out on the timeline and in the list too. */
   let lit = null
-  function light() { lit = subject(); for (const [id, b] of segs) b.classList.toggle('on', id === lit?.id); for (const [id, { b }] of rows) if (id === lit?.id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); paint() }
+  function light() { lit = subject(); for (const [id, m] of moments) m.li.classList.toggle('here', id === lit?.id); for (const [id, b] of segs) b.classList.toggle('on', id === lit?.id); for (const [id, { b }] of rows) if (id === lit?.id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); paint() }
   function unwatch() { if (!watching) return; watching = false; placedFor = null; drawnAs = null; drawAround(); drawLine(); light(); settle() }
-  /** While all of it is watched: the caption, and what the voice does. At the very end, what the whole of it comes to. */
+  /** What the voice does at this moment of the whole video, where the rows do not show it: that it is silent. The place on the timeline is told with it, for a screen reader. */
   function under(t, playing, total) {
-    const s = state; if (captions.of !== s.lines) captions = { of: s.lines, list: cues(s.lines) }
-    const over = watching && !playing && t > total - 0.3, cue = over ? null : captions.list.find((c) => t >= c.start && t < c.end); put($('cap'), cue ? cue.text.replace('\n', ' ') : s.phase !== 'marking' && !captions.list.length ? MOMENT.wordless : '')
-    const [loud, from] = spoken(t), odd = from?.take.verdict === 'unchecked' ? MOMENT.unchecked : DECIDE.includes(from?.take.verdict) ? words.brief(from.take.result, from.text) : '', q = quiets().find((g) => t >= g.start && t < g.end), any = s.lines.some((l) => l.placed)
-    const [is, text] = over ? ['quiet', $('total').textContent && `${$('total').textContent}.`] : q ? ['quiet', MOMENT.quiet] : loud ? [playing && act.voiceOn() ? 'loud' : odd ? 'odd' : '', odd || MOMENT.speaks] : ['', any ? MOMENT.none : ''], near = stuck?.till > performance.now()
-    if ($('now').dataset.kind !== is) $('now').dataset.kind = is; put($('now-text'), near ? stuck.text : text)
-    if (is === 'loud' && !slow.matches) [...$('meter').children].forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.15, Math.min(1, loud * [0.7, 1, 0.85, 0.5][i]))})` })
+    const s = state, over = watching && !playing && t > total - 0.3, [loud, from] = spoken(t), odd = from?.take.verdict === 'unchecked' ? MOMENT.unchecked : DECIDE.includes(from?.take.verdict) ? words.brief(from.take.result, from.text) : '', q = quiets().find((g) => t >= g.start && t < g.end), any = spokenAll()
+    const text = q ? MOMENT.quiet : loud ? odd || MOMENT.speaks : any ? MOMENT.none : '', near = stuck?.till > performance.now(), seen_ = over ? '' : q ? text : loud ? (odd === MOMENT.unchecked ? odd : '') : watching && !s.lines.some((l) => l.text.trim()) ? MOMENT.wordless : ''
+    if ($('now').dataset.kind !== (q ? 'quiet' : '')) $('now').dataset.kind = q ? 'quiet' : ''; put($('now-text'), near ? stuck.text : seen_)
     if (!playing || (document.activeElement !== scrub && Math.abs(t - told) > 0.5)) { told = t; scrub.setAttribute('aria-valuenow', t.toFixed(1)); scrub.setAttribute('aria-valuetext', `${clock(t)} of ${clock(total)}${q ? `. No voice for ${seconds(long(q))}. The signing goes on.` : text ? `. ${text}` : ''}`) }
   }
+
+  // ---------- the words, as they are heard ----------
+  const verse = createVerse($('ghost'), $('said')), moments = new Map()
+  /** The word that is heard lights up in the rows that stand there. Silence lights none. */
+  function sing(t, playing) { if (mode === 'whole') { const on = subject(); for (const [id, m] of moments) m.verse.sing(on, t, playing && id === on?.id) } else verse.sing(line(), t, playing && mode !== 'mark') }
+  /** The two rows of one sentence, whatever is told about it now. */
+  const rowFor = (l) => (l.take && l.placed && !l.busy ? sceneOf({ line: l, lines: state.lines }) : rowOf(l))
+  /** The rows of the whole video. Three sentences or fewer stand there together, to be read at one glance; of more, only the one of this moment is seen, and the place is as high as the highest, so that nothing moves when the next one comes. */
+  let landed = 0 // when the last of the new rows has come in
+  /** @returns how many seconds it takes until every new row stands there */
+  function drawMoments() {
+    const s = state, box = $('moment'), on = mode === 'whole' && s.lines.some((l) => l.text.trim()), first = box.hidden, t0 = performance.now(); show(box, on); if (!on) return 0
+    for (const [id, m] of moments) if (m.film !== s.film || !s.lines.some((l) => l.id === id)) { m.li.remove(); moments.delete(id) }
+    { const few = s.lines.length < 4 && spokenAll() && roomy.matches; box.classList.toggle('few', few); if (document.body.hasAttribute('data-few') !== few) { document.body.toggleAttribute('data-few', few); measure() } } lit = subject()
+    s.lines.forEach((l, i) => {
+      let m = moments.get(l.id)
+      if (!m) { const li = make('li'), row = (kind) => { const p = make('p', kind), label = make('span', 'label'), w = make('span', 'words'), text = make('span', 'fresh'); w.append(text); p.append(label, ' ', w); li.append(p); return { p, label, text } }, a = row('mine'), b = row('said'); m = { li, a, b, film: s.film, key: '', take: null, verse: createVerse(a.text, b.text) }; moments.set(l.id, m) }
+      put(m.a.label, l.approved ? words.APPROVED : l.text === l.draft ? 'Draft' : 'Your English'); const row = rowFor(l), text = l.text.trim(), said = row?.said || '', key = JSON.stringify([text, said, row?.marks, row?.mine, row?.gap])
+      if (m.key !== key) {
+        const old = m.take && l.take && m.take !== l.take && !first && !slow.matches ? [...m.b.text.childNodes] : null; m.key = key; m.b.p.querySelector('.old')?.remove(); m.verse.mine(write(m.a.text, text, row?.mine ?? [])); m.verse.said(write(m.b.text, said, marksIn(row), dressed(row, text)), said)
+        m.b.text.classList.remove('turned'); if (old) { void m.b.text.offsetWidth; m.b.text.classList.add('turned'); // from the start, also when this row changed before
+           const e = make('span', 'old'); e.setAttribute('aria-hidden', 'true'); e.append(...old); const wait = Math.max(0, landed - t0); landed = t0 + wait + 450; m.b.p.style.setProperty('--wait', `${wait}ms`); m.b.text.before(e); e.addEventListener('animationend', () => e.remove()) } // one after the other, in the order of the film
+      }
+      m.take = l.take; put(m.b.label, row?.label ?? words.SAID); show(m.b.p, row?.said != null); m.li.classList.toggle('here', l.id === lit?.id); if (box.children[i] !== m.li) box.insertBefore(m.li, box.children[i] ?? null)
+    })
+    return Math.max(0, landed - t0) / 1000
+  }
+  const marksIn = (sc) => (sc ? [...sc.marks, ...(sc.gap == null ? [] : [{ start: sc.gap, end: sc.gap, kind: 'lost' }])] : [])
+  /** Two words that stand in the same place start and end there. */
+  const dressed = (sc, text) => { const was = sc && pairOf(sc, text); return (m, k) => { if (was && k.start === sc.marks[0].start && !k.kind) { m.dataset.for = was; const i = make('i'); i.append(...m.childNodes); m.append(i) } } }
 
   // ---------- the open line ----------
   const setIcon = (el, kind) => { if (el.dataset.kind === (kind ?? '')) return; el.dataset.kind = kind ?? ''; el.replaceChildren(...(kind ? [icon(kind)] : [])) }
@@ -274,58 +336,74 @@ export function createView(studio, act) {
   let mode = 'write', placedFor = null, scene = null
   function arrange(l, mark) {
     const at = `${l.id}:${kind}`; if (watching && !mark) mode = 'whole'; else if (placedFor?.film !== state.film || placedFor.at !== at || (l.placed && mode === 'write') || mark || ['mark', 'whole'].includes(mode)) { mode = mark ? 'mark' : !l.placed ? 'write' : kind; placedFor = { film: state.film, at } }
-    if ($('line').dataset.mode !== mode) $('line').dataset.mode = mode
-    const told = $('under'), home = $(mark ? 'panel' : 'event'); if (told.parentNode !== home) home.append(told)
+    if ($('line').dataset.mode !== mode) { $('line').dataset.mode = document.body.dataset.scene = mode; measure() }
     // The buttons stand where they are read: beside the film on a wide screen, under what they are about on a narrow one.
-    const acts = $('acts-box'), above = $(mode === 'write' ? 'pair' : ['mark', 'whole'].includes(mode) || broad.matches ? 'event' : mode === 'quiet' ? 'strips' : 'pair'); if (acts.previousElementSibling === above) return
+    const acts = $('acts-box'), above = $(mode === 'write' ? 'pair' : mode === 'mark' || broad.matches ? 'event' : mode === 'whole' ? 'moment' : mode === 'quiet' ? 'strips' : 'pair'); if (acts.previousElementSibling === above) return
     const at_ = document.activeElement, held = acts.contains(at_) || $('pair').contains(at_) ? at_ : null, from = held?.selectionStart, to = held?.selectionEnd; above.after(acts); if (held && document.activeElement !== held) { held.focus({ preventScroll: true }); if (from != null) held.setSelectionRange(from, to) }
   }
   const titled = (title) => title.replace(/\. (?=[A-Z])/, '.\n')
-  const size = () => { if (!$('line').clientWidth || mode === 'mark') return; const el = $('line-short'); large(el, el.textContent.includes('\n') ? 2 : 3, () => broad.matches && $('film').offsetTop > 1) } // two sentences take a line each; and words that would push the film down are smaller
+  /** Two sentences take a line each, or three lines where the window is high, and words that would push the film down are smaller. In the whole video there is room for a second sentence from the start: when it comes, the first one keeps its size. */
+  const size = () => { if (!$('line').clientWidth || mode === 'mark') return; const el = $('line-short'), text = el.textContent, two = text.includes('\n'), later = mode === 'whole' && !two && spokenAll(); if (later) el.textContent = `${text}\n1`; large(el, innerWidth < 288 * rem() ? 5 : (two || later) && !(mode === 'whole' && broad.matches && $('film').clientHeight > 544 * rem()) ? 2 : 3, () => broad.matches && $('film').offsetTop > 1); if (later) el.textContent = text }
   /** Two words that stand in the same place start and end there, so that what comes after them stays in line. */
   const pairOf = (sc, text) => { const [a, b] = [sc.mine[0], sc.marks[0]]; if (!a || !b) return null; const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), was = text.slice(a.start, a.end); return plain(text.slice(0, a.start)) === plain(sc.said.slice(0, b.start)) && was.length < 24 && b.end - b.start < 24 ? was : null }
   /** The row the voice wrote. A word that is missing leaves a straight line in its place; one that came back takes the place of the wrong one. */
   let wrong = null
-  function drawSaid(l, sc) {
+  function drawSaid(l, sc, one) {
     if (!sc) return; const key = JSON.stringify([l.id, sc.said, sc.marks, sc.gap, sc.state]), el = $('said'); if (el.dataset.key === key) return; el.dataset.key = key
-    const back = sc.state === 'fixed' && wrong?.id === l.id && !slow.matches ? wrong : null, i = document.createElement('i'), was = pairOf(sc, l.text)
-    if (sc.said === '') el.replaceChildren(Object.assign(make('span', 'lost', 'nothing')))
-    else {
-      marked(i, sc.said, [...sc.marks, ...(sc.gap == null ? [] : [{ start: sc.gap, end: sc.gap, kind: 'lost' }])]); const m = was && i.querySelector('mark'); if (m) { m.dataset.for = was; const w = make('i', '', m.textContent); m.replaceChildren(w) }
-      const at = back ? wordAt(sc.said, back.word, back.at) : -1; if (at >= 0) { i.replaceChildren(sc.said.slice(0, at)); const swap = make('span', 'swap'); swap.dataset.was = back.came; swap.append(make('span', '', back.word)); i.append(swap, sc.said.slice(at + back.word.length)) }
-      el.replaceChildren(...i.childNodes)
-    }
+    const back = one && sc.state === 'fixed' && wrong?.id === l.id && !slow.matches ? wrong : null, at = back ? wordAt(sc.said, back.word, back.at) : -1
+    if (sc.said === '') { verse.said(write(el, ''), ''); el.append(make('span', 'lost', 'nothing')) }
+    else if (at >= 0) { const row = write(el, sc.said, [{ start: at, end: at + back.word.length, tag: 'span', kind: 'swap' }], (m) => { m.dataset.was = back.came; const w = make('span'); w.append(...m.childNodes); m.append(w) }); verse.said({ ...row, marks: [], of: new Map() }, sc.said) }
+    else verse.said(write(el, sc.said, marksIn(sc), dressed(sc, l.text)), sc.said)
     const h = l.take && sc.state === 'open' ? words.headline(l.take.result, l.text) : null; wrong = h?.was ? { id: l.id, word: h.was, came: h.came[0].text, at: sc.mine[0]?.start ?? 0 } : sc.state === 'open' ? null : wrong
+  }
+  /** The way through the example stands over the large words, and says where on it the visitor is. */
+  function drawWay(key) {
+    const all = state.source === 'example' && state.phase === 'editing' ? stepsOf(stops, key) : [], list = $('way-list'), on = all.length > 1; show($('way'), on); if (!on) return false
+    while (list.children.length > all.length) list.lastChild.remove(); while (list.children.length < all.length) { const li = make('li'), b = button('btn link'); b.addEventListener('click', () => { if (twice('way')) return; if (b.dataset.key) visit(b.dataset.key); else toWhole() }); li.append(b); list.append(li) }
+    all.forEach((w, i) => { const b = list.children[i].firstChild; put(b, `${i + 1} ${w.label}`); b.dataset.key = w.key ?? ''; if (w.on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current') }); return true
+  }
+  /** The large words. New ones come in, so that it is seen that they changed. `wait`: what has to be seen before them, in seconds. */
+  let due = null, worked = false // `worked`: the open sentence was being voiced or checked until now, and the large words said so
+  function name(title, wait = 0) {
+    const el = $('line-short'), text = titled(title), old = el.textContent; if (old === text) { due = null; return }
+    if (old && wait && due?.text !== text) { due = { text, at: performance.now() + wait * 1000 }; setTimeout(drawLine, wait * 1000 + 5) } if (due?.text === text && performance.now() < due.at) return
+    due = null; const h = $('line-title'); h.classList.remove('new'); put(el, text); if (old && !slow.matches) requestAnimationFrame(() => h.classList.add('new'))
   }
 
   function drawLine() {
     if (!watching) $('tracks').style.marginTop = ''
     const l = line(), s = state, box = $('line'); show(box, l && ['marking', 'editing'].includes(s.phase)); if (!l || box.hidden) { scene = null; return }
     const mark = s.phase === 'marking', st = standing(l, s), t = l.take, r = t?.result, can = Boolean(t) && studio.canSpread(l.id); arrange(l, mark)
-    if (mode === 'whole') { scene = null; put($('line-short'), MOMENT.title); put($('line-long'), ''); $('line-title').classList.remove('new'); put($('next'), MOMENT.back(s.lines.indexOf(l) + 1)); $('next').classList.add('solid'); drawPlay(); return size() }
-    const q = longest(l); if (t && !l.wide) { if (q) quietWas.set(t, long(q)); else quietWas.delete(t) }
-    scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(t) ?? null : null, can }) : null
-    const sc = scene, waits = s.busy === 'voicing', row = mode === 'word' ? sc ?? (l.busy ? rowOf(l) : null) : null
-    put($('line-count'), sc && !waits ? sc.count : ''); put($('line-at'), mark ? '' : words.sentence(s.lines.indexOf(l) + 1, s.lines.length)); $('line-at').classList.toggle('vh', Boolean($('line-count').textContent)) // one count at a time is enough to look at
-    show($('prev'), sc?.prev && !waits); if (sc?.prev) $('prev').setAttribute('aria-label', sc.prev.label)
-    if (sc && $('line-short').textContent !== titled(sc.title) && $('line-short').textContent) { const h = $('line-title'); h.classList.remove('new'); h.classList.toggle('after', sc.state === 'fixed'); if (!slow.matches) requestAnimationFrame(() => h.classList.add('new')) }
-    put($('line-short'), sc ? titled(sc.title) : st.ask ?? st.short); put($('line-long'), sc ? sc.text : st.long)
+    if (mode === 'whole') {
+      scene = null; const some = spokenAll(), sum = some ? wholeOf({ tally: s.tally, retry: studio.retry(), room: studio.room(), harder: s.source === 'example' && !act.isHarder(), source: s.source }) : null, back = MOMENT.back(s.lines.indexOf(l) + 1), led = drawWay(null), turned = drawMoments()
+      name(sum?.title ?? MOMENT.title, turned); put($('line-long'), sum?.text ?? ''); put($('line-count'), ''); put($('line-at'), ''); show($('prev'), some && !(led && stops.includes(`${l.id}:${kind}`))); $('prev').setAttribute('aria-label', back)
+      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, studio.retry())); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid')
+      const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [words.HARDER, s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
+    }
+    show($('lead'), false); show($('harder-more'), false); drawMoments()
+    const q = longest(l), seen_ = Boolean(t) && (l.wide || compared.has(t))
+    scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(t)?.long || null : null, can, compared: seen_ }) : null
+    const sc = scene, waits = s.busy === 'voicing', row = mode === 'word' ? sc ?? (l.busy ? rowOf(l) : null) : mode === 'quiet' ? rowFor(l) : null, key = `${l.id}:${kind}`, led = drawWay(waits ? '' : key)
+    put($('line-count'), sc && !waits && !led ? sc.count : ''); put($('line-at'), mark ? '' : words.sentence(s.lines.indexOf(l) + 1, s.lines.length)); $('line-at').classList.toggle('vh', led ? stops.includes(key) && !act.isHarder() : Boolean($('line-count').textContent)) // one count at a time is enough to look at
+    show($('prev'), sc?.prev && !waits && !led); if (sc?.prev) $('prev').setAttribute('aria-label', sc.prev.label)
+    name(sc ? sc.title : st.ask ?? st.short, sc?.state === 'fixed' && !slow.matches && !worked && $('line-short').textContent ? 0.5 : 0); worked = Boolean(l.busy); put($('line-long'), sc ? sc.text : st.long) // first the word changes in its row, then the large words say so
 
     show($('pair'), !mark); show($('said-box'), row?.said != null)
     const text = $('text'); if (text.value !== l.text) text.value = l.text; text.spellcheck = !t // the marks under a checked sentence are ours alone
     text.placeholder = 'Type the English for this part.'
     put($('mine-label'), l.approved ? words.APPROVED : l.text && l.text === l.draft ? 'Draft by Sign-Speak’s IRIS 5' : 'Your English')
     const own = row?.mine ?? []; $('ghost').classList.toggle('faint', own.length > 0); $('ghost').classList.toggle('none', !l.text)
-    fill($('ghost'), JSON.stringify([l.text, own]), () => { const i = document.createElement('i'); marked(i, `${l.text || text.placeholder} `, own); return i.childNodes })
-    if (row) put($('said-label'), row.label); drawSaid(l, row)
+    { const g = $('ghost'), is = JSON.stringify([l.text, own]); if (g.dataset.key !== is) { g.dataset.key = is; verse.mine(write(g, `${l.text || text.placeholder} `, own)) } }
+    if (row) put($('said-label'), row.label); drawSaid(l, row, mode === 'word')
     drawStrips(l, sc)
 
     // the buttons: one of them is filled, and it is the one that leads on
-    const main = sc?.main, ask = !mark && !(t && l.approved) && !l.busy && !l.approved, solid = (id, yes) => $(id).classList.toggle('solid', Boolean(yes)), word = kind === 'word'
+    const main = sc?.main, ask = !mark && !(t && l.approved) && !l.busy && !l.approved, asks = asking(), solid = (id, yes) => $(id).classList.toggle('solid', Boolean(yes) && !asks), word = kind === 'word'
     show($('approve'), !mark && !(t && l.approved) && !l.busy); solid('approve', ask); put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
     show($('again'), sc && word && t.verdict !== 'none' && !l.noneBetter && !l.kept); solid('again', main === 'again'); show($('again-more'), !$('again').hidden && (s.recorded || s.source === 'example')); put($('again-more'), s.recorded && l.again ? words.AGAIN_TAPED : words.AGAIN_MORE); put($('again'), s.recorded && !l.again ? 'Try again, live' : 'Try again'); $('again').disabled = Boolean(s.busy)
     show($('keep'), sc && word && DECIDE.includes(t.verdict)); put($('keep'), l.kept ? 'Undo keep' : 'Keep this voice'); $('keep').classList.toggle('link', l.kept)
-    show($('spread'), sc && !word && can && (l.wide || q)); solid('spread', main === 'spread'); put($('spread'), l.wide ? 'Undo the spread' : 'Spread the voice'); $('spread').classList.toggle('link', l.wide); show($('spread-more'), !$('spread').hidden && !l.wide); put($('spread-more'), words.SPREAD_MORE)
+    const two = sc && !word && can && seen_, sum = (map) => words.counted(map.get(t)?.all ?? 0); show($('spread'), sc && !word && can && (two || q)); solid('spread', main === 'spread'); show($('came'), two); $('both').classList.toggle('versus', Boolean(two)); put($('spread-word'), two ? words.WAYS.wide : 'Spread the voice')
+    put($('came-quiet'), two ? sum(quietWas) : ''); put($('spread-quiet'), two ? sum(quietWide) : ''); for (const [id, yes] of [['came', !l.wide], ['spread', l.wide]]) if (two) $(id).setAttribute('aria-pressed', String(yes)); else $(id).removeAttribute('aria-pressed'); show($('spread-more'), !$('spread').hidden && !two); put($('spread-more'), words.SPREAD_MORE)
     { const row = $('next').parentNode, first = main === 'next'; if (first !== (row.firstElementChild === $('next'))) row[first ? 'prepend' : 'append']($('next')) } // what leads on stands first
     show($('next'), sc && !waits); solid('next', main === 'next'); put($('next'), sc?.next ? sc.next.label : words.WHOLE)
     show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every sentence is made in it, together
@@ -336,7 +414,7 @@ export function createView(studio, act) {
     show($('undo-box'), s.undo && !s.busy); if (s.undo) put($('undo-text'), { split: 'Split into two sentences.', joined: 'Joined into one sentence.', removed: 'One sentence was removed.' }[s.undo.what])
     show($('marks'), s.source === 'own' && !s.busy); if (mark) $('marks').open = true
     $('marks').classList.toggle('plain', mark); put($('from'), exact(l.start)); put($('to'), exact(l.end)); const i = s.lines.indexOf(l); $('join').disabled = i === s.lines.length - 1; $('remove').disabled = s.lines.length < 2; put($('steps-more'), stuck?.of === s.lines && stuck.id === l.id && (!stuck.till || !mark) ? stuck.text : '')
-    drawPlay(); size()
+    drawSound(); drawPlay(); size()
   }
   /** Everything behind the finding: what each check wrote, what differs, the tries, and what a check cannot do. */
   function drawHow(l, s, q) {
@@ -388,19 +466,20 @@ export function createView(studio, act) {
     const s = state, own = s.source === 'own', filled = s.lines.filter((l) => l.text.trim()), voiced = s.lines.filter((l) => l.placed).length, missing = filled.filter((l) => !l.placed).length, wordless = s.lines.length - filled.length, unclear = words.unclear(s.lines)
     document.body.dataset.phase = loading ? 'loading' : s.phase; document.body.toggleAttribute('data-voiced', voiced > 0)
     show($('empty'), !loading && s.phase === 'empty'); show(video, s.phase !== 'empty' || loading); show($('tracks'), s.moves.length); $('play').disabled = s.phase === 'empty' || s.phase === 'opening'
-    if (['empty', 'opening'].includes(s.phase)) for (const id of ['cap', 'now-text', 'time']) put($(id), ''); show($('panel'), s.phase !== 'empty')
+    if (['empty', 'opening'].includes(s.phase)) for (const id of ['now-text', 'time']) put($(id), ''); show($('panel'), s.phase !== 'empty')
     const example = !own && !loading, over = example && !s.busy && (!s.recorded || s.touched); show($('to-example'), !loading && !s.busy && (own || s.phase === 'empty')); show($('over'), over)
-    for (const id of ['own', 'to-example', 'over', 'key', 'key-here', 'last-own']) $(id).disabled = Boolean(s.busy)
+    for (const id of ['own', 'to-example', 'over', 'key', 'key-here', 'last-own']) $(id).disabled = Boolean(s.busy) && !(id === 'own' && seen === 'first') // on the first screen the press is answered in words
     show($('key'), keyHeld || own); show($('live-box'), example && s.phase === 'editing'); show($('live'), example && s.recorded && !s.busy); show($('key-here'), example)
     for (const id of ['taped', 'credit-made']) { show($(id), s.recorded); put($(id), s.recorded ? words.exampleLabel(s.recorded) : '') }
     show($('whole'), s.phase === 'editing' && !watching); show($('play'), !watching); show($('total'), !watching) // the button under the film plays and holds it then
-    { const all = [$('line-play'), $('voice-on')], held = document.activeElement; if (broad.matches) all.reverse(); if ($('panel').firstElementChild !== all[0]) { $('panel').prepend(...all); if (all.includes(held)) held.focus({ preventScroll: true }) } } // beside the words, the one that holds the film stands where it stood on the first screen
+    { const all = [$('line-play'), $('sound')], held = document.activeElement; if (broad.matches) all.reverse(); if ($('panel').firstElementChild !== all[0]) { $('panel').prepend(...all); if (all.some((e) => e.contains(held))) held.focus({ preventScroll: true }) } } // beside the words, the one that holds the film stands where it stood on the first screen
     const at = stepOf(s); show($('step'), at); put($('step'), at ? words.STEPS[at - 1] : ''); { const home = s.phase === 'marking' ? $('intro') : $('place'); if ($('step').parentNode !== home) home.prepend($('step')) } show($('credit-film'), !own); put($('signing-name'), words.laneName(s.source))
-    put($('voice-on'), act.voiceOn() ? PLAY.on : PLAY.loud); show($('line-play'), s.lines.length && ['marking', 'editing'].includes(s.phase)); show($('voice-on'), voiced); put($('total'), [s.quiet ? `No voice for ${seconds(s.quiet)} in all` : voiced && s.signing.length ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
+    drawSound(); put($('total'), [s.quiet ? `No voice for ${seconds(s.quiet)} in all` : voiced && s.signing.length ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
     put($('voice-name'), voiced ? 'The voice' : 'No voice yet')
 
     // what is happening right now
-    const left = undone(s); show($('job'), s.busy || building)
+    const left = undone(s); show($('job'), s.busy || building || opening)
+    if (opening) put($('job-text'), words.OPENING)
     if (s.busy || building) put($('job-text'), building ? 'Putting the voice into your video. Keep this page open.' : stopping ? 'Stopping. This can take a few seconds.' : `${s.step ? `Step ${s.step} of 2. ` : ''}${{ reading: 'Reading the signing', voicing: 'Making the voice and checking it twice', trying: 'Trying the voice of this sentence again' }[s.busy] ?? ''}. ${s.busy === 'trying' ? '' : `${count(left, 'sentence')} left. `}${clock((Date.now() - since) / 1000)} so far.`); show($('stop'), s.busy); put($('job-warn'), s.busy && s.trouble ? noSecond(s.trouble) : '')
 
     // before there are lines
@@ -462,7 +541,9 @@ export function createView(studio, act) {
   function draw(s) {
     before = state; state = s; if (s.lines !== before.lines) rushed = hurried(s.lines)
     if (s.trouble !== before.trouble) quietTrouble = null
-    const runs = now.playing && !video.paused; if (s.film !== before.film || s.phase !== before.phase || (s.busy && !before.busy && !runs)) watching = false
+    for (const l of s.lines) if (l.take && l.placed) { const q = longest(l); (l.wide ? quietWide : quietWas).set(l.take, { long: q ? long(q) : 0, all: l.placed.quiet.reduce((n, k) => n + long(k), 0) }) }
+    if (s.film !== before.film) slide = null; else if (!slow.matches && s.lines.some((l) => { const o = before.lines.find((k) => k.id === l.id); return o && l.take && o.take === l.take && o.wide !== l.wide })) { const runs_ = Boolean(slide); slide = { from: slide ? between(slide.from, before.lines, slide.k) : before.lines, t0: performance.now(), k: 0, list: null }; if (!runs_) requestAnimationFrame(glide) }
+    const runs = now.playing && !video.paused; if (s.film !== before.film || s.phase !== before.phase) watching = s.source === 'example' && s.phase === 'editing' && act.isHarder(); else if (s.busy && s.busy !== 'trying' && !before.busy && !runs) watching = false // the second film is looked at as a whole from the start
     if ((s.problem && s.problem !== before.problem) || (s.trouble && s.trouble !== before.trouble)) local = null // what went wrong last is what is said
     if (before.phase === 'marking' && s.phase === 'editing') $('marks').open = false
     if (s.film !== before.film) local = null; if (s.film !== before.film || s.phase === 'empty') { painted = ''; way = chosen = null; noFilm = false }
@@ -500,6 +581,7 @@ export function createView(studio, act) {
     if (s.busy === 'trying' && a.busy !== s.busy) trial = s.lines.map((l) => l.take)
     const toCheck = s.lines.filter((l) => l.text && !l.approved).length, got = s.lines.some((l) => round.includes(l.id) && l.read === 'done')
     if (a.busy && a.busy !== s.busy) say({ reading: [stopped ? 'Stopped.' : '', 'Reading ended.', got ? '' : 'Nothing was read.', toCheck ? `${count(toCheck, 'sentence')} to check.` : ''].filter(Boolean).join(' '), voicing: s.back ? `${stopped ? 'Stopped. ' : ''}${s.recorded ? '' : BACK}`.trim() : words.outcome(s.lines, stopped), trying: stopped ? 'Stopped.' : '' }[a.busy], END)
+    const spread = s.lines.filter((l) => { const o = a.lines.find((k) => k.id === l.id); return o && l.wide !== o.wide && l.take === o.take }); if (spread.length > 1) say(words.silence(s.tally.quiet))
     for (const l of s.lines) {
       const o = a.lines.find((k) => k.id === l.id); if (!o) continue; const where = `${words.sentence(s.lines.indexOf(l) + 1)}:`
       if (l.read !== o.read && ['done', 'failed', 'empty'].includes(l.read)) say(l.take ? (l.read === 'done' ? `${where} read again.` : '') : l.beside && l.read === 'done' ? `${where} read. Your own words stay, and the draft is below them.` : `${where} ${standing(l, s).short}.`)
@@ -507,7 +589,7 @@ export function createView(studio, act) {
       if (l.take && !l.busy && (l.take !== o.take || (o.busy && !(o.busy === 'trying' && trial.includes(l.take))))) { const st = l.id === open && scene ? { short: scene.title.replace(/\.$/, ''), long: scene.text } : standing(l, s); say(l.take.verdict === 'none' ? `${where} ${st.short}.` : `${where} ${st.short}. ${st.long}`, l.take.verdict === 'none' ? NOTE : ACT) } else if (l.noneBetter && !o.noneBetter) say(`${where} ${words.noneBetter(l.take?.verdict)}`, ACT)
       else if (l.kept !== o.kept && l.take && l.take === o.take) say(l.kept ? `${where} You kept this voice.` : `${where} Not kept.`)
       if (o.take && !l.take && !l.busy && l.text !== o.text) say(`${where} The words changed, so this sentence has no voice now.`); else if (l.take && !o.take && !o.busy && l.text !== o.text) say(`${where} The same words again, so the voice is back.`)
-      if (l.wide !== o.wide && l.take === o.take) say(l.placed?.quiet.length ? `Now there is no voice for ${seconds(l.placed.quiet.reduce((n, q) => n + long(q), 0))}.` : 'No long quiet part in this sentence now.')
+      if (spread.length === 1 && spread[0] === l) say(l.placed?.quiet.length ? `Now there is no voice for ${seconds(l.placed.quiet.reduce((n, q) => n + long(q), 0))}.` : 'No long quiet part in this sentence now.')
     }
   }
 
@@ -518,11 +600,15 @@ export function createView(studio, act) {
     if (look && away($('line'))) { reveal($('line')); $('line').focus({ preventScroll: true }) }
   }
   /** Shows a finding: its words get the focus, so that they are read aloud, and its part of the film plays once. */
-  function visit(key) { const l = state.lines.find((k) => String(k.id) === idOf(key)); if (!l) return; pick(l.id, { kind: kindOf(key) }); $('line-title').focus({ preventScroll: true }); reveal($('line')); if (slow.matches) stand(); else playPart() }
+  function visit(key) { const l = state.lines.find((k) => String(k.id) === idOf(key)); if (!l) return; pick(l.id, { kind: kindOf(key) }); $('line-title').focus({ preventScroll: true }); reveal($('line')); replay() }
+  /** Shows the open sentence as it is now. A press asked for it, so it also plays for someone who wants less motion; without a choice about its sound the film waits. */
+  const replay = () => (act.sound() ? playPart() : stand())
+  /** The last step: the film as a whole, from its start. */
+  function toWhole() { act.pause(); part = false; resume = false; if (watching) drawLine(); else watch(); $('line-title').focus({ preventScroll: true }); reveal($('line')); if (act.sound()) playWhole(); else act.seek(0) }
   /** From the whole video back to what was open. */
   function back() { watching = resume = false; draw(state); if (scene) return visit(`${open}:${kind}`); stand(); $('line-title').focus({ preventScroll: true }); reveal($('line')) }
   /** The picture that says most about the open sentence: the middle of its quiet part, or the first word. */
-  const rest = () => { const [from, to = from] = target(); return kind === 'quiet' ? (from + to) / 2 : from + Math.min(1.4, (to - from) / 3) }
+  const rest = () => { const l = line(), q = kind === 'quiet' ? longest(l) : null; return q ? (q.start + q.end) / 2 : l.start + Math.min(1.4, long(l) / 3) }
   const stand = () => { act.pause(); act.seek(rest()) }
   const toApprove = () => { const i = state.lines.findIndex((l) => l.id === open), all = [...state.lines.slice(i + 1), ...state.lines.slice(0, i + 1)], next = all.find((l) => !l.approved && l.text.trim()) ?? all.find((l) => !l.approved && l.read !== 'waiting' && l.read !== 'reading'); if (next) pick(next.id, { seek: true, look: true }); return next }
 
@@ -530,7 +616,8 @@ export function createView(studio, act) {
   const playPart = () => { resume = false; const [from, to] = target(); play(from, to, true) }
   const playWhole = () => play(resume ? undefined : 0)
   function play(from, to, mine = false) {
-    asked = mine; if (now.playing) part = mine; if (mine) unwatch(); act.play(from, to); const el = $('bay'); if (getComputedStyle(el).position === 'sticky' || (!broad.matches && innerHeight >= 544 * rem())) return
+    if (act.sound() === null && spokenAll()) act.choose(false) // played without a word about its sound: then it is silent, and the page says so
+    asked = mine; if (now.playing) part = mine; if (mine) unwatch(); drawSound(); act.play(from, to); const el = $('bay'); if (getComputedStyle(el).position === 'sticky' || (!broad.matches && innerHeight >= 544 * rem())) return
     const { top, bottom } = $('film').getBoundingClientRect(), lid = $('alarm').hidden || !sticks($('alarm')) ? 0 : $('alarm').offsetHeight; if (top < lid || bottom > innerHeight) (broad.matches ? $('page') : el).scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) // side by side, the film has no box of its own around it
   }
 
@@ -541,22 +628,32 @@ export function createView(studio, act) {
   const pressed = new Map(), twice = (what) => { const t = performance.now(), soon = t - (pressed.get(what) ?? -1e6) < 600; if (!soon) pressed.set(what, t); return soon } // the time runs from the press that counted
   put($('limits'), words.LIMITS); put($('live'), words.LIVE); put($('live-more'), words.LIVE_MORE)
   on('skip', (e) => { e.preventDefault(); const el = $('line').hidden ? $('page') : $('line'); if (el === $('page')) el.tabIndex = -1; el.focus({ preventScroll: true }); reveal(el) })
-  for (const id of ['own', 'choose', 'cover-own', 'last-own']) on(id, () => (state.busy ? fail('working') : $('file').click())); on('file', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act.own(f) }, 'change')
+  for (const id of ['own', 'choose', 'last-own']) on(id, () => (state.busy ? fail('working') : $('file').click())); on('file', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act.own(f) }, 'change')
   for (const id of ['to-example', 'over']) on(id, () => act.example()); on('play', () => { if (!twice('play')) whole ? hold() : playWhole() })
   const hold = () => { resume = whole; act.pause() }, start = () => (watching || $('line').hidden ? playWhole() : playPart()); on('line-play', () => { if (performance.now() - (pressed.get('moved') ?? -1e6) < 600) return; now.playing && (part || watching) ? hold() : start() }); // the focus has just come here from the button that started it
   video.addEventListener('click', () => (now.playing ? hold() : start())); video.addEventListener('ended', () => { resume = false })
-  on('voice-on', () => { const loud = !act.voiceOn(); act.choose(loud); if (loud && !whole) start(); drawAround(); time(now.t, now.playing) }) // the press that turns the sound on also plays it: there is nothing else to press
+  /** With or without sound. The press itself opens the sound: some browsers allow it only there. It also plays: there is nothing else to press. Sound that is turned off does not stop the film. */
+  const wants = (loud) => { act.choose(loud); if (!now.playing || (loud && !whole)) start(); drawAround(); drawLine(); time(now.t, now.playing && !video.paused) }
+  on('sound-on', () => wants(true)); on('sound-off', () => wants(false)); on('sound-retry', () => wants(true))
   on('alarm-close', () => { const back = seen === 'first' ? $('see') : $('line').hidden ? $('own') : $('line'), far = !sticks($('alarm')); hush(); back.focus({ preventScroll: true }); if (far) reveal(back) })
   on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live(chosen ?? undefined)); for (const id of ['key', 'key-here']) on(id, () => act.key())
   on('text', (e) => { const one = (t) => t.replace(/\s*\n+\s*/g, ' ').trimStart(), flat = one(e.target.value); if (flat !== e.target.value) { const at = one(e.target.value.slice(0, e.target.selectionStart)).length; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
   $('approve').addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault() }); $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault() }) // one press, one line
   on('approve', (e) => { const l = line(); if (e.detail > 1 || twice(`approve${l.id}`)) return; if (l.approved) { studio.approve(l.id, false); return say('Not approved any more.') } studio.approve(l.id); if (state.source !== 'own') say('Approved.'); else { const next = toApprove(), rest = undone(state); say(next ? `Approved. Next, ${words.sentence(state.lines.indexOf(next) + 1).toLowerCase()}.` : rest ? `Approved. ${count(rest, 'sentence')} still being read.` : 'Approved. Every sentence is approved.'); if (next || !rest) $(next ? (touch.matches ? 'line' : 'text') : 'finish').focus({ preventScroll: Boolean(next) }) } })
   on('approve-all', () => { studio.approveAll(); say(state.lines.every((l) => l.approved) ? 'Every sentence is approved.' : 'Every sentence that has English is approved.') })
-  on('again', async () => { const id = open, old = line().take; if (twice(`again${id}`)) return; await act.again(id); if (open !== id || line().take === old || watching || scrub.held) return; if ($('line').contains(document.activeElement) || document.activeElement === document.body) reveal($('line')); if (slow.matches) stand(); else playPart() }) // the new voice is shown at once, from the start of its sentence
-  on('next', () => { if (twice('next')) return; if (watching) return back(); if (scene?.next) return visit(scene.next.key); const el = $('whole'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) })
-  on('prev', () => { if (!twice('prev') && scene?.prev) visit(scene.prev.key) })
+  on('again', async () => { const id = open, old = line().take; if (twice(`again${id}`)) return; await act.again(id); if (open !== id || line().take === old || watching || scrub.held) return; if ($('line').contains(document.activeElement) || document.activeElement === document.body) reveal($('line')); replay() }) // the new voice is shown at once, from the start of its sentence
+  on('next', () => { if (twice('next')) return; if (watching) return back(); if (scene?.next) visit(scene.next.key); else toWhole() })
+  /** The one press of the whole video. What it changed is shown at once: from the first sentence that has a new voice, or all of it. */
+  on('lead', async () => {
+    if (twice('lead')) return; const { what } = $('lead').dataset, was = state.lines, { film } = state
+    if (what === 'own') return void (state.busy ? fail('working') : $('file').click()); if (what === 'harder') return void act.harder(); if (what === 'finish') { $('finish').focus({ preventScroll: true }); return $('finish').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) }
+    if (what === 'again') await act.againAll(); else { for (const l of state.lines) if (l.take) compared.add(l.take); studio.spreadAll(true) }
+    const first = what === 'again' ? state.lines.find((l) => l.take !== was.find((o) => o.id === l.id)?.take) : state.lines[0]; if (!first || !watching || state.film !== film || state.busy) return
+    resume = false; reveal($('line')); if (act.sound()) play(Math.max(0, first.start - LEAD))
+  })
+  on('prev', () => { if (twice('prev')) return; if (watching) back(); else if (scene?.prev) visit(scene.prev.key) })
   // The answer to Keep stands in the large words, so those have to be in sight.
-  on('keep', () => { if (twice(`keep${open}`)) return; studio.keep(open, !line().kept); if (away($('line-title'))) reveal($('line')) }); on('go-open', () => { const l = state.lines.find(undecided); if (l) { pick(l.id, { kind: 'word', seek: true }); heading().focus({ preventScroll: true }); reveal($('line')) } }); on('spread', () => { if (!twice(`spread${open}`)) studio.spread(open, !line().wide) }); on('voice-one', () => act.voice(open))
+  on('keep', () => { if (twice(`keep${open}`)) return; studio.keep(open, !line().kept); if (away($('line-title'))) reveal($('line')) }); on('go-open', () => { const l = state.lines.find(undecided); if (l) { pick(l.id, { kind: 'word', seek: true }); heading().focus({ preventScroll: true }); reveal($('line')) } }); for (const [id, yes] of [['came', false], ['spread', true]]) on(id, () => { if (twice(`${id}${open}`)) return; const { take } = line(); if (yes) compared.add(take); studio.spread(open, yes); reveal($('line')); replay() }); on('voice-one', () => act.voice(open))
   on('marks', () => draw(state), 'toggle')
   const step = (edge, by) => { const m = marksOf(state.lines).find((k) => k.parts.some((p) => p.id === line().id && p.edge === edge)); nudge(m.parts, by); act.seek(placeOf(m.parts)); say(`${edge === 'start' ? 'Starts' : 'Ends'} ${exact(placeOf(m.parts))}.`) }
   on('from-less', () => step('start', -0.1)); on('from-more', () => step('start', 0.1)); on('to-less', () => step('end', -0.1)); on('to-more', () => step('end', 0.1))
@@ -575,16 +672,16 @@ export function createView(studio, act) {
   scrub.addEventListener('pointerdown', (e) => { if (e.button) return; opened = !watching; if (e.pointerType === 'touch') { finger = e; return } scrub.setPointerCapture(e.pointerId); hold_(e) })
   scrub.addEventListener('pointermove', (e) => { if (scrub.held) follow(e); else if (finger && Math.abs(e.clientX - finger.clientX) > Math.max(6, Math.abs(e.clientY - finger.clientY))) hold_(e) }) // more up or down than along it: that finger moves the page
   const near = (e) => Math.hypot(e.clientX - finger.clientX, e.clientY - finger.clientY) < 10
-  scrub.addEventListener('pointerup', (e) => { if (finger && near(e)) hold_(e); finger = null; if (!scrub.held) return; scrub.held = false; if (!opened || !watching) return; if ($('film').getBoundingClientRect().top < -1) $('page').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }); else if (away($('line-title'))) reveal($('line')) }) // now that the hand is off, the page may move to the picture and to what is told
+  scrub.addEventListener('pointerup', (e) => { if (finger && near(e)) hold_(e); finger = null; if (!scrub.held) return; scrub.held = false; if (!opened || !watching) return; if ($('film').getBoundingClientRect().top < -1) $('page').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }); else if (away($('line-title'))) reveal($('line')); $('tracks').style.marginTop = '' }) // now that the hand is off, the page may move to the picture and to what is told
   scrub.addEventListener('pointercancel', () => { finger = null; scrub.held = false })
   scrub.addEventListener('keydown', (e) => { const to = { ArrowLeft: now.t - 0.5, ArrowDown: now.t - 0.5, ArrowRight: now.t + 0.5, ArrowUp: now.t + 0.5, PageDown: now.t - 5, PageUp: now.t + 5, Home: 0, End: state.seconds }[e.key]; if (to === undefined) return; e.preventDefault(); free(); act.seek(to) })
   new ResizeObserver(() => { paint(); drawSegs(); drawGaps(); time(now.t, now.playing) }).observe($('slide')); forced.addEventListener('change', () => { hue = null; paint(true); drawStrips(line(), scene, true); ribbon() })
   { const widths = new Map(), o = new ResizeObserver((all) => { let other = false; for (const { target: t } of all) { const w = t.clientWidth; if (widths.get(t) !== w) { widths.set(t, w); other = true } } measure(); if (other) { size(); drawStrips(line(), scene) } ribbon() }); for (const id of ['page', 'line', 'event', 'film', 'ribbon', 'ribbon-2', 'strips']) o.observe($(id)) } // the large words fit their column again
-  broad.addEventListener('change', () => { drawAround(); drawLine() }); new IntersectionObserver(([e]) => { below = e.isIntersecting; if (below) time(now.t, now.playing) }).observe($('tracks'))
+  for (const q of [broad, roomy]) q.addEventListener('change', () => { drawAround(); drawLine() }); new IntersectionObserver(([e]) => { below = e.isIntersecting; if (below) time(now.t, now.playing) }).observe($('tracks'))
   document.fonts?.ready.then(() => { size(); drawStrips(line(), scene, true); measure(); ribbon() }); slow.addEventListener('change', () => { stir = 0; ribbon() })
 
   /* What sticks to an edge covers what is under it. The page keeps that much room free when it scrolls to the focus. */
-  const strips = [$('alarm'), $('bay'), $('job')], covered = () => { const [a, b, c] = strips.map((e) => (e.hidden || !sticks(e) ? 0 : e.offsetHeight)); for (const [k, v] of [['--alarm', a], ['--over', a + b], ['--under', c]]) document.documentElement.style.setProperty(k, `${v}px`) }
+  const strips = [$('alarm'), $('bay'), $('job')], covered = () => { const [a, b, c] = strips.map((e) => (e.hidden || !sticks(e) ? 0 : e.offsetHeight)), main = document.querySelector('.page .solid:not([hidden], #sound-on, #choose)'), d = main?.offsetHeight && sticks(main) ? main.offsetHeight + 24 : 0; for (const [k, v] of [['--alarm', a], ['--over', a + b], ['--under', c], ['--foot', d]]) document.documentElement.style.setProperty(k, `${v}px`) }
   { const o = new ResizeObserver(covered); for (const e of strips) o.observe(e) }
 
   let over = 0
@@ -614,17 +711,22 @@ export function createView(studio, act) {
     video, draw, time, say,
     /** The first screen, or the work. `led`: someone asked for it, so the focus comes along. Says whether that is a change. */
     show(name, led = false) {
-      if (name === seen) return false; const was = seen; seen = name; document.body.dataset.view = name; if (name === 'first') { act.pause(); watching = false } else { draw(state); say(owed); owed = '' } if (was === null) return true
+      if (name === seen) return false; const was = seen; seen = name; document.body.dataset.view = name; if (name === 'first') { act.pause(); watching = false; $('own').disabled = false } else { if (state.source === 'example' && state.phase === 'editing' && act.isHarder()) watching = true; draw(state); say(owed); owed = '' } if (was === null) return true
       scrollTo({ top: 0, behavior: 'instant' }); if (led || gone(document.activeElement)) (name === 'first' ? $('see') : $('line').hidden || state.source === 'own' ? $('own') : heading()).focus({ preventScroll: true }); return true
     },
     /** The place in the film to stand on. */
     openOn: () => (line() ? rest() : 0),
-    /** Someone just came to the example. Once they chose to have it with or without the voice, what is wrong with its first sentence plays once and stops. */
-    arrive() { if (seen === 'work' && state.phase === 'editing' && state.source === 'example' && act.sound() && !now.playing) playPart() },
-    ready() { loading = false; draw(state) },
+    /** Someone just came to the example. Once they chose to have it with or without the voice, what is wrong with its first sentence plays once and stops; the second film plays as a whole. */
+    arrive() {
+      if (seen !== 'work' || state.phase !== 'editing' || state.source !== 'example' || !act.sound() || now.playing) return
+      if (watching && document.activeElement === $('lead')) $('line-title').focus({ preventScroll: true }); if (watching) { resume = false; playWhole() } else playPart()
+    },
+    ready() { if (loading) { loading = false; draw(state) } },
+    /** A recorded film is on its way. Said only when it takes a moment. */
+    opening(yes) { clearTimeout(coming); const was = opening; opening = false; if (yes) { local = null; coming = setTimeout(() => { opening = true; say(words.OPENING); drawAround() }, 400) } if (yes || was) drawAround() },
     /** `own`: the visitor's own key pays for it. */
     notice(kind, own = false) {
-      const n = words.NOTICE; put($('notice-title'), n.title); $('notice-list').replaceChildren(...[...n[kind], n.both[0], `${n.both[1]} ${own ? n.ownKey : n.shared}`].map((t) => make('li', '', t))); put($('notice-words'), kind === 'film' ? n.tick : n.tickExample); $('notice-eula').href = n.eula; $('notice-privacy').href = n.privacy; $('notice-tick').checked = false; put($('notice-miss'), '')
+      const n = words.NOTICE; put($('notice-title'), n.title); $('notice-list').replaceChildren(...[...(kind === 'example' ? n.example(state.lines.length) : n[kind]), n.both[0], `${n.both[1]} ${own ? n.ownKey : n.shared}`].map((t) => make('li', '', t))); put($('notice-words'), kind === 'film' ? n.tick : n.tickExample); $('notice-eula').href = n.eula; $('notice-privacy').href = n.privacy; $('notice-tick').checked = false; put($('notice-miss'), '')
       return ask($('notice'), 'notice-yes', 'notice-no', () => { const yes = $('notice-tick').checked; if (!yes) { put($('notice-miss'), 'Tick the box first. No video and no text has been sent.'); $('notice-tick').focus() } return yes })
     },
     /** Asks for the visitor's own key. `take` tries it and keeps it; what was typed is wiped from the field as soon as the window closes, and closing it always means no. */

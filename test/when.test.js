@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { whenSaid, soundsOf, regroup, sayingAt } from '../web/check/when.js'
 import { compare } from '../web/check/heard.js'
-import { sayingIn, startOf } from '../web/app/saying.js'
+import { sayingIn } from '../web/app/saying.js'
 
 const RATE = 16000
 /** A sound made of plain stretches: [seconds, loudness, hiss?]. */
@@ -48,7 +48,7 @@ for (const name of ['pencil', 'wifi']) test(`${name}: every recorded voice has a
 
 test('the row on the screen: from the recording, from the sound itself, and after the pauses grew', () => {
   const samples = made([0.1, 0], [0.5, 0.5], [0.4, 0], [0.5, 0.5], [0.1, 0]), buffer = { getChannelData: () => samples, sampleRate: RATE }, line = (parts, take) => ({ placed: { voice: { parts } }, take: { buffer, ...take } })
-  const live = line([{ at: 5, from: 0.05, to: 1.55 }], { recorded: 'nah nah', live: null }); assert.deepEqual(sayingIn(live, 'nah nah', 5.3), { on: 0, past: 0 }); assert.equal(sayingIn(live, 'nah nah', 5.75).on, -1); assert.deepEqual(sayingIn(live, 'nah nah', 6.2), { on: 1, past: 1 }); near(startOf(live, 'nah nah', 1), 5.95)
-  const taped = line([{ at: 5, from: 0.05, to: 0.8 }, { at: 7, from: 0.8, to: 1.55 }], { recorded: 'nah nah', times: { recorded: [[0.1, 0.6], [1, 1.5]] } }); assert.equal(sayingIn(taped, 'nah nah', 6.5).on, -1); near(startOf(taped, 'nah nah', 1), 7.2); assert.equal(sayingIn(taped, 'nah nah', 7.3).on, 1)
+  const live = line([{ at: 5, from: 0.05, to: 1.55 }], { recorded: 'nah nah', live: null }); assert.deepEqual(sayingIn(live, 'nah nah', 5.3), { on: 0, past: 0 }); assert.equal(sayingIn(live, 'nah nah', 5.75).on, -1); assert.deepEqual(sayingIn(live, 'nah nah', 6.2), { on: 1, past: 1 })
+  const taped = line([{ at: 5, from: 0.05, to: 0.8 }, { at: 7, from: 0.8, to: 1.55 }], { recorded: 'nah nah', times: { recorded: [[0.1, 0.6], [1, 1.5]] } }); assert.equal(sayingIn(taped, 'nah nah', 6.5).on, -1); assert.equal(sayingIn(taped, 'nah nah', 7.3).on, 1)
   assert.equal(sayingIn({ placed: null }, 'x', 1), null); assert.equal(sayingIn(live, '', 1), null)
 })

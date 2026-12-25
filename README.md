@@ -11,13 +11,14 @@ Readover is for Deaf and hard of hearing people who film in American Sign Langua
 
 ## Check it in one minute
 
-The first three rows need no key, no account and no video of your own: a finished film is waiting. The last two run live and need your own Sign-Speak API key.
+The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two run live and need your own Sign-Speak API key. Every step can be taken with or without sound: each word lights up as the voice says it.
 
 | What we say | What you press | What you see |
 |---|---|---|
-| The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, then **How it was checked** under the two rows | You approved "People". The voice said "Gibel". The other check wrote "Gi". |
-| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 4.2 seconds" becomes 2.7 seconds. |
-| A new voice takes over only when neither check wrote a different word. | Reload the page, then **Try again** | "Now the voice says “People”." The small difference that is left is named too. |
+| The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, or **Watch without sound** | You approved "People". One check wrote "Gibel", the other "Gi". **Try again**, and the voice says "People". |
+| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 3.9 seconds" goes away: the voice now takes its breaths where the phrases end, and lasts as long as the signing. |
+| It holds for a whole film. | **See the whole video**, then **Spread the voice everywhere** | 1 of 4 sentences came out wrong, now none does. 9.8 seconds without a voice, now no long silence. |
+| Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none. |
 | The same checks run live. *Needs your key.* | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
 | It works on your video. *Needs your key.* | **Use my own video**, up to 2 minutes of ASL | Your sentences are found in the page. Sign-Speak drafts the English after you agree. |
 
@@ -29,20 +30,21 @@ Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a com
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each sentence.
 3. **Choose captions only, or add an English voice.** Both are finished results.
 4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". The page shows one finding at a time; **How it was checked** opens what each check wrote.
-5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Play just that part, make the pauses between the words longer (**Spread the voice**), or leave it.
+5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Leave it, or **spread the voice**: Readover finds where one phrase ends and the next begins, and lets the voice breathe there, so it stays with the signing longer. No word is cut or slowed down.
 6. **Try again** has the same voice say the sentence again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
-7. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
+7. **Every word lights up as it is said**, and none does while the voice is silent. So the page shows with the eye what the sound does. The times come from the sound itself: the API gives none for single words.
+8. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
 It says "No difference found", never "correct". Every step works from the keyboard, and no step needs sound.
 
 ## Where Sign-Speak is used
 
-| Step | API | Model |
-|---|---|---|
-| Signing to an English draft | `/v1/files`, `/v1/sign/translations` | `iris.5.gaze` |
-| Approved sentence to voice | `/v1/audio/speech` | `tts.1` |
-| First check of the voice | `/v1/audio/transcriptions` | `asr.1` |
-| Second check, live over WebRTC | `/v1/realtime/client_secrets`, `/v1/realtime/calls` | `asr.1` |
+| Step | API | Model | In the code |
+|---|---|---|---|
+| Signing to an English draft | `/v1/files`, `/v1/sign/translations` | `iris.5.gaze` | [upload](server/signspeak.js#L44), [translation](server/read.js#L25) |
+| Approved sentence to voice | `/v1/audio/speech` | `tts.1` | [voice](server/voice.js#L19) |
+| First check of the voice | `/v1/audio/transcriptions` | `asr.1` | [transcription](server/voice.js#L32) |
+| Second check, live over WebRTC | `/v1/realtime/client_secrets`, `/v1/realtime/calls` | `asr.1` | [session](server/session.js#L15), [call from the browser](web/check/listen.js#L62) |
 
 IRIS 5 reads each sentence from its own short clip, so its English stays tied to that stretch of signing. The timing check builds on that: your browser finds where you are moving and compares it with where the voice sounds. The two checks are never told what the text should have been.
 
@@ -76,11 +78,12 @@ SIGN_SPEAK_API_KEY=your-key
 
 A site that is set up with a key of its own shares it with its visitors. It then has limits for each visitor and a fair share of the credit for each day; to keep them, it holds the visitor's IP address and a counter in memory.
 
-Eight more scripts open a real browser: the page itself, a visitor's own key, the first screen and the example, one finding at a time, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection, a slow one), and one that cuts a clip and puts a voice into it. They need Chrome's path:
+Nine more scripts open a real browser: the page itself, a visitor's own key, the whole way from the first press to the end of the second film with its words lighting up in time, the first screen and the example, one finding at a time, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection, a slow one), and one that cuts a clip and puts a voice into it. They need Chrome's path:
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
 CHROME="/path/to/chrome" node test/e2e/key.mjs
+CHROME="/path/to/chrome" node test/e2e/flow.mjs
 CHROME="/path/to/chrome" node test/e2e/scene.mjs
 CHROME="/path/to/chrome" node test/e2e/back.mjs
 CHROME="/path/to/chrome" node test/e2e/visit.mjs
@@ -93,7 +96,7 @@ CHROME="/path/to/chrome" node test/e2e/film.mjs web/example/pencil.mp4
 
 | Folder | What it does |
 |---|---|
-| `web/check/` | Comparing words ("illegal" is never taken for "legal"), finding quiet parts, splitting sentences, writing captions |
+| `web/check/` | Comparing words ("illegal" is never taken for "legal"), finding quiet parts, where a voice can breathe, when each word is heard, splitting sentences, writing captions |
 | `web/media/` | Opening, cutting and voicing video in the browser |
 | `web/app/` | The page |
 | `server/`, `api/` | The routes between the page and Sign-Speak: whose key a request runs on, and the limits |
@@ -106,6 +109,7 @@ In 2025, a team of nine Deaf and hard of hearing people and one hearing colleagu
 ## Credits
 
 - Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's. The voice and both checks in the example were recorded with the Sign-Speak API on 23 December 2026; the live check of the last line was recorded with commit `73e5635`.
+- Second example film: three more clips from the same dataset, under the same licence. Changed: joined, cropped, trimmed at rest, turned from HDR into ordinary colours. Its sentences are from Wikinews. Voice and checks were recorded on 25 December 2026. We chose this text because names like "802.11n" are hard for a voice; `web/example/CREDITS.txt` says how often we voiced it.
 - Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`. Changed: one word at a time, to see that the change is marked.
 - Signing, speech and transcription: [Sign-Speak](https://www.sign-speak.com/). Readover is an independent entry to the IRIS 5 Hackathon, not a Sign-Speak product.
 - Video files in the browser: [Mediabunny](https://mediabunny.dev/) (MPL-2.0), unchanged, in `web/vendor/`.

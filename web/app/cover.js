@@ -7,16 +7,18 @@ const $ = (id) => document.getElementById(id), FILM = 'example/pencil.mp4', FROM
 const round = (t) => FROM + ((((t - FROM) % LONG) + LONG) % LONG)
 
 export function createCover() {
-  const films = [$('cover-film'), $('cover-film-2')], hold = $('hold'), lines = band([$('cover-left'), $('cover-right')]), said = $('cover-said'), slow = matchMedia('(prefers-reduced-motion: reduce)'), forced = matchMedia('(forced-colors: active)'), small = matchMedia('(max-width: 68rem), (max-height: 33rem)')
-  let on = false, held = slow.matches, stop = null, tape = null, env = null, heard = null, hue = null, inside = true, front = 0, written = ''
+  const films = [$('cover-film'), $('cover-film-2')], hold = $('hold'), lines = band([$('cover-left'), $('cover-right')]), said = $('cover-said'), mine = $('cover-mine'), slow = matchMedia('(prefers-reduced-motion: reduce)'), forced = matchMedia('(forced-colors: active)'), small = matchMedia('(max-width: 68rem), (max-height: 33rem)')
+  let on = false, held = slow.matches, stop = null, tape = null, env = null, heard = null, hue = null, inside = true, front = 0, written = '', odd = -9 // `odd`: when the wrong word was last heard
 
   /** The words of the second row, one element each, so that they can come one after the other. */
   const spans = []; for (const n of [...said.childNodes]) { if (n.nodeType !== 3) { spans.push(n); continue } n.replaceWith(...n.data.split(/(\s+)/).filter(Boolean).map((t) => { if (!t.trim()) return t; const w = document.createElement('i'); w.textContent = t; spans.push(w); return w })) }
   /** The row never empties: what is still to be said stands there quietly. */
   function write(t) {
-    const now = held || !heard ? { on: -1, past: spans.length } : heard(t), key = `${now.on} ${now.past}`; if (key === written) return; written = key
+    const rest = held || !heard, now = rest ? { on: -1, past: spans.length } : heard(t); if (!rest && spans[now.on]?.matches('mark')) odd = t
+    const hit = !rest && t >= odd && t - odd < 1, silent = !rest && now.past > 0 && now.on < 0 && t >= heard.end, key = `${now.on} ${now.past} ${hit} ${silent}`; if (key === written) return; written = key
     spans.forEach((w, i) => { w.classList.toggle('later', i >= now.past && i !== now.on); w.classList.toggle('saying', i === now.on) })
-    if (heard) $('cover').classList.toggle('silent', !held && now.past > 0 && now.on < 0 && t >= heard.end) // the voice has stopped, and the signing goes on
+    for (const e of [mine, spans.find((w) => w.matches('mark'))]) e.classList.toggle('hit', hit) // the approved word and the one that came instead, together
+    $('cover').classList.toggle('silent', silent) // the voice has stopped, and the signing goes on
   }
 
   function draw(t = films[front].currentTime || FROM) {

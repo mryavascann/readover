@@ -18,8 +18,3 @@ export function sayingIn(line, text, t) {
   const parts = line?.placed?.voice?.parts, take = line?.take; if (!parts?.length || !take?.buffer || !text?.trim()) return null
   const { times, pauses } = timed(take, text); return times.length ? sayingAt(t, { parts, times, pauses }) : null
 }
-/** The moment in the film at which word number `i` of `text` begins, also after the pauses were made longer. */
-export function startOf(line, text, i) {
-  const parts = line?.placed?.voice?.parts, take = line?.take; if (!parts?.length || !take?.buffer) return null
-  const at = timed(take, text).times[i]?.start; if (at === undefined) return null; const p = parts.find((x) => at < x.to) ?? parts.at(-1); return p.at + Math.max(0, at - p.from)
-}

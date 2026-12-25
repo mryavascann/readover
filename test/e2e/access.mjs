@@ -17,13 +17,15 @@ const ring = (p) => p.eval(`(() => {
   let e = document.activeElement; const n = e.id || e.className; while (getComputedStyle(e).outlineStyle === 'none' && e.parentElement) e = e.parentElement; const s = getComputedStyle(e); let back = parseFloat(s.outlineOffset) < 0 ? e : e.parentElement; while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement
   const a = light(rgb(s.outlineColor)), b = light(rgb(back ? getComputedStyle(back).backgroundColor : 'white')); return [n, Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10]
 })()`)
+/** The approved word and the one the check wrote stand in front of the others, while the film plays. */
+const lit = (mine, said) => `!document.querySelector('#video').paused && ((a) => a[0] === '${mine}' && a[1] === '${said}')(['.mine', '.said'].map((row) => document.querySelector('#moment li.here ' + row + ' .hit')?.innerText.trim()))`
 const agree = async (p) => { await p.wait(200); await p.eval(`document.querySelector('#notice-tick').click()`); await press(p, /^Agree and send/) }
 
 const { lines } = JSON.parse(await readFile(new URL('../../web/example/pencil.json', import.meta.url))), f = await fakes({ drafts: lines.map((l) => l.text) }), p = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
 try {
   await p.go(`${p.site}#example`); await p.until(`/Gibel/.test(document.body.innerText)`)
-  await check('while an odd word is spoken, the words under the film say so', async () => {
-    await p.eval(`document.querySelector('#video').pause()`); await p.eval(`document.querySelector('#scrub').focus()`); await p.key('Home'); await p.key('ArrowRight', 32); await p.wait(300); await p.click('button', /^Play the whole video/); await p.until(`/came out as “Gibel”/.test(document.querySelector('#now-text').innerText)`, 15); await p.click('button', /^Pause$/).catch(() => {})
+  await check('while an odd word is spoken, both rows under the film show it, marked and in front', async () => {
+    await p.eval(`document.querySelector('#scrub').focus()`); await p.key('Home'); await p.key('ArrowRight', 32); await p.wait(300); await p.click('button', /^Play without sound/); await p.until(lit('People', 'Gibel'), 15); await p.click('button', /^Pause$/).catch(() => {})
   })
   await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60)
   await check('reading: the focus goes to the running work, the start is said at once, and the focus ends on the open line', async () => {
@@ -98,7 +100,7 @@ try {
 } finally { await t.close() }
 
 const j = await fakes({ two: false }), u = await drive({ handlers: j.handlers, inject: j.inject })
-try { await check('an odd word that only one check could write is said under the film as well', async () => { await u.go(`${u.site}#example`); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run this example live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^Sentence 3 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /This voice was not fully checked\.[\s\S]*The check wrote “Gi” for “People”[\s\S]*The one check wrote/); await u.eval(`document.querySelector('#scrub').focus()`); await u.key('Home'); await u.key('ArrowRight', 32); await u.click('button', /^Play the whole video/); await u.until(`/“Gi” for “People”/.test(document.querySelector('#now').innerText)`, 15) }) } finally { await u.close() }
+try { await check('an odd word that only one check could write is shown under the film as well', async () => { await u.go(`${u.site}#example`); await u.until(`/Gibel/.test(document.body.innerText)`); await press(u, /^Run this example live/); await agree(u); await u.wait(500); await u.until(idle, 60); await u.click('button', /^Sentence 3 .+/); assert.match(await u.eval(`document.querySelector('#line').innerText`), /This voice was not fully checked\.[\s\S]*The check wrote “Gi” for “People”[\s\S]*The one check wrote/); await u.eval(`document.querySelector('#scrub').focus()`); await u.key('Home'); await u.key('ArrowRight', 32); await u.click('button', /^Play without sound/); await u.until(lit('People', 'Gi'), 15) }) } finally { await u.close() }
 
 const w = await drive({ handlers: f.handlers })
 try {

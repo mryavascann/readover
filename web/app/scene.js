@@ -6,7 +6,7 @@ import * as words from './words.js'
 import { changes } from '../check/heard.js'
 import { findings, keyOf } from '../check/findings.js'
 
-const { SCENE, NEXT } = words, long = (q) => q.end - q.start
+const { SCENE, NEXT, WAY } = words, long = (q) => q.end - q.start
 /** The longest stretch of a sentence in which the signing goes on without the voice. */
 export const longest = (l) => (l?.placed?.quiet ?? []).reduce((a, q) => (!a || long(q) > long(a) ? q : a), null)
 export const idOf = (key) => key.slice(0, key.lastIndexOf(':')), kindOf = (key) => key.slice(key.lastIndexOf(':') + 1)
@@ -18,8 +18,8 @@ function sortOf({ verdict, result: r }, text) {
   if (r.empty && r.empty === r.checks) return 'silent'
   const d = changes(r, text)[0]; return !d?.text ? 'added' : d.instead || d.second ? 'different' : 'lost'
 }
-/** Marks with nothing but a space between them, as one. */
-const joined = (marks, text) => marks.reduce((out, m) => { const last = out.at(-1); if (last && !text.slice(last.end, m.start).trim()) last.end = m.end; else out.push({ start: m.start, end: m.end }); return out }, [])
+/** Marks with nothing but a space between them, or nothing but a sign like the hyphen of a code, as one. */
+const joined = (marks, text) => marks.reduce((out, m) => { const last = out.at(-1), gap = last && text.slice(last.end, m.start); if (last && (!gap.trim() || !/[\p{L}\p{N}\s]/u.test(gap))) last.end = m.end; else out.push({ start: m.start, end: m.end }); return out }, [])
 const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 /** Where in the written voice a word is missing: between the two approved words that stand around it, and only when they are written next to each other there. */
 function gapIn(said, text, d) {
@@ -48,6 +48,10 @@ export function rowOf({ take, text, busy }) {
   const r = take?.result; if (!r?.checks) return null; if (busy !== 'checking') return rowsOf(take, text)
   return r.said ? { label: 'One check wrote', said: r.said, marks: [], gap: null, mine: [] } : null
 }
+/** The approved words that neither of two programs wrote. Null when it was not two that wrote something else. */
+const missed = ({ verdict, result: r }, text) => (verdict === 'different' && r.checks > 1 && !r.empty ? [...new Set(changes(r, text).map((d) => d.text).filter((w) => w && text.split(w).length === 2))] : null) // a word that stands there twice may have been written once
+/** One little word that one of two checks wrote another way, and nothing else. */
+const last = ({ checks, small: [d, ...more] }) => (checks > 1 && d && !more.length && d.check != null && d.text && d.instead ? d : null)
 /** What was wrong before is right now: the word that came back, or nothing. */
 function putRight(l) {
   if (!l.before?.result || l.before === l.take || !['none', 'small'].includes(l.take.verdict) || !['different', 'two-ways'].includes(l.before.verdict)) return null
@@ -55,30 +59,38 @@ function putRight(l) {
 }
 
 /**
- * @param {object} o `line`: the open sentence; `kind`: which finding of it, 'word' or 'quiet'; `lines`: all of them; `stops`: the order they are shown in, from `tour`; `was`: the quiet seconds before the pauses grew; `can`: is there a pause that can grow?
+ * @param {object} o `line`: the open sentence; `kind`: which finding of it, 'word' or 'quiet'; `lines`: all of them; `stops`: the order they are shown in, from `tour`; `was`: the quiet seconds before the pauses grew; `can`: is there a pause that can grow? `compared`: this voice was seen spread already
  * @returns `main`: the one button that is filled: again, spread or next. `next`: where that button leads, or null for the whole video. `prev`: the stop before this one, also when nothing is open there any more, or null on the first.
  */
-export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was = null, can = false }) {
+export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was = null, can = false, compared = false }) {
   const { take: t, text } = l, r = t.result, key = `${l.id}:${kind}`, at = stops.indexOf(key), open = findings(lines).map(keyOf), on = stops.slice(at + 1).find((k) => k !== key && open.includes(k)) ?? null
   const base = { kind, count: at < 0 ? '' : words.thing(at + 1, stops.length), place: words.sentence(lines.indexOf(l) + 1, lines.length), next: on && { key: on, label: `Next: ${NEXT[kind === 'quiet' && kindOf(on) === 'quiet' ? 'more' : nameOf(on, lines)]}` }, prev: at > 0 ? { key: stops[at - 1], label: words.backTo(at, stops.length) } : null }
   if (kind === 'quiet') {
     const q = longest(l), s = q && long(q), wide = Boolean(l.wide) && was != null
-    return { ...base, state: wide ? 'spread' : q ? 'open' : 'clear', title: wide ? SCENE.spread : q ? SCENE.quiet : SCENE.calm, text: q && !can ? SCENE.tight : '', quiet: q, gap: q || wide ? words.noVoice(s, wide ? was : null) : '', main: q && can && !wide ? 'spread' : 'next' }
+    return { ...base, state: wide ? 'spread' : q ? 'open' : 'clear', title: wide ? SCENE.spread : q ? SCENE.quiet : SCENE.calm, text: q && !can ? SCENE.tight : '', quiet: q, gap: q || wide ? words.noVoice(s, wide ? was : null) : '', main: q && can && !wide && !compared ? 'spread' : 'next' }
   }
   const rows = rowsOf(t, text), sort = sortOf(t, text), differs = words.differs(r, text, '', true), done = (state, title, more = '', main = 'next') => ({ ...base, ...rows, state, sort, title, text: more, main })
   if (l.kept) return done('kept', SCENE.kept)
-  if (t.verdict === 'none' || t.verdict === 'small') { const now = putRight(l), more = t.verdict === 'none' ? SCENE.all : now ? words.differs(r, text) : `${differs} ${l.noneBetter ? words.noneBetter('small') : words.VERDICT.small.long}`; return now ? done('fixed', now, more) : done(t.verdict === 'none' ? 'clear' : 'small', SCENE[t.verdict], more) }
+  if (t.verdict === 'none' || t.verdict === 'small') { const now = putRight(l), more = t.verdict === 'none' ? SCENE.all : now ? (last(r) ? words.smallLeft(last(r)) : words.differs(r, text)) : `${differs} ${l.noneBetter ? words.noneBetter('small') : words.VERDICT.small.long}`; return now ? done('fixed', now, more) : done(t.verdict === 'none' ? 'clear' : 'small', SCENE[t.verdict], more) }
   // Only one reading stands on the screen here. And once no try was better, nothing asks for another one: that button is gone.
-  const more = [sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : blank(r) ? 'The other check wrote nothing.' : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
+  const lost = missed(t, text), more = [lost ? words.neither(lost.slice(0, 3)) : '', sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : blank(r) ? 'The other check wrote nothing.' : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
   return done('open', SCENE[sort], more, l.noneBetter ? 'next' : 'again')
 }
 /**
  * The last step: the film as a whole, as it first came and as it stands now.
- * @param {object} o `tally`: from the studio; `retry`, `room`: how many sentences can still be tried again, or have a silence the voice can be spread into; `harder`: is there another example to show; `unclear`: a sentence was not fully checked
+ * @param {object} o `tally`: from the studio; `retry`, `room`: how many sentences can still be tried again, or have a silence the voice can be spread into; `harder`: is there another example to show
  * @returns `main`: the one button that is filled: again, spread, harder, own (a film of one's own) or finish (the downloads)
  */
-export function wholeOf({ tally: { sentences, wrong, quiet }, retry, room, harder = false, source = 'example', unclear = false }) {
-  return { title: !sentences || (unclear && !wrong[0]) ? words.MOMENT.title : words.cameOut(wrong, sentences), text: words.silence(quiet), main: retry ? 'again' : room ? 'spread' : harder ? 'harder' : source === 'own' ? 'finish' : 'own' }
+export function wholeOf({ tally: { sentences, wrong, unclear = 0, quiet }, retry, room, harder = false, source = 'example' }) {
+  return { title: !sentences ? words.MOMENT.title : words.cameOut(wrong, sentences, unclear), text: words.silence(quiet), main: retry ? 'again' : room ? 'spread' : harder ? 'harder' : source === 'own' ? 'finish' : 'own' }
+}
+/**
+ * The way through the example. A step with nothing to show is left out. `key`: the finding that is open, or null for the whole video.
+ * @returns {{label:string,key:string|null,on:boolean}[]}
+ */
+export function stepsOf(stops, key) {
+  const first = (kind) => stops.find((k) => kindOf(k) === kind), on = key !== null && stops.includes(key) && kindOf(key)
+  return [...['word', 'quiet'].filter(first).map((kind) => ({ label: WAY[kind], key: first(kind), on: on === kind })), { label: WAY.whole, key: null, on: key === null }]
 }
 /** What a finding is called on the button that leads to it. */
 function nameOf(key, lines) { const l = lines.find((k) => String(k.id) === idOf(key)); return kindOf(key) === 'quiet' || !l?.take ? 'quiet' : sortOf(l.take, l.text) }

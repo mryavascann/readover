@@ -1,5 +1,3 @@
-import { changes } from './heard.js'
-
 /** What there is to look at in a voiced film, one thing at a time: a word that came out differently, or a stretch where the signing goes on without the voice. */
 const WORD = ['different', 'two-ways', 'one-check', 'unchecked'], long = (q) => q.end - q.start
 const ofLine = (l) => {
@@ -22,11 +20,4 @@ export function tour(before, lines) {
 /** Where one stop stands: its number, whether it is still open, and what comes after it. */
 export function step(stops, key, lines) {
   const i = stops.indexOf(key); return i < 0 ? null : { n: i + 1, of: stops.length, open: findings(lines).some((f) => keyOf(f) === key), next: stops[i + 1] ?? null }
-}
-/** The stretches of approved words that came out differently in one take. Words that stand next to each other are one stretch, whatever each check wrote for them. */
-export function places(take) {
-  if (!['different', 'two-ways'].includes(take?.verdict)) return []
-  const { result: r, approved } = take, out = []
-  for (const d of changes({ different: take.verdict === 'different' ? r.different : r.split }, approved).sort((a, b) => (a.start ?? 0) - (b.start ?? 0))) { const last = out.at(-1); if (last && d.text && last.text && !/[\p{L}\d]/u.test(approved.slice(last.end, d.start)) && !/\s/.test(approved.slice(last.end, d.start))) Object.assign(last, { end: Math.max(last.end, d.end), text: approved.slice(last.start, Math.max(last.end, d.end)) }); else out.push({ start: d.start, end: d.end, text: d.text ?? '' }) }
-  return out
 }

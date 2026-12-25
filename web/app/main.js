@@ -42,6 +42,8 @@ const view = createView(studio, {
   voice: async (id, name) => { if ((!id && unapproved()) || (await keyed() && await consent('voice'))) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
   live: async (name) => { if (unapproved()) return studio.voiceAll(); if (await keyed() && await consent()) { player.pause(); await studio.runLive(name) } },
   again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || (await keyed() && await consent('voice'))) await studio.again(id) },
+  /** Every sentence that came out wrong, in one press. Only a new voice needs a key and an agreement; the recorded tries do not. */
+  againAll: async () => { if (!studio.state.lines.some((l) => l.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept && !l.noneBetter && !l.again) || (await keyed() && await consent('voice'))) await studio.againAll() },
   key: () => enterKey(),
   get: download,
   play: (from, to) => player.play(from, to), pause: () => player.pause(), seek: go,
@@ -51,7 +53,8 @@ player = createPlayer(view.video, studio, view.time); player.setVoice(false) // 
 
 function chooseSound(on) {
   choice = on ? 'on' : 'off'; player.setVoice(on)
-  if (on) player.wake().then((heard) => { if (!heard && choice === 'on') { choice = 'stuck'; view.draw(studio.state) } else if (heard && choice === 'stuck') { choice = 'on'; view.draw(studio.state) } }) // asked for in the press itself: some browsers allow it only there
+  const heard = () => { if (choice === 'stuck') { choice = 'on'; view.draw(studio.state) } }
+  if (on) player.wake(heard).then((yes) => { if (yes) heard(); else if (choice === 'on') { choice = 'stuck'; view.draw(studio.state) } }) // asked for in the press itself: some browsers allow it only there
 }
 for (const [id, on] of [['see', true], ['see-quiet', false]]) document.getElementById(id)?.addEventListener('click', (e) => { if (!(e.ctrlKey || e.metaKey || e.shiftKey)) chooseSound(on) }) // then the link leads to the example
 
@@ -81,11 +84,12 @@ const enterKey = () => view.key({ holds: holdsKey, take: takeKey, forget: forget
 addEventListener('pagehide', () => { forgetKey(); view.keyless() }) // a browser may keep the page, and bring it back as it was
 const unapproved = () => studio.state.lines.some((l) => l.text.trim() && !l.approved) // the studio then says what is missing, and nothing is asked or cleared
 const working = () => studio.state.edits > 0
-let turn = 0 // the last film someone asked for wins, also when an earlier one finishes loading later
+let turn = 0 // the last place someone asked for wins, also when a film that was asked for earlier finishes loading later
+const next = () => { view.opening(false); return ++turn }
 async function openOwn(file) {
   if (studio.state.busy) return view.fail('working')
   if (working() && !(await view.leaving())) return
-  const mine = ++turn; player.pause(); await studio.openFile(file); if (mine === turn) { place(); settle() } // a file that cannot be used leaves what was open
+  const mine = next(); view.ready(); player.pause(); await studio.openFile(file); if (mine === turn) { place(); settle() } // a file that cannot be used leaves what was open
 }
 
 let decoder
@@ -93,18 +97,24 @@ async function sound(name) {
   const bytes = new Uint8Array(await (await get(FOLDER + name)).arrayBuffer()); decoder ??= new OfflineAudioContext(1, 48000, 48000)
   return { bytes, buffer: await decoder.decodeAudioData(bytes.slice().buffer), taped: true }
 }
-/** Says whether that recorded film is open now. `asked`: by its button, so it is also what is shown. */
-async function openExample(asked = false, which = WORK) {
+/** The recorded films with all their sounds. Each is fetched once, however often it is asked for, unless that failed. */
+const fetched = {}
+const bring = (which) => (fetched[which] ??= (async () => {
+  const example = await (await get(FOLDER + FILMS[which])).json(), names = new Set(example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio))
+  return { example, sounds: Object.fromEntries(await Promise.all([...names].map(async (n) => [n, await sound(n)]))) }
+})().catch((e) => { delete fetched[which]; throw e }))
+/** Says whether that recorded film is open now. `asked`: by its button, so it is also what is shown. `quiet`: nobody is waiting for it. */
+async function openExample(asked = false, which = WORK, quiet = false) {
   if (studio.state.busy) { view.fail('working'); return false }
   if (working() && !(await view.leaving())) return false
-  const mine = ++turn, { edits } = studio.state; player.pause()
+  const mine = next(), { edits } = studio.state; player.pause(); if (!quiet) view.opening(true)
   try {
-    const example = await (await get(FOLDER + FILMS[which])).json(), src = FOLDER + example.film, names = example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio); let file = null
-    const sounds = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await sound(n)]))); if (mine === turn && studio.state.busy) { view.fail('working'); return false } // work was started meanwhile
-    if (mine !== turn || (studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return false // someone may have kept typing meanwhile
+    const { example, sounds } = await bring(which), src = FOLDER + example.film; let file = null; if (mine !== turn) return false
+    if (studio.state.busy) { view.fail('working'); return false } // work was started meanwhile
+    if ((studio.state.edits !== edits && !(await view.leaving())) || mine !== turn) return false // someone may have kept typing meanwhile
     taped = which; await studio.openExample(example, { sound: async (n) => sounds[n], blob: { src, load: () => (file ??= get(src).then((r) => r.blob()).catch((e) => { file = null; throw e })) } })
     if (location.hash === OWN) address(which); else if (asked) enter(which); place(); settle(); view.arrive(); return true
-  } catch (e) { if (mine === turn) view.fail(e.code ?? 'network'); return false }
+  } catch (e) { if (mine === turn && !quiet) view.fail(e.code ?? 'network'); return false } finally { if (mine === turn) { view.opening(false); view.ready() } }
 }
 
 function save(blob, name) {
@@ -122,19 +132,24 @@ async function download(kind) {
 }
 
 addEventListener('beforeunload', (e) => { if (working()) e.preventDefault() })
+/** The first screen comes at once, and no film that is still on its way takes anyone away from it. It shows the first film, which is opened again behind it when another one was. */
+function front() { next(); place(true); if (taped !== WORK && !studio.state.busy && !working()) openExample(false, WORK, true) }
 /** Back, forward, and the links between the two views. An own film is only left through the question that protects it. */
 history.scrollRestoration = 'manual' // the views go to the top themselves; whoever stays with their film stays where they were
 addEventListener('hashchange', async () => {
   const { hash } = location, which = hash === HARD ? HARD : WORK; if (!['', OWN, ...Object.keys(FILMS)].includes(hash)) return
   view.close() // a question belongs to the view it was asked in
-  if (!own()) { if (hash === OWN) address(''); if (which !== taped && !(await openExample(false, which))) address(taped ?? ''); return place(true) }
+  if (!own()) {
+    if (!(hash in FILMS)) { address(''); return front() }
+    if (which === taped) next(); else if (!(await openExample(false, which)) && location.hash === hash) address(taped ?? '')
+    return place(true)
+  }
   if (hash === OWN) return; address(OWN); if (await openExample(false, which) && !hash) { address(''); place(true) }
 })
 document.getElementById('home').addEventListener('click', async (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return // a new tab or window
-  e.preventDefault(); if ((own() || taped !== WORK) && !(await openExample())) return; enter(''); place(true)
+  e.preventDefault(); if (own() && !(await openExample())) return; enter(''); front()
 })
 if (location.hash === OWN) address('') // the film was only in the page that is gone
 place()
-await openExample(false, location.hash === HARD ? HARD : WORK)
-view.ready()
+await openExample(false, location.hash === HARD ? HARD : WORK, !(location.hash in FILMS))

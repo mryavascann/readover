@@ -13,8 +13,8 @@ export function createPlayer(video, studio, onTime = () => {}) {
   }
   /** Opens the sound card before the film moves: opened after, the first word was lost. It is asked for in the press itself, because some browsers allow sound only then. One that never answers does not hold the film back, and is waited for only once. */
   const card = async () => { audio ??= new AudioContext(); await audio.resume() }
-  /** To be called in the press that asks for sound, before anything is waited for. Says whether the browser really lets it be heard. */
-  const wake = async () => { const opened = card().then(() => audio.state === 'running', () => false); return Promise.race([opened, new Promise((ok) => setTimeout(ok, 700, false))]) }
+  /** To be called in the press that asks for sound, before anything is waited for. Says whether the browser really lets it be heard. `late`: called when it opens after that was answered with no. */
+  const wake = async (late) => { const opened = card().then(() => audio.state === 'running', () => false), soon = await Promise.race([opened, new Promise((ok) => setTimeout(ok, 700, false))]); if (!soon) opened.then((yes) => { if (yes) late?.() }); return soon }
   let mute = false
   const open = async () => { const opened = card().catch(() => {}); if (!mute) mute = (await Promise.race([opened, new Promise((ok) => setTimeout(ok, 500, 'late'))])) === 'late' }
   /** Stops the sound, and any sound that is still getting ready. */

@@ -5,7 +5,7 @@ const json = (d, status = 200) => new Response(JSON.stringify(d), { status, head
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** @param {{ readSeconds?: number, drafts?: string[], fail?: (kind:string, n:number, text?:string) => string|undefined, two?: boolean }} o `fail` returns a code to refuse with; `two: false` = the second check cannot connect */
-export async function fakes({ readSeconds = 0.2, drafts, fail = () => {}, two = true } = {}) {
+export async function fakes({ readSeconds = 0.2, drafts, fail = () => {}, two = true, mishear = {} } = {}) { // `mishear`: what both checks write for the first voice of a sentence, by its words
   const example = JSON.parse(await readFile(here('pencil.json'))), takes = example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]), used = new Map(), seen = [], live = {}; let sent = 0
   const sounds = new Map(await Promise.all(takes.map(async (t) => [t.audio, await readFile(here(t.audio))])))
   let reads = 0
@@ -15,7 +15,7 @@ export async function fakes({ readSeconds = 0.2, drafts, fail = () => {}, two = 
       read: async (r) => { const n = reads++; seen.push({ kind: 'read', agreed: r.headers.get('x-agreed') }); const bytes = (await r.arrayBuffer()).byteLength; seen.at(-1).bytes = bytes; await wait(readSeconds * 1000 * (1 + (n % 3) * 0.35)); const code = fail('read', n); return code ? json({ code }, 422) : json({ lines: [{ start: 0, end: 1, text: (drafts ?? example.lines.map((l) => l.draft))[n % (drafts ?? example.lines).length] }] }) },
       voice: async (r) => {
         const { text, voice } = await r.json(), n = used.get(text) ?? 0; used.set(text, n + 1); seen.push({ kind: 'voice', agreed: r.headers.get('x-agreed'), text, voice }); await wait(250); const code = fail('voice', n, text); if (code) return json({ code }, 503)
-        const own = takes.filter((t) => t.say === text), t = own[Math.min(n, own.length - 1)] ?? { audio: 'line-1.mp3', recorded: text, live: text }; const bytes = Buffer.concat([sounds.get(t.audio), Buffer.alloc(++sent)]); live[bytes.length] = t.live; return json({ audio: bytes.toString('base64'), heard: t.recorded }) // a few empty bytes at the end tell the page's stand-in which voice it is playing
+        const own = takes.filter((t) => t.say === text), t = own[Math.min(n, own.length - 1)] ?? { audio: 'line-1.mp3', recorded: text, live: text }; const bytes = Buffer.concat([sounds.get(t.audio), Buffer.alloc(++sent)]); const odd = n ? undefined : mishear[text]; live[bytes.length] = odd ?? t.live; return json({ audio: bytes.toString('base64'), heard: odd ?? t.recorded }) // a few empty bytes at the end tell the page's stand-in which voice it is playing
       },
       handler: async (r) => { seen.push({ kind: 'session', agreed: r.headers.get('x-agreed') }); return two ? json({ secret: 'fake', iceServers: [] }) : json({ code: 'busy' }, 503) },
       extra: { '/_live': async (req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(live)) } },

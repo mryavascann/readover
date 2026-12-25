@@ -6,9 +6,9 @@ export const NAME = 'Readover'
 /** The first screen: whose film it is, what the page does with it, and one place where the voice went wrong. */
 export const COVER = {
   title: ['Your signing gets', 'an English voice.', 'Read what the voice said.'],
-  about: 'For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it, and you check it by eye.',
+  about: 'For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it. You check by eye what it said, and where it went quiet.',
   rest: 'now write messages', was: 'People', came: 'Gibel',
-  see: 'See it catch a wrong word', own: 'Use my own video', film: 'Example film', voice: 'The English voice',
+  see: 'See it catch a wrong word', loud: 'with sound', quiet: 'Watch without sound', own: 'Use my own video', film: 'Example film', voice: 'The English voice', stopped: 'The voice stopped. The signing goes on.',
 }
 /** What the example is. The film is older; the voice and its checks were made on that day. */
 export const exampleLabel = (when) => `Example film. Voice checked ${when}.`
@@ -27,15 +27,28 @@ export const SPREAD_MORE = 'Longer pauses. The words keep their speed.'
 export const SCENE = {
   different: 'The voice said a different word.', lost: 'The voice left out a word.', added: 'The voice added a word.', silent: 'Neither check wrote a word.',
   ways: 'The two checks disagree.', part: 'This voice was not fully checked.', small: 'There is a small difference.', none: 'No difference found.', calm: 'No long quiet part now.', all: 'Both checks wrote every important word you approved.',
-  quiet: 'The voice stopped. The signing went on.', kept: 'You kept this voice.', tight: 'This voice has no pause to make longer.', spread: 'The voice now has longer pauses.', gone: 'The extra word is gone.',
+  quiet: 'The voice stopped. The signing went on.', kept: 'You kept this voice.', tight: 'These words run together, so there is no place for a longer pause.', spread: 'The voice now has longer pauses.', gone: 'The extra word is gone.',
 }
+/** Whoever comes here for the first time does not know who wrote the second row. `missed`: the approved words that neither of the two wrote. */
+export const neither = (missed) => `Two speech-to-text programs wrote down what they heard.${missed.length ? ` Neither wrote ${missed.length > 1 ? `${missed.slice(0, -1).map(quote).join(', ')} or ` : ''}${quote(missed.at(-1))}.` : ''}`
+/** One word of one check is all that is left. */
+export const smallLeft = (d) => `One small thing is left: one of the two programs wrote ${quote(d.instead)}, not ${quote(d.text)}.`
 export const nowSays = (word) => `Now the voice says “${word}”.`
 /** How long nothing is said, and how long it was before the pauses grew. */
 export const noVoice = (s, before = null) => (s == null ? `No long quiet part now, ${before.toFixed(1)} seconds before` : `No voice for ${s.toFixed(1)} seconds${before == null ? '' : `, ${before.toFixed(1)} before`}`)
+/** While a recorded film is still on its way. */
+export const OPENING = 'Opening the film.'
 /** The whole film in one line: how many sentences came out wrong, and how many still do. `wrong`: [as it first came, now]. */
-export const cameOut = ([was, now], of) => `${!was ? `No different word found in ${of === 1 ? 'the sentence' : `${of} sentences`}.` : of === 1 ? 'The sentence came out wrong.' : was === of ? `All ${of} sentences came out wrong.` : `${was} of ${of} sentences came out wrong.`}${now >= was ? '' : ` Now ${!now ? 'none does' : now === 1 ? '1 does' : `${now} do`}.`}`
+export const cameOut = ([was, now], of, unclear = 0) => {
+  const some = (n) => (of === 1 ? 'The sentence' : n === of ? `All ${of} sentences` : `${n} of ${of} sentences`), are = unclear === 1 ? 'is' : 'are', vague = `${unclear} ${are} unclear`
+  if (!was) return unclear ? `${some(unclear)} ${are} unclear.` : `No different word found in ${of === 1 ? 'the sentence' : `${of} sentences`}.`
+  const first = `${some(was)} came out wrong`; if (now >= was) return unclear ? `${first}, and ${vague}.` : `${first}.`
+  return `${first}. Now ${!now ? (unclear ? (of === 1 ? 'it is unclear' : vague) : 'none does') : `${now} ${now === 1 ? 'does' : 'do'}${unclear ? `, and ${vague}` : ''}`}.`
+}
 /** How long nothing is said while the signing goes on, in all: [as it first came, now]. */
 export const silence = ([was, now]) => (!was && !now ? '' : !now ? `The voice has no long silence now. It was ${was.toFixed(1)} seconds.` : `No voice for ${now.toFixed(1)} seconds while the signing goes on.${now < was ? ` It was ${was.toFixed(1)}.` : ''}`)
+/** The same while it is counted, and short enough for a button. */
+export const counted = (s) => (s ? `No voice: ${s.toFixed(1)} s` : 'No long silence')
 export const sentence = (n, of) => `Sentence ${n}${of ? ` of ${of}` : ''}`
 export const thing = (n, of) => (of === 1 ? '1 thing to look at' : `${n} of ${of} things to look at`)
 /** From the second thing on: the way back to the one before it. */
@@ -43,12 +56,22 @@ export const backTo = (n, of) => `Back to ${thing(n, of)}`
 /** The button that leads on says where to. */
 export const NEXT = { quiet: 'where the voice stopped', more: 'where it stopped again', different: 'a different word', lost: 'a word that was left out', added: 'an added word', silent: 'a voice no check could read', ways: 'the checks disagree', part: 'a voice not fully checked' }
 export const WHOLE = 'See the whole video'
+/** The way through the example: a few short names, always in sight. */
+export const WAY = { name: 'Steps', word: 'The wrong word', quiet: 'Where it stopped', whole: 'The whole video' }
+/** The voice of one sentence, before and after it was spread. */
+export const WAYS = { came: 'As it came', wide: 'Spread' }
+/** The one thing to press in the whole video. `n`: how many sentences can be tried again. */
+export const lead = (what, n = 0) => ({ again: n === 1 ? 'Try it again' : `Try all ${n} again`, spread: 'Spread the voice everywhere', harder: 'Next: a film with more wrong words', own: COVER.own, finish: 'Go to the downloads' })[what]
+/** Why the second film is so much worse than the first. */
+export const HARDER = 'We chose this text because names like 802.11n are hard for a voice.'
 /** The large words over a draft, in a film of one's own. */
 export const ASK = 'Is this what you signed?'
 /** While all of it plays: the caption, and one line about the voice at that moment. `back`: the way to the sentence that was open. */
 export const MOMENT = { title: 'The whole video', speaks: 'The voice speaks here.', quiet: 'No voice here. The signing goes on.', none: 'No voice here.', unchecked: 'This voice was not checked.', wordless: 'Captions show here once there is English.', back: (n) => `Back to sentence ${n}` }
-/** Under the film. Nobody has to hear it, so it starts without sound. */
-export const PLAY = { word: 'Play this sentence', quiet: 'Play this part', pause: 'Pause', whole: 'Play the whole video', loud: 'Play with sound', on: 'Sound: on' }
+/** Under the film. */
+export const PLAY = { word: 'Play this sentence', pause: 'Pause', whole: 'Play the whole video' }
+/** With or without: two ways of the same size. `ask`: before one was chosen. The page says the same in both. */
+export const SOUND = { name: 'Sound', ask: ['Play with sound', 'Play without sound'], is: ['With sound', 'Without sound'], stuck: 'This browser is not playing the sound. Every word it says is on the screen.', retry: 'Try the sound again' }
 
 /** Your own film: what is left to do, one short line for every step. */
 export const STEPS = ['Step 1 of 4: mark the sentences', 'Step 2 of 4: approve the English', 'Step 3 of 4: add a voice, or take the captions', 'Step 4 of 4: check the voice, then download']
@@ -121,7 +144,7 @@ export const NOTICE = {
   title: 'Before anything is sent',
   film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. Each piece is deleted there after reading.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
   voice: ['The English you approved goes to Sign-Speak to be voiced and checked.', 'Your video is not sent for this. It stays in this page.'],
-  example: ['The four approved English lines go to Sign-Speak to be voiced and checked.', 'The example film goes there in short pieces, to be read again. Your own video is not part of this.'],
+  example: (n) => [`The ${['', 'one', 'two', 'three', 'four'][n] ?? n} approved English lines go to Sign-Speak to be voiced and checked.`, 'The example film goes there in short pieces, to be read again. Your own video is not part of this.'],
   both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone.'],
   shared: 'To limit use, the site keeps your IP address and a counter in memory.', // belongs to the last sentence of `both`
   ownKey: 'This runs on your Sign-Speak key and uses its credit. Only after a wrong key does the site keep your IP address and a counter in memory.',

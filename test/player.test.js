@@ -65,3 +65,8 @@ test('an earlier stretch chosen while a later one plays: the picture that was st
   await r.player.play(20.6, 24.8); r.video.currentTime = 22; show(22); await r.player.play(4, 6.9); assert.equal(r.video.currentTime, 4); show(22.03); assert.equal(r.video.paused, false, 'a picture of the old place')
   r.video.currentTime = 6.88; show(6.9); assert.equal(r.video.paused, true, 'and it still ends at its own end')
 })
+test('a sound card that opens late says so, once it can be heard', async () => {
+  const r = rig(); let go, late = 0; const Card = globalThis.AudioContext; globalThis.AudioContext = class extends Card { state = 'suspended'; async resume() { await new Promise((ok) => (go = ok)); this.state = 'running' } }
+  assert.equal(await r.player.wake(() => late++), false); assert.equal(late, 0); go(); await tick(); assert.equal(late, 1)
+  const s = rig(); globalThis.AudioContext = class extends Card { state = 'running' }; assert.equal(await s.player.wake(() => late++), true); await tick(); assert.equal(late, 1, 'nothing more to say when it opened at once')
+})
