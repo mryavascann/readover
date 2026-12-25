@@ -13,6 +13,8 @@ export function createPlayer(video, studio, onTime = () => {}) {
   }
   /** Opens the sound card before the film moves: opened after, the first word was lost. It is asked for in the press itself, because some browsers allow sound only then. One that never answers does not hold the film back, and is waited for only once. */
   const card = async () => { audio ??= new AudioContext(); await audio.resume() }
+  /** To be called in the press that asks for sound, before anything is waited for. Says whether the browser really lets it be heard. */
+  const wake = async () => { const opened = card().then(() => audio.state === 'running', () => false); return Promise.race([opened, new Promise((ok) => setTimeout(ok, 700, false))]) }
   let mute = false
   const open = async () => { const opened = card().catch(() => {}); if (!mute) mute = (await Promise.race([opened, new Promise((ok) => setTimeout(ok, 500, 'late'))])) === 'late' }
   /** Stops the sound, and any sound that is still getting ready. */
@@ -33,6 +35,7 @@ export function createPlayer(video, studio, onTime = () => {}) {
   let laid = signature(studio.state)
   studio.subscribe((s) => { const now = signature(s); if (now === laid) return; laid = now; if (!video.paused) sing(); else silence() }) // what is heard is always what the page shows
   return {
+    wake,
     /** Plays from the current place, or just one stretch. */
     async play(from, to = null) { const mine = ++asked, opened = voiceOn && spoken() ? open() : null; if (voiceOn) await voice().catch(() => null); await opened; if (mine !== asked) return; if (from !== undefined) video.currentTime = from; stopAt = to; return video.play().catch(() => {}) },
     pause() { asked++; stopAt = null; video.pause() },

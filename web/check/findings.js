@@ -13,10 +13,11 @@ export function findings(lines) {
   return [...all.filter(words), ...all.filter((f) => !words(f))].flat()
 }
 export const keyOf = (f) => `${f.id}:${f.kind}`
-/** The stops in the order they were first shown. One that was put right stays, so "2 of 4" does not turn into "1 of 3" under someone's hand. */
+/** What a visitor is led to, in order: every word that came out differently, and one silence, the longest: the others are the same thing again, and are seen and put right in the whole video. One that was put right stays, so "2 of 4" does not turn into "1 of 3" under someone's hand. */
 export function tour(before, lines) {
-  const now = findings(lines).map(keyOf), there = new Set(lines.filter((l) => l.take).map((l) => String(l.id)))
-  const kept = before.filter((k) => there.has(k.slice(0, k.lastIndexOf(':')))); return [...kept, ...now.filter((k) => !kept.includes(k))]
+  const all = findings(lines), silent = (k) => k.endsWith(':quiet'), top = all.filter((f) => f.kind === 'quiet').reduce((a, f) => (!a || long(f.quiet) > long(a.quiet) ? f : a), null), there = new Set(lines.filter((l) => l.take).map((l) => String(l.id)))
+  const kept = before.filter((k) => there.has(k.slice(0, k.lastIndexOf(':'))))
+  return [...kept, ...all.filter((f) => f.kind === 'word' || (f === top && !kept.some(silent))).map(keyOf).filter((k) => !kept.includes(k))]
 }
 /** Where one stop stands: its number, whether it is still open, and what comes after it. */
 export function step(stops, key, lines) {

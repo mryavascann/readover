@@ -302,3 +302,7 @@ test('a key that is refused is not sent again for every sentence: the work ends 
   let busy = 0; const b = await drafted({ moves, seconds: moves.length / 10, read: async () => { if (busy++ < 2) throw code('busy'); return [{ text: 'One.' }] } }); assert.equal(b.s.lines.filter((l) => l.read === 'failed').length, 2, 'a passing trouble still lets the others through')
   const v = await drafted({ moves, seconds: moves.length / 10, read: async () => [{ text: 'One.' }], no: { code: 'bad_key' } }); v.studio.approveAll(); await v.studio.voiceAll(); assert.ok(v.calls.spoken.length <= 3, `voiced ${v.calls.spoken.length} times`); assert.equal(v.s.problem, 'bad_key')
 })
+test('all the wrong sentences are tried again as one job, which one press stops', async () => {
+  let n = 0; const r = rig({ says: { 'He invented a pencil.': ['He invented a stencil.', 'He invented a stencil.'], 'Writing has changed.': ['Riding has changed.', 'Riding has changed.'] } }); await r.studio.openFile({ name: 'my.mp4', size: 1000 }); r.studio.agree(); await r.studio.read(); r.studio.approveAll(); await r.studio.voiceAll(); assert.equal(r.studio.retry(), 2)
+  const busy = []; const off = r.studio.subscribe((s) => { const l = s.lines.find((k) => k.busy === 'trying'); if (l && busy.at(-1) !== l.id) busy.push(l.id); if (busy.length === 1 && !n++) r.studio.stop() }); await r.studio.againAll(); off(); assert.equal(busy.length, 1, 'the second one was not begun'); assert.equal(r.s.busy, null)
+})

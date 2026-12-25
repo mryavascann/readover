@@ -95,7 +95,7 @@ export function createView(studio, act) {
   const quiets = () => state.lines.flatMap((l) => (l.placed?.quiet ?? []).map((q) => ({ ...q, id: l.id })))
   const openNow = () => findings(state.lines).map(keyOf)
   /** The finding a sentence is opened with: the first one that is still open, or the first it had. */
-  const kindFor = (id) => { const mine = stops.filter((k) => idOf(k) === String(id)), now = openNow(); return kindOf(mine.find((k) => now.includes(k)) ?? mine[0] ?? `${id}:word`) }
+  const kindFor = (id) => { const mine = stops.filter((k) => idOf(k) === String(id)), now = openNow(); return kindOf(mine.find((k) => now.includes(k)) ?? mine[0] ?? now.find((k) => idOf(k) === String(id)) ?? `${id}:word`) }
   /** What the button under the film plays: the sentence, or only the stretch without a voice. */
   const target = () => { const l = line(), q = kind === 'quiet' ? longest(l) : null; return l ? [q?.start ?? l.start, q?.end ?? l.end] : [0, undefined] }
   const marking = () => state.phase === 'marking' || (state.source === 'own' && state.phase === 'editing' && !state.busy && $('marks').open)
@@ -545,7 +545,7 @@ export function createView(studio, act) {
   for (const id of ['to-example', 'over']) on(id, () => act.example()); on('play', () => { if (!twice('play')) whole ? hold() : playWhole() })
   const hold = () => { resume = whole; act.pause() }, start = () => (watching || $('line').hidden ? playWhole() : playPart()); on('line-play', () => { if (performance.now() - (pressed.get('moved') ?? -1e6) < 600) return; now.playing && (part || watching) ? hold() : start() }); // the focus has just come here from the button that started it
   video.addEventListener('click', () => (now.playing ? hold() : start())); video.addEventListener('ended', () => { resume = false })
-  on('voice-on', () => { const loud = !act.voiceOn(); act.setVoice(loud); if (loud && !whole) start(); drawAround(); time(now.t, now.playing) }) // the press that turns the sound on also plays it: there is nothing else to press
+  on('voice-on', () => { const loud = !act.voiceOn(); act.choose(loud); if (loud && !whole) start(); drawAround(); time(now.t, now.playing) }) // the press that turns the sound on also plays it: there is nothing else to press
   on('alarm-close', () => { const back = seen === 'first' ? $('see') : $('line').hidden ? $('own') : $('line'), far = !sticks($('alarm')); hush(); back.focus({ preventScroll: true }); if (far) reveal(back) })
   on('stop', () => { stopping = true; studio.stop(); drawAround() }); on('read-all', () => act.read()); on('write', () => studio.write()); on('read-rest', () => act.read()); on('reread', () => act.read(open)); on('live', () => act.live(chosen ?? undefined)); for (const id of ['key', 'key-here']) on(id, () => act.key())
   on('text', (e) => { const one = (t) => t.replace(/\s*\n+\s*/g, ' ').trimStart(), flat = one(e.target.value); if (flat !== e.target.value) { const at = one(e.target.value.slice(0, e.target.selectionStart)).length; e.target.value = flat; e.target.setSelectionRange(at, at) } studio.setText(open, flat) }, 'input')
@@ -619,8 +619,8 @@ export function createView(studio, act) {
     },
     /** The place in the film to stand on. */
     openOn: () => (line() ? rest() : 0),
-    /** Someone just came to the example: what is wrong with its first sentence plays once, without sound, and stops. */
-    arrive() { if (seen === 'work' && state.phase === 'editing' && state.source === 'example' && !slow.matches && !now.playing) { if (act.voiceOn()) { act.setVoice(false); drawAround() } playPart() } }, // what plays by itself is never heard
+    /** Someone just came to the example. Once they chose to have it with or without the voice, what is wrong with its first sentence plays once and stops. */
+    arrive() { if (seen === 'work' && state.phase === 'editing' && state.source === 'example' && act.sound() && !now.playing) playPart() },
     ready() { loading = false; draw(state) },
     /** `own`: the visitor's own key pays for it. */
     notice(kind, own = false) {

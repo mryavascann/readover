@@ -65,6 +65,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   }
   const ended = (signal, code) => signal.aborted || code === 'stopped' // what a broken-off request reports is not a problem
   const canSpread = (l) => Boolean(l?.take?.sound && piecesOf(l.take.sound, l.end - l.start, true).length > 1)
+  const roomy = (l) => Boolean(l.placed?.quiet.length && canSpread(l))
   const once = (send) => async (...a) => { if (refused) throw refused; try { return await send(...a) } catch (e) { if (FINAL.includes(e.code)) refused ??= e; throw e } }
   const tools = (signal) => ({ speak: once((t, v) => speak(t, v, signal)), listen: once((b) => listen(b, { signal })) }), readOne = once((clip, signal) => readClip(clip, signal))
 
@@ -107,6 +108,13 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
       }
       set(end); if (next && !state.problem) await next(signal)
     }, next ? 1 : null)
+  }
+
+  /** A line whose words came out differently, that nobody settled and that another try may still put right. */
+  const wrong = (l) => Boolean(l?.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept && !l.noneBetter && !l.busy)
+  async function tryOne(id, signal) {
+    const l = find(id); edit(id, { busy: 'trying', tried: [], noneBetter: false }); const tried = [], then = (change) => { if (find(id)?.take === l.take) edit(id, change) } // the words may have been changed meanwhile
+    try { const out = await tryAgain(l.take, { ...tools(signal), onTry: (t) => { if (!tried.includes(t)) tried.push(t); then({ tried: [...tried] }) } }); then(out.best ? { take: withSound(out.best), wide: false, before: l.take } : { noneBetter: !out.trouble && !out.failed && !signal.aborted }); if (out.failed && !out.best && !ended(signal, out.failed)) set({ problem: out.failed }); set({ ...(tried.length ? { ...worked(), live: true } : {}), trouble: ended(signal, out.trouble) ? null : out.trouble }) } finally { edit(id, { busy: null }) }
   }
 
   const studio = {
@@ -178,13 +186,22 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     async again(id) {
       const l = find(id); if (!l?.take || state.busy) return
       if (l.again) { const best = bestOf(l.again, l.take); return edit(id, { again: undefined, tried: l.again, ...(best ? { take: best, wide: false, before: l.take } : { noneBetter: true }) }) } // the recorded tries are used once; the next press is a real one
-      await job('trying', async (signal) => {
-        edit(id, { busy: 'trying', tried: [], noneBetter: false }); const tried = [], then = (change) => { if (find(id)?.take === l.take) edit(id, change) } // the words may have been changed meanwhile
-        try { const out = await tryAgain(l.take, { ...tools(signal), onTry: (t) => { if (!tried.includes(t)) tried.push(t); then({ tried: [...tried] }) } }); then(out.best ? { take: withSound(out.best), wide: false, before: l.take } : { noneBetter: !out.trouble && !out.failed && !signal.aborted }); if (out.failed && !out.best && !ended(signal, out.failed)) set({ problem: out.failed }); set({ ...(tried.length ? { ...worked(), live: true } : {}), trouble: ended(signal, out.trouble) ? null : out.trouble }) } finally { edit(id, { busy: null }) }
-      })
+      await job('trying', (signal) => tryOne(id, signal))
+    },
+    /** How many sentences still have a different word that another try may put right. */
+    retry: () => state.lines.filter(wrong).length,
+    /** Every one of those, one after the other, as one job that one press stops. */
+    async againAll() {
+      const ids = state.lines.filter(wrong).map((l) => l.id); if (!ids.length || state.busy) return
+      for (const id of ids) if (find(id).again) await studio.again(id)
+      const left = ids.filter((id) => wrong(find(id)) && !find(id).tried?.length); if (left.length) await job('trying', async (signal) => { for (const id of left) if (!signal.aborted && !state.problem) await tryOne(id, signal) })
     },
     keep(id, yes = true) { edit(id, { kept: yes }) },
     spread(id, yes) { edit(id, (l) => ({ wide: yes && canSpread(l) })) },
+    /** The same for every sentence with a silence in it, in one press. */
+    spreadAll(yes) { set({ lines: state.lines.map((l) => ({ ...l, wide: yes ? l.wide || roomy(l) : false })) }) },
+    /** How many sentences have a silence that the voice could still be spread into. */
+    room: () => state.lines.filter((l) => !l.wide && roomy(l)).length,
     /** Could this line's voice be spread, and would it shorten the quiet part? */
     canSpread: (id) => canSpread(find(id)),
 

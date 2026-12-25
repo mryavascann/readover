@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { sceneOf, longest, rowOf, wordAt } from '../web/app/scene.js'
+import { sceneOf, wholeOf, longest, rowOf, wordAt } from '../web/app/scene.js'
 import * as words from '../web/app/words.js'
 import { compare, verdict } from '../web/check/heard.js'
 import { tour } from '../web/check/findings.js'
@@ -15,12 +15,10 @@ const example = (more = {}) => [line(1, 'One.', ['One.', 'One.'], { quiet: [[4, 
 const at = (lines, id, kind, o = {}) => sceneOf({ line: lines.find((l) => l.id === id), kind, lines, stops: tour([], lines), can: true, ...o })
 const marked = (s) => s.marks.map((m) => s.said.slice(m.start, m.end)), mine = (s, text) => s.mine.map((m) => text.slice(m.start, m.end))
 
-test('the example has four things to look at, and every step says what comes next', () => {
+test('the example has two things to look at, the word and the silence of the same sentence, and then the whole video', () => {
   const lines = example(), seen = []; let key = '3:word'
   while (key) { const [id, kind] = key.split(':'), s = at(lines, Number(id), kind); seen.push([s.count, s.place, s.title, s.next?.label ?? null]); key = s.next?.key }
-  assert.deepEqual(seen, [
-    ['1 of 4 things to look at', 'Sentence 3 of 4', 'The voice said a different word.', 'Next: where the voice stopped'], ['2 of 4 things to look at', 'Sentence 3 of 4', 'The voice stopped. The signing went on.', 'Next: where it stopped again'],
-    ['3 of 4 things to look at', 'Sentence 1 of 4', 'The voice stopped. The signing went on.', 'Next: where it stopped again'], ['4 of 4 things to look at', 'Sentence 2 of 4', 'The voice stopped. The signing went on.', null]])
+  assert.deepEqual(seen, [['1 of 2 things to look at', 'Sentence 3 of 4', 'The voice said a different word.', 'Next: where the voice stopped'], ['2 of 2 things to look at', 'Sentence 3 of 4', 'The voice stopped. The signing went on.', null]])
 })
 test('a different word: both rows, the difference marked in each, and Try again is the thing to press', () => {
   const s = at(example(), 3, 'word'); assert.equal(s.label, 'The voice said'); assert.equal(s.said, 'Gibel now write messages on computer screens.'); assert.deepEqual(marked(s), ['Gibel']); assert.deepEqual(mine(s, PEOPLE), ['People']); assert.equal(s.main, 'again'); assert.equal(s.text, '')
@@ -41,7 +39,7 @@ test('one check, or none, is never shown as checked', () => {
 test('nothing that both checks wrote: that is said, not guessed', () => { const s = sceneOf({ line: line(1, A, ['', '']) }); assert.equal(s.title, 'Neither check wrote a word.'); assert.equal(s.said, '') })
 test('after Try again the word that came back is named, nothing is marked, and the way on is the thing to press', () => {
   const lines = example(), stops = tour([], lines), old = lines[2]; lines[2] = { ...old, take: take(PEOPLE, PEOPLE, PEOPLE), before: old.take }
-  const s = sceneOf({ line: lines[2], kind: 'word', lines, stops }); assert.equal(s.title, 'Now the voice says “People”.'); assert.deepEqual([s.marks, s.mine, s.main, s.count], [[], [], 'next', '1 of 4 things to look at']); assert.match(s.text, /Both checks wrote every important word/)
+  const s = sceneOf({ line: lines[2], kind: 'word', lines, stops }); assert.equal(s.title, 'Now the voice says “People”.'); assert.deepEqual([s.marks, s.mine, s.main, s.count], [[], [], 'next', '1 of 2 things to look at']); assert.match(s.text, /Both checks wrote every important word/)
   const gone = { ...line(1, A, [A, A]), before: take(A, 'We signed the purple lease on Monday.', 'We signed the purple lease on Monday.') }; assert.equal(sceneOf({ line: gone }).title, 'The extra word is gone.')
 })
 test('no try was better: the page says so, and does not offer the same press again', () => { const s = at(example({ noneBetter: true }), 3, 'word'); assert.match(s.text, /No new try passed both checks/); assert.equal(s.main, 'next'); assert.equal(s.title, 'The voice said a different word.') })
@@ -52,7 +50,7 @@ test('the quiet part has its length in words, and what became of it when the pau
   lines[2].placed.quiet = []; assert.equal(at(lines, 3, 'quiet', { was: 4.2 }).gap, 'No long quiet part now, 4.2 seconds before')
 })
 test('a sentence with nothing to look at is not counted, and never called right', () => { const s = at(example(), 4, 'word'); assert.equal(s.title, 'No difference found.'); assert.equal(s.count, ''); assert.equal(s.text, 'Both checks wrote every important word you approved.'); assert.equal(s.next.key, '3:word'); assert.equal(sceneOf({ line: line(1, A, ['We signed the least on Monday.', 'We signed the least on Monday.']), stops: ['1:word'] }).count, '1 thing to look at') })
-test('something that was put right already is not offered as the next stop', () => { const lines = example(), stops = tour([], lines); lines[2] = { ...lines[2], placed: { quiet: [] } }; assert.equal(at(lines, 3, 'word', { stops }).next.key, '1:quiet') })
+test('something that was put right already is not offered as the next stop', () => { const lines = example(), stops = tour([], lines); lines[2] = { ...lines[2], placed: { quiet: [] } }; assert.equal(at(lines, 3, 'word', { stops }).next, null) })
 test('the longest quiet part of a sentence', () => { assert.deepEqual(longest({ placed: { quiet: [{ start: 1, end: 3 }, { start: 4, end: 8 }] } }), { start: 4, end: 8 }); assert.equal(longest({ placed: null }), null) })
 
 test('while the second check runs, the row holds what the one check wrote, without a mark, and says so', () => {
@@ -80,7 +78,7 @@ test('no try was better: no text asks for a press that is not there', () => {
 })
 test('a quiet part that is gone is told as that, whatever the words of the sentence did', () => { const lines = example(), stops = tour([], lines); lines[2].placed.quiet = []; const s = at(lines, 3, 'quiet', { stops }); assert.equal(s.title, 'No long quiet part now.'); assert.equal(s.main, 'next') })
 test('from the second thing on there is a way back to the one before it, also when that one was kept or put right', () => {
-  const lines = example(), stops = tour([], lines); assert.equal(at(lines, 3, 'word').prev, null); assert.deepEqual(at(lines, 3, 'quiet').prev, { key: '3:word', label: 'Back to 1 of 4 things to look at' }); assert.equal(at(lines, 2, 'quiet').prev.key, '1:quiet'); assert.equal(at(lines, 4, 'word').prev, null, 'not one of the things to look at')
+  const lines = example(), stops = tour([], lines); assert.equal(at(lines, 3, 'word').prev, null); assert.deepEqual(at(lines, 3, 'quiet').prev, { key: '3:word', label: 'Back to 1 of 2 things to look at' }); assert.equal(at(lines, 2, 'quiet').prev, null, 'the other silences are reached from the whole video'); assert.equal(at(lines, 4, 'word').prev, null, 'not one of the things to look at')
   lines[2] = { ...lines[2], kept: true }; assert.equal(at(lines, 3, 'quiet', { stops }).prev.key, '3:word')
 })
 test('no caption of the recorded example goes by too fast, so its scene has no note about that', () => { const { lines } = JSON.parse(readFileSync(new URL('../web/example/pencil.json', import.meta.url), 'utf8')); assert.equal(hurried(lines.map((l, i) => ({ id: i + 1, ...l }))).size, 0) })
@@ -92,3 +90,14 @@ test('the first screen says the same in the page and in words.js, and its two ro
   const l = lines[2], r = compare(l.text, [l.take.recorded, l.take.live]); assert.ok(l.text.startsWith(`${c.was} ${c.rest}`)); assert.ok(r.said.startsWith(`${c.came} ${c.rest}`)); assert.equal(verdict(r), 'different')
 })
 test('no short form of sign language on the first screen, and no claim in the scene that a check cannot keep', () => { assert.doesNotMatch(JSON.stringify(words.COVER), /\bASL\b/); assert.doesNotMatch(JSON.stringify([words.SCENE, words.NEXT, words.PLAY, words.COVER]), /correct|accurate|verified|listen|hear\b/i) })
+
+test('the whole video: how many sentences came out wrong and how long nothing was said, as it came and as it is now, and one thing to press', () => {
+  const tally = (wrong, quiet, sentences = 4) => ({ sentences, wrong, places: wrong, quiet }), of = (o) => { const w = wholeOf({ source: 'example', ...o }); return [w.title, w.text, w.main] }
+  assert.deepEqual(of({ tally: tally([1, 1], [11.6, 11.6]), retry: 1, room: 3 }), ['1 of 4 sentences came out wrong.', 'No voice for 11.6 seconds while the signing goes on.', 'again'])
+  assert.deepEqual(of({ tally: tally([1, 0], [11.6, 8.2]), retry: 0, room: 2 }), ['1 of 4 sentences came out wrong. Now none does.', 'No voice for 8.2 seconds while the signing goes on. It was 11.6.', 'spread'])
+  assert.deepEqual(of({ tally: tally([1, 0], [11.6, 0]), retry: 0, room: 0, harder: true }), ['1 of 4 sentences came out wrong. Now none does.', 'The voice has no long silence now. It was 11.6 seconds.', 'harder'])
+  assert.deepEqual(of({ tally: tally([3, 3], [24, 24], 3), retry: 3, room: 3 }).slice(0, 1), ['All 3 sentences came out wrong.']); assert.equal(of({ tally: tally([3, 0], [24, 24], 3), retry: 0, room: 0 })[0], 'All 3 sentences came out wrong. Now none does.'); assert.equal(of({ tally: tally([3, 1], [24, 24], 3), retry: 0, room: 0 })[0], 'All 3 sentences came out wrong. Now 1 does.')
+  assert.equal(of({ tally: tally([1, 1], [0, 0], 1), retry: 1, room: 0 })[0], 'The sentence came out wrong.'); assert.deepEqual(of({ tally: tally([0, 0], [0, 0]), retry: 0, room: 0 }), ['No different word found in 4 sentences.', '', 'own'])
+  assert.equal(of({ tally: tally([0, 0], [0, 0]), retry: 0, room: 0, source: 'own' })[2], 'finish'); assert.equal(wholeOf({ source: 'own', tally: tally([0, 0], [0, 0], 0), retry: 0, room: 0 }).title, 'The whole video')
+  assert.equal(of({ tally: tally([0, 0], [0, 0]), retry: 0, room: 0, unclear: true })[0], 'The whole video', 'a sentence that was not fully checked is not counted as one without a difference')
+})

@@ -32,6 +32,10 @@ export const SCENE = {
 export const nowSays = (word) => `Now the voice says “${word}”.`
 /** How long nothing is said, and how long it was before the pauses grew. */
 export const noVoice = (s, before = null) => (s == null ? `No long quiet part now, ${before.toFixed(1)} seconds before` : `No voice for ${s.toFixed(1)} seconds${before == null ? '' : `, ${before.toFixed(1)} before`}`)
+/** The whole film in one line: how many sentences came out wrong, and how many still do. `wrong`: [as it first came, now]. */
+export const cameOut = ([was, now], of) => `${!was ? `No different word found in ${of === 1 ? 'the sentence' : `${of} sentences`}.` : of === 1 ? 'The sentence came out wrong.' : was === of ? `All ${of} sentences came out wrong.` : `${was} of ${of} sentences came out wrong.`}${now >= was ? '' : ` Now ${!now ? 'none does' : now === 1 ? '1 does' : `${now} do`}.`}`
+/** How long nothing is said while the signing goes on, in all: [as it first came, now]. */
+export const silence = ([was, now]) => (!was && !now ? '' : !now ? `The voice has no long silence now. It was ${was.toFixed(1)} seconds.` : `No voice for ${now.toFixed(1)} seconds while the signing goes on.${now < was ? ` It was ${was.toFixed(1)}.` : ''}`)
 export const sentence = (n, of) => `Sentence ${n}${of ? ` of ${of}` : ''}`
 export const thing = (n, of) => (of === 1 ? '1 thing to look at' : `${n} of ${of} things to look at`)
 /** From the second thing on: the way back to the one before it. */

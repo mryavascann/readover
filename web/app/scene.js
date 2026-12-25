@@ -72,5 +72,13 @@ export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was =
   const more = [sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : blank(r) ? 'The other check wrote nothing.' : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
   return done('open', SCENE[sort], more, l.noneBetter ? 'next' : 'again')
 }
+/**
+ * The last step: the film as a whole, as it first came and as it stands now.
+ * @param {object} o `tally`: from the studio; `retry`, `room`: how many sentences can still be tried again, or have a silence the voice can be spread into; `harder`: is there another example to show; `unclear`: a sentence was not fully checked
+ * @returns `main`: the one button that is filled: again, spread, harder, own (a film of one's own) or finish (the downloads)
+ */
+export function wholeOf({ tally: { sentences, wrong, quiet }, retry, room, harder = false, source = 'example', unclear = false }) {
+  return { title: !sentences || (unclear && !wrong[0]) ? words.MOMENT.title : words.cameOut(wrong, sentences), text: words.silence(quiet), main: retry ? 'again' : room ? 'spread' : harder ? 'harder' : source === 'own' ? 'finish' : 'own' }
+}
 /** What a finding is called on the button that leads to it. */
 function nameOf(key, lines) { const l = lines.find((k) => String(k.id) === idOf(key)); return kindOf(key) === 'quiet' || !l?.take ? 'quiet' : sortOf(l.take, l.text) }
