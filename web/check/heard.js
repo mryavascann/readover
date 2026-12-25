@@ -38,7 +38,7 @@ export function units(raw, facing = '') {
     const pattern = /\bw\/o?(?![\p{L}\d])|\bb\/c\b|\b(?:e\.g|i\.e)\b|\p{L}[\p{L}\p{M}]*(?:\.[A-Za-z](?=\.|\b))*(?:'\p{L}+)?|\d[\d.,]*|№_*|[°&=@≥≤±×÷≈]|[+]|(?<=(?:^|[^\p{L}])(?:AB|[A-DFO]|\p{Lu}{2,3}|Rh))[-−–](?=$|[\s.,;:!?)"])(?! (?:and|or) \p{L}+-)|[<>](?= ?[$€£]?\d)|#(?=\d)|~(?=[$€£]?\d)|§|(?<=\p{L})#|(?<=^|[\s("“'])[#*](?=$|[\s.,;:!?)"”'])(?! ?\d)|(?<=\d ?)#(?=$|[\s.,;:!?)"”'])(?! ?\d)|(?<=\d%?(?: {3})?)[-–](?=[$€£]?\d)|(?<=\d):(?=\d(?!\d))|(?<=[\p{L}\d])\.(?=\p{L}{2,})|(?![|~^<>+=])[\p{No}\p{Nl}\p{Sm}\p{Sc}]/gu; pattern.lastIndex = from
     for (let m = pattern.exec(text); m && m.index < to; m = pattern.exec(text)) {
       const start = m.index, end = start + m[0].length, name = !shouted && /^\p{Lu}/u.test(m[0]) && !/^(?:\p{Lu}{2,}s?|Deaf)$/u.test(m[0]) && /[^.!?:"“\s]["”)]?\s+["“(]?$|[^\s]-$|\b(?:Dr|Mr|Mrs|Ms|St|Mt|Prof|[A-Z])\.\s+$/.test(text.slice(0, start)) // a capital inside a sentence
-      const add = (k, more) => { const last = out.at(-1), also = short(m[0], k, text.slice(0, start), text.slice(end), last?.kind === 'number' && /^[\s-]*$/.test(text.slice(last.end, start)), last && /^degrees?$/.test(last.key)); out.push({ kind: 'word', text: raw.slice(start, end), key: k, name, sound: soundOf(k), start, end, ...(also && { also }), ...more }) }
+      const add = (k, more) => { const last = out.at(-1), also = short(m[0], k, text.slice(0, start), text.slice(end), last?.kind === 'number' && /^[\s-]*$/.test(text.slice(last.end, start)), last && /^degrees?$/.test(last.key)); out.push({ kind: 'word', text: raw.slice(start, end), key: k, name, sound: soundOf(k), start, end, ...(also && { also }), ...(k.length === 1 && /\d\.\d+$/.test(text.slice(0, start)) && { code: true }), ...more }) }
       if (start === raised) continue
       if (m[0] === '.') { if (there.has('dot') && !here.has('dot')) add('dot'); continue } // "deaf dot org"
       if (/^[#*]$/.test(m[0]) && !/\p{L}/u.test(text[start - 1] ?? '') && !/\d/.test(text[end] ?? '')) { // "Press # to continue"; a star that only opens a line of a list is not said
@@ -64,7 +64,7 @@ export function units(raw, facing = '') {
     }
   }
   const without = (t, some) => some.reduce((x, f) => x.slice(0, f.start) + ' '.repeat(f.end - f.start) + x.slice(f.end), t), place = (m) => ({ start: m.index, end: m.index + m[0].length })
-  const always = PAIRS.flatMap(([written, spoken, shown]) => (!(written === '9/11' && /\bsept?(?:ember)?\.? (?:the )?(?:11|eleven)/i.test(facing)) && [text, facing].some((t) => (shown ? shown.test(t) : t.includes(written))) ? [...text.matchAll(spoken)].map((m) => ({ ...place(m), value: written })) : [])), spelled = [...without(text, always).matchAll(SPELLED)].map((m) => { const digits = m[0].toLowerCase().split(/[ -]/).map(digit).join(''); return { ...place(m), value: Number(digits), digits, spelled: digits } }) // "nine one one", "eight zero two point one one", "eight oh two dot eleven"
+  const always = PAIRS.flatMap(([written, spoken, shown]) => (!(written === '9/11' && /\bsept?(?:ember)?\.? (?:the )?(?:11|eleven)/i.test(facing)) && [text, facing].some((t) => (shown ? shown.test(t) : t.includes(written))) ? [...text.matchAll(spoken)].map((m) => ({ ...place(m), value: written })) : [])), spelled = [...without(text, always).matchAll(SPELLED)].map((m) => { const digits = m[0].toLowerCase().split(/[ -]/).map(digit).join(''); return { ...place(m), value: Number(digits), digits, spelled: digits } }).filter((m) => /^\d*$|^\d{3}/.test(m.digits) || facing.includes(m.digits)) // "three one point five liter bottles" are three of them // "nine one one", "eight zero two point one one", "eight oh two dot eleven"
   const dated = datesIn(without(text, [...always, ...spelled]), raw, facing) // "12/5" and "December 5th"
   const plain = without(text, [...always, ...spelled, ...dated]), parts = fractions(plain), dates = new Map(slashes(plain).map((d) => [d.end, d.kind]))
   const found = [...always, ...spelled, ...dated, ...numbers(without(plain, parts), facing), ...parts.map((f) => ({ ...f, value: f.whole ? f.value : `${f.top}/${f.low}`, part: !f.whole && !f.share && f.top < f.low && f.value, day: !f.whole && /\//.test(f.text) && dates.get(f.end), told: /[a-z]/i.test(f.text) && !f.share }))].sort((a, b) => a.start - b.start)
@@ -128,8 +128,9 @@ const DIGIT = `(?:\\d|oh|zero|${DIGITS.join('|')})`, PAIRS = [['24/7', /\b(?:24[
 /** Live speech-to-text can break a number where a phrase ends: "14. 7 billion" is 14.7 billion. */
 export function mend(text, approved = '') {
   const asked = approved.toLowerCase(), unless = (to) => (m, ...g) => (asked.includes(m.toLowerCase()) ? m : to(...g)) // words that were approved just so are not broken
-  return text.replace(/\b(\d{1,3}(?:,\d{3})*)\. 0(?= [a-z])/g, unless((a) => a)).replace(/\b(\d{1,3})\. (\d{1,2})(?= (?:thousand|million|billion|trillion|percent|%|[kMG]Hz\b|[KMG]bps\b|[km]g\b|[kcm]m\b|mph\b|kph\b|degrees\b))/g, unless((a, b) => `${a}.${b}`))
+  return text.replace(/\b(\d{1,3}(?:,\d{3})*)\. 0(?= [a-z])/g, unless((a) => a)).replace(/\b(\d{1,3})\. (\d{1,2})(?= (?:thousand|million|billion|trillion|percent|%))/g, unless((a, b) => `${a}.${b}`)).replace(/\b(\d{1,3})\. (\d{1,2})(?= (?:[kMG]Hz|[KMG]bps|[km]g|[kcm]m|mph|kph|degrees)\b)/g, (m, a, b) => (asked.includes(`${a}.${b}`) ? `${a}.${b}` : m)) // "dose 2. 50 mg" is the end of a sentence
   .replace(/\b(\d{1,3})\. (\d{1,2}[a-z])\b/g, unless((a, b) => `${a}.${b}`)) // "802. 11n"
+  .replace(/\b(\d{1,3})\. (\d{1,2}) ([a-z])\b/g, (m, a, b, c) => (asked.includes(`${a}.${b}${c}`) ? `${a}.${b}${c}` : m)) // "802. 11 g", and only where a code like that was approved
   .replace(/\b(one|two|three|four|five|six|seven|eight|nine) 1(\d\d)(?= (?:years?|people|dollars|euros|pounds|percent|miles|kilomet\w+|met\w+|days|members|students)\b)/gi, unless((a, b) => `${DIGITS.indexOf(a.toLowerCase()) + 1}${b}`))
 }
 
@@ -199,7 +200,7 @@ function sameJoined(gap, some) {
   }
   return found
 }
-const matters = (u) => u.kind !== 'sign' && !u.scale && (u.kind === 'number' || NEGATIVE.test(u.key) || !SMALL.has(u.key))
+const matters = (u) => u.kind !== 'sign' && !u.scale && (u.kind === 'number' || u.code || NEGATIVE.test(u.key) || !SMALL.has(u.key)) // the "a" of 802.11a is no little word
 
 /**
  * @param {string} approved
@@ -281,9 +282,15 @@ function compareFlat(approved, readings) {
 /** Words that stand next to each other and changed into the same thing are one change, when it is the same check that wrote them so. */
 export function changes({ different }, text) {
   const out = []
-  for (const d of different) { const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && last.second === d.second && d.start >= last.end && !/[\p{L}\d]/u.test(text.slice(last.end, d.start))) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d }) }
+  for (const one of different) {
+    if (one.text && out.at(-1)?.end >= one.end && out.at(-1).start <= one.start) continue // its letter is named with the code already
+    const less = one.text && /^\p{L}$/u.test(one.text) ? text.slice(0, one.start).match(/\d+\.\d+$/)?.[0].length ?? 0 : 0, more = one.text ? rest(text, one) : 0, start = one.start - less, end = one.end + more, d = less || more ? { ...one, start, end, text: text.slice(start, end) } : one
+    const last = out.at(-1); if (last && d.text && last.text && last.check === d.check && last.instead === d.instead && last.second === d.second && d.start >= last.end && !/[\p{L}\d]/u.test(text.slice(last.end, d.start))) Object.assign(last, { end: d.end, text: text.slice(last.start, d.end) }); else out.push({ ...d })
+  }
   return out
 }
+/** What belongs to a code or a unit and is written against it: the "a" of "802.11a", the "/s" of "600Mbit/s". */
+const rest = (text, d) => (/\d\.\d+$/.test(d.text) ? text.slice(d.end).match(/^\p{L}(?![\p{L}\d])/u) : /\d\s?$/.test(text.slice(0, d.start)) ? text.slice(d.end).match(/^\/(?:s|h|min|sec)\b/) : null)?.[0].length ?? 0
 
 /** One word for the state of a line. "none" is only given when two separate checks both wrote every word that was approved. */
 export function verdict({ checks, empty, different, other, small }) {

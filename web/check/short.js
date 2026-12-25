@@ -13,6 +13,7 @@ const NAMES = new Set(list('hr pt min sec mo ch p pp rep est m x ext gal yr wk f
 const INCHES = /^(?:\.|\s*(?:$|[,;:!?)\]"”x×*/–-])|\s+(?:x|by|wide|long|tall|high|deep|thick|across|square|diagonal|or|and|per|of (?:rain|snow|water|space|fabric|foam)|from|above|below|away|apart|longer|shorter|taller|wider|higher|lower|deeper|thicker|screen|monitor|tv|tablet|laptop|display|pipe|pan)\b)/i, MOST = /^ (?:capacity|load|speed|height|weight|width|length|depth|number|size|score|dose|temp\w*|limit|amount|occupancy|of)\b/
 /** What the short form may stand for here. `number`: it follows a number, `degrees`: "75°". A name is not a month: "I met Jan". */
 export function short(raw, key, before, after, number, degrees) {
+  if (/\b802\.11$/.test(before)) return undefined // the letter of a network standard, 802.11g, is no gram
   if (MONTHS.has(key)) return /^\.|^\s?[-–]|^ \d/.test(after) || CALENDAR.test(before) || /^\p{Ll}/u.test(raw) ? ALSO[key] : undefined
   if (/^[fc]$/.test(key)) return number || degrees ? ALSO[key] : undefined
   if (/^[nsew]$/.test(key) && !(number && MEASURE[key] && !/^\.?\s+\p{Lu}/u.test(after))) return /^[NSEW]$/.test(raw) && /(?:\d|(?:^|[^\p{L}])\p{Ll}+)\s$/u.test(before) ? ALSO[key] : undefined

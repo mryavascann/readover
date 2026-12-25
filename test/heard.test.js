@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { compare, verdict } from '../web/check/heard.js'
+import { changes, compare, verdict } from '../web/check/heard.js'
 const words = (approved, ...readings) => compare(approved, readings).different.map((d) => d.text || `+${d.instead}`)
 
 test('the same words written another way are not marked', () => {
@@ -284,9 +284,40 @@ test('a code that was handed to the voice figure by figure is heard as that code
   assert.deepEqual(compare(three, ['This will allow it to be backwards compatible with eight hundred two point one one a, eight hundred two point one one g provided that the base station has dual radios.']).different.map((d) => d.text), ['802.11', 'b'])
 })
 
+test('the letter of a code is no unit: 802.11g is not weighed in grams', () => { // "eight hundred two point one one grams", heard on 25 December 2026
+  for (const heard of ['It works with 802.11 grams.', 'It works with eight hundred two point one one grams.']) assert.notEqual(compare('It works with 802.11g.', [heard, heard]).different.length, 0, heard)
+  assert.deepEqual(compare('It works with 802.11g.', ['It works with eight zero two point one one g.']).different, [])
+  for (const [mine, heard] of [['Add 5g of salt.', 'Add five grams of salt.'], ['Add 2.5g of salt.', 'Add two point five grams of salt.'], ['It weighs 312.11g.', 'It weighs three hundred twelve point one one grams.']]) assert.deepEqual(compare(mine, [heard]).different, [], mine)
+})
+
+test('of three codes, the two that the voice ran together are the ones named', () => { // both readings as the service wrote them on 25 December 2026
+  const three = 'This will allow it to be backwards compatible with 802.11a, 802.11b and 802.11g, provided that the base station has dual radios.'
+  const r = compare(three, ['This will allow it to be backwards compatible with eight hundred two one one one, eight hundred two point one one grams provided that the base station has dual radios.', 'This will allow it to be backwards compatible with 802-111, 802. 11 g, provided that the base station has dual radios.'])
+  assert.deepEqual(changes(r, three).map((d) => d.text), ['802.11a, 802.11b']) // side by side, and gone the same way: one change
+  assert.deepEqual(compare('It works with 802.11g.', ['It works with 802. 11 g.']).different, []); assert.notEqual(compare('It works with 802.11g.', ['It works with 802. 12 g.']).different.length, 0)
+})
+
+test('a code or a unit that came out wrong is named whole', () => {
+  const named = (text, ...heard) => changes(compare(text, heard), text).map((d) => [d.text, text.slice(d.start, d.end)]), both = (t) => [[t, t]]
+  assert.deepEqual(named('It works with 802.11a and more.', 'It works with eight hundred two one one and more.', 'It works with 802-11 and more.'), both('802.11a'))
+  assert.deepEqual(named('The 802.11n standard.', 'The 802-1700 standard.', 'The 802-1700 standard.'), both('802.11n'))
+  assert.deepEqual(named('A throughput of 600Mbit/s.', 'A throughput of six hundred megabits.', 'A throughput of 600 MB.'), both('Mbit/s'))
+  assert.deepEqual(named('Ask him/her today.', 'Ask them today.', 'Ask them today.').every(([t]) => !/^him\/her./.test(t)), true)
+})
+
 test('a number that the live check broke in front of its unit is that number', () => {
   const n = 'It operates on both the 2.4Ghz and 5.0Ghz frequencies.', read = 'It operates on both the two point four gigahertz and five gigahertz frequencies.'
   const r = compare(n, [read, 'It operates on both the 2. 4 GHz and 5 GHz frequencies.']); assert.deepEqual([r.different, r.split], [[], []])
   assert.equal(verdict(compare(n, [read, 'It operates on both the 2. 5 GHz and 5 GHz frequencies.'])), 'two-ways')
   assert.equal(compare('It is 3.2 km long.', ['It is 3. 2 km long.']).different.length, 0); assert.notEqual(compare('There are 3. 2 are here.', ['There are 3.2 are here.']).different.length, 0)
 })
+
+test('a count in front of a decimal number is not part of it', () => {
+  for (const [mine, heard] of [['Add three 1.5 liter bottles.', 'Add three one point five liter bottles.'], ['Buy two 2.4 GHz antennas.', 'Buy two two point four gigahertz antennas.'], ['Take one 2.5 mg pill.', 'Take one two point five milligrams pill.'], ['There are four 6.5 inch wheels.', 'There are four six point five inch wheels.']]) assert.equal(verdict(compare(mine, [heard, heard])), 'none', mine)
+  assert.equal(verdict(compare('It is 52.3 degrees.', ['It is five two point three degrees.', 'It is 52.3 degrees.'])), 'none'); assert.notEqual(verdict(compare('Add three 1.5 liter bottles.', ['Add three one point six liter bottles.', 'Add three 1.6 liter bottles.'])), 'none')
+})
+test('the end of a sentence is no decimal point, unless that number was approved', () => {
+  for (const [mine, live, read] of [['Take dose two. 50 mg is enough.', 'Take dose 2. 50 mg is enough.', 'Take dose two. Fifty milligrams is enough.'], ['I was seven. 12 km was far for me.', 'I was 7. 12 km was far for me.', 'I was seven. Twelve kilometers was far for me.'], ['She is five. 20 degrees is too cold for her.', 'She is 5. 20 degrees is too cold for her.', 'She is five. Twenty degrees is too cold for her.']]) { const r = compare(mine, [read, live]); assert.equal(verdict(r), 'none', mine); assert.ok(![r.said, r.other].some((t) => /\d\.\d/.test(t ?? '')), 'nothing is shown that no program wrote') }
+  assert.equal(verdict(compare('It uses the 2.4 GHz band.', ['It uses the two point four gigahertz band.', 'It uses the 2. 4 GHz band.'])), 'none')
+})
+test('802.5 grams are grams: only the name of the network standard is not', () => { assert.deepEqual(compare('It weighs 802.5g.', ['It weighs 802.5 grams.']).different, []) })
