@@ -57,12 +57,12 @@ function standing(l, s) {
   if (l.read === 'waiting') return { short: 'Waiting to be read', long: 'Other parts are being read first.' }
   if (l.read === 'reading') return { short: 'Being read', long: `Sign-Speak is reading this part. ${clock((Date.now() - l.since) / 1000)} so far.` }
   if (l.approved) return l.unsaid ? { short: 'No voice for this sentence', long: words.problem(l.unsaid) } : { short: 'Approved', long: 'Ready for captions, or for a voice.' }
-  const ask = s.source === 'own' && l.draft ? words.ASK : null // while it is changed too, so that nothing moves under someone's hands
-  if (l.text.trim()) return l.text === l.draft ? { ask, short: 'Draft', long: 'Change anything that is not what you signed. Then approve it.' } : { ask, short: 'Not approved yet', long: l.read === 'empty' ? 'Sign-Speak found no signing in this part. Approve your own English to use it.' : 'Approve it to use it.' }
+  const ask = s.source !== 'own' ? null : l.draft ? words.ASK : words.WRITE // while it is changed too, so that nothing moves under someone's hands
+  if (l.text.trim()) return l.text === l.draft ? { ask, short: 'Draft', long: 'Change anything that is not what you signed. Then approve it.' } : { ask, short: 'Not approved yet', long: l.read === 'empty' ? 'Sign-Speak found no signing in this part. Approve your own English to use it.' : ask === words.WRITE ? 'Approve it when it says what you signed.' : 'Approve it to use it.' }
   if (l.draft) return { short: 'No English here', long: 'Type the English. What Sign-Speak read is below.' }
   if (l.read === 'failed') return { short: 'Not read', long: words.problem(l.code) }
   if (l.read === 'empty') return { short: 'No signing found', long: words.EMPTY }
-  return { ask: 'Write the English.', short: 'Not read yet', long: 'Type it yourself, or have this part read.' }
+  return { ask: words.WRITE, short: 'Not written yet', long: 'Type it yourself, or let IRIS 5 draft this part.' }
 }
 
 /** The marks on the timeline. Two sentences that touch share one mark, so moving it moves both. */
@@ -164,7 +164,7 @@ export function createView(studio, act) {
   function tellQuiet() {
     const l = line(); if (mode !== 'quiet' || !l) return; const px = dims.strip / long(l), q = (now.playing && l.placed?.quiet.find((k) => now.t >= k.start && now.t < k.end)) || null, all = q ?? scene?.quiet, text = q ? words.counted(Math.max(0.1, now.t - q.start)) : scene?.gap ?? '', name = $('gap-name'), field = $('hush')
     show(name, text); show(field, all); put(name, text); name.classList.toggle('counts', Boolean(q)); if (all) field.style.cssText = `left:${(all.start - l.start) * px}px;width:${((q ? now.t : all.end) - all.start) * px}px`
-    const key = `${striped} ${all?.start} ${q ? 'counts' : text}`; if (hushed !== key) { hushed = key; name.style.left = all ? `${Math.max(0, Math.min((all.start - l.start) * px, dims.strip - name.offsetWidth))}px` : '' } // its width is only read when it changes, not with every picture
+    const key = `${striped} ${all?.start} ${q ? 'counts' : text}`; if (hushed !== key) { hushed = key; name.style.left = all ? `${Math.max(0, Math.min((all.start - l.start) * px, dims.strip - name.offsetWidth))}px` : '0' } // its width is only read when it changes, not with every picture
     needle()
   }
   function needle() { const l = line(); if (mode !== 'quiet' || !l) return; const at = (now.t - l.start) / long(l), out = at < 0 || at > 1; if ($('needle').hidden !== out) $('needle').hidden = out; if (!out) $('needle').style.transform = `translateX(${at * dims.strip}px)` }
@@ -381,12 +381,12 @@ export function createView(studio, act) {
     if (mode === 'whole') {
       scene = null; const some = spokenAll(), sum = some ? wholeOf({ tally: s.tally, retry: studio.retry(), room: studio.room(), harder: s.source === 'example' && !act.isHarder(), source: s.source }) : null, back = MOMENT.back(s.lines.indexOf(l) + 1), led = drawWay(null), turned = drawMoments()
       name(sum?.title ?? MOMENT.title, turned); put($('line-long'), sum?.text ?? ''); put($('line-count'), ''); put($('line-at'), ''); show($('prev'), some && !(led && stops.includes(`${l.id}:${kind}`))); $('prev').setAttribute('aria-label', back)
-      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, sum.main === 'spread' ? studio.room() : studio.retry(), s.tally.sentences)); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main))
+      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, sum.main === 'spread' ? studio.room() : studio.retry(), s.tally.sentences, s.lines.some((k) => k.wide))); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main))
       const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [words.harderNote({ wrong: s.tally.wrong[1], room: studio.room(), still: s.tally.still[1], tries: Math.max(0, ...s.lines.map((k) => k.tried?.length ?? 0)) }), s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
     }
     show($('lead'), false); show($('to-files'), false); show($('harder-more'), false); drawMoments()
     const q = longest(l), seen_ = Boolean(t) && (l.wide || compared.has(t))
-    scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(t)?.long || null : null, can, compared: seen_ }) : null
+    scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(t)?.long || null : null, first: quietWas.get(l.before)?.long || null, can, compared: seen_ }) : null
     const sc = scene, waits = s.busy === 'voicing', row = mode === 'word' ? sc ?? (l.busy ? rowOf(l) : null) : mode === 'quiet' ? rowFor(l) : null, key = `${l.id}:${kind}`, led = drawWay(waits ? '' : key)
     put($('line-count'), sc && !waits && !led ? sc.count : ''); put($('line-at'), mark ? '' : words.sentence(s.lines.indexOf(l) + 1, s.lines.length)); $('line-at').classList.toggle('vh', led ? stops.includes(key) && !act.isHarder() : Boolean($('line-count').textContent)) // one count at a time is enough to look at
     show($('prev'), sc?.prev && !waits && !led); if (sc?.prev) $('prev').setAttribute('aria-label', sc.prev.label)
@@ -495,7 +495,7 @@ export function createView(studio, act) {
     if (all) way = null
     const partly = done && !all && !making && voiced > 0; if (partly) way = 'voice'
     show($('finish'), done && (voiced || filled.length)); show($('two'), !all && !partly && !making); put($('finish-title'), making ? 'Making the voice' : all ? 'Download' : 'Finish your video')
-    put($('finish-more'), making ? 'Your files will be here when both checks are done.' : all ? [s.back && !s.recorded ? BACK : '', unclear || `${s.name ? `${s.name}. ` : ''}The captions hold the approved English.`, wordless ? `${count(wordless, 'part')} without English: no caption and no voice there.` : ''].filter(Boolean).join(' ') : partly ? `${count(missing, 'sentence')} ${missing === 1 ? 'has' : 'have'} no voice yet. A video you download now stays silent there.${unclear ? ` ${unclear}` : ''}` : !approved ? words.NOT_YET : `${approved} of ${count(s.lines.length, 'sentence')} approved. Captions and the voice use approved sentences only.${wordless ? ` ${count(wordless, 'part')} still without English.` : ''}`)
+    put($('finish-more'), making ? 'Your files will be here when both checks are done.' : all ? [s.back && !s.recorded ? BACK : '', unclear || 'The captions hold the approved English.', wordless ? `${count(wordless, 'part')} without English: no caption and no voice there.` : ''].filter(Boolean).join(' ') : partly ? `${count(missing, 'sentence')} ${missing === 1 ? 'has' : 'have'} no voice yet. A video you download now stays silent there.${unclear ? ` ${unclear}` : ''}` : !approved ? words.NOT_YET : `${approved} of ${count(s.lines.length, 'sentence')} approved. Captions and the voice use approved sentences only.${keyHeld ? '' : ' Captions need no key.'}${wordless ? ` ${count(wordless, 'part')} still without English.` : ''}`)
     for (const [id, w] of [['way-captions', 'captions'], ['way-voice', 'voice']]) $(id).setAttribute('aria-expanded', String(way === w))
     const choose = way === 'voice' || (all && own); show($('voices'), choose && !s.busy); if (!choose || chosen === s.voice) chosen = null; for (const r of document.getElementsByName('voice')) r.checked = r.value === (chosen ?? s.voice)
     put($('voices-name'), all ? 'Change the voice' : 'Which voice?'); put($('voices-more'), (keyHeld ? '' : `${words.NEEDS_KEY.voice} `) + (voiced ? `Your sentences have the ${words.voiceName(s.voice)} voice now. Another voice means every sentence is voiced and checked again.` : `A synthetic voice. Each sentence is voiced, then checked twice.${s.hasSound ? ' It takes the place of the sound in your video.' : ''}`)); show($('voice-all'), !all || chosen); put($('voice-all'), !voiced ? 'Make the voice' : chosen ? `Voice ${count(filled.length, 'sentence')} again` : `Voice ${count(missing, 'more sentence')}`)
@@ -712,11 +712,12 @@ export function createView(studio, act) {
   let refused = -1e6
   let quitKey = () => {}
   const drawKey = (held) => { keyHeld = held; for (const id of ['key-link', 'key-here-link']) put($(id), held ? words.KEY.held : words.KEY.link); drawAround() }
-  let savedOf = null
+  let savedOf = null, saving = null // the button that was pressed: what became of it is said right under it
+  $('downloads').addEventListener('click', (e) => { const b = e.target.closest('.btn'); if (b) { saving = b; show($('saved'), false) } }, true) // before the button does its work
   return {
     video, draw, time, say,
     /** A browser may save a file without a sign. The page says it, and under which name. */
-    saved(name) { savedOf = state.film; put($('saved'), words.saved(name)); show($('saved'), true); say(words.saved(name)) },
+    saved(name) { savedOf = state.film; (saving ?? $('downloads').lastElementChild).after($('saved')); put($('saved'), words.saved(name)); show($('saved'), true); $('saved').scrollIntoView({ block: 'nearest', behavior: slow.matches ? 'auto' : 'smooth' }); say(words.saved(name)) },
     /** The first screen, or the work. `led`: someone asked for it, so the focus comes along. Says whether that is a change. */
     show(name, led = false) {
       if (name === seen) return false; const was = seen; seen = name; document.body.dataset.view = name; if (name === 'first') { act.pause(); watching = false; $('own').disabled = false } else { if (state.source === 'example' && state.phase === 'editing' && act.isHarder()) watching = true; draw(state); say(owed); owed = '' } if (was === null) return true
@@ -737,20 +738,21 @@ export function createView(studio, act) {
       const n = words.NOTICE; put($('notice-title'), n.title); $('notice-list').replaceChildren(...[...(kind === 'example' ? n.example(state.lines.length) : n[kind]), n.both[0], `${n.both[1]} ${own ? n.ownKey : n.shared}`].map((t) => make('li', '', t))); put($('notice-words'), kind === 'film' ? n.tick : n.tickExample); $('notice-eula').href = n.eula; $('notice-privacy').href = n.privacy; $('notice-tick').checked = false; put($('notice-miss'), '')
       return ask($('notice'), 'notice-yes', 'notice-no', () => { const yes = $('notice-tick').checked; if (!yes) { put($('notice-miss'), 'Tick the box first. No video and no text has been sent.'); $('notice-tick').focus() } return yes })
     },
-    /** Asks for the visitor's own key. `take` tries it and keeps it; what was typed is wiped from the field as soon as the window closes, and closing it always means no. */
-    async key({ holds, take, forget }) {
-      const field = $('key-field'), box = $('key-box'), stop = new AbortController(); let trying = false, last = 0
+    /** Asks for the visitor's own key. `take` tries it and keeps it; what was typed is wiped from the field as soon as the window closes, and closing it always means no. `write`: offers to write the English instead; that answer is 'write'. */
+    async key({ holds, take, forget }, write = false) {
+      const field = $('key-field'), box = $('key-box'), stop = new AbortController(); let trying = false, last = 0, writes = false
       if (document.querySelector('dialog[open]')) return false
       const tell = (text, wrong = false) => { const mine = ++last; put($('key-miss'), ''); field.setAttribute('aria-invalid', String(wrong)); if (text) setTimeout(() => { if (mine === last) put($('key-miss'), text) }, 60) } // emptied first: the same words twice are told twice
       const refuse = (text) => { tell(text, true); field.focus(); field.select() }
-      field.value = ''; tell(''); show($('key-forget'), holds()); quitKey = () => stop.abort(); box.oncancel = $('key-no').onpointerdown = quitKey
+      field.value = ''; tell(''); show($('key-forget'), holds()); show($('key-write'), write); quitKey = () => stop.abort(); box.oncancel = $('key-no').onpointerdown = quitKey
+      $('key-write').onclick = () => { writes = true; quitKey(); box.close() }
       $('key-forget').onclick = () => { quitKey(); forget(); drawKey(false); box.close(); say(words.KEY.gone) }; field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('key-yes').click() } }
       const taken = await ask(box, 'key-yes', 'key-no', async () => {
         if (trying) return false; if (!field.value.trim()) { refuse(words.KEY.empty); return false }
         trying = true; tell(words.KEY.trying)
         try { await take(field.value, stop.signal); return true } catch (e) { if (!stop.signal.aborted) refuse(words.problem(e.code)); return false } finally { trying = false }
       })
-      quitKey(); field.value = ''; tell(''); drawKey(holds()); if (taken) { hush(); say(words.KEY.taken) }; return taken
+      quitKey(); field.value = ''; tell(''); drawKey(holds()); if (taken) { hush(); say(words.KEY.taken) }; return writes ? 'write' : taken
     },
     /** The page is being left: the key is gone already, and nothing here may say otherwise if the page comes back. */
     keyless() { quitKey(); $('key-field').value = ''; drawKey(false) },

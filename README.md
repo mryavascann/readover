@@ -2,7 +2,7 @@
 
 **Your signing gets an English voice. Read what the voice said.**
 
-Readover is for Deaf and hard of hearing people who film in American Sign Language (ASL) and want an English voice on the video too. Sign-Speak's IRIS 5 drafts the English from your signing, you approve it, and a synthetic voice says it. Then Readover writes down what the voice said and shows where it stopped while you were still signing, so you can read it before you publish.
+Readover is for Deaf and hard of hearing people who film in American Sign Language (ASL) and want an English voice on the video too. Sign-Speak's IRIS 5 drafts the English from your signing, you approve it, and a synthetic voice says it. Then the voice is turned back into text, and Readover shows you what it said and where it stopped while you were still signing, so you can read that before you publish.
 
 ![Readover with the example film open. The large words say: The voice said a different word. Under the film there are two rows. You approved: People now write messages on computer screens. The voice said: Gibel now write messages on computer screens. The word the voice is saying at this moment is lit.](docs/readover.png)
 
@@ -11,13 +11,13 @@ Readover is for Deaf and hard of hearing people who film in American Sign Langua
 
 ## Check it in two minutes
 
-The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two run live, on your own Sign-Speak API key; captions that you write yourself need none. Every step can be taken with or without sound: each word lights up as the voice says it.
+The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two run on your own Sign-Speak API key. Captions you write yourself need no key. Every step can be taken with or without sound: each word lights up as the voice says it.
 
 | What we say | What you press | What you see |
 |---|---|---|
 | The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, or **Watch without sound** | You approved "People". One check wrote "Gibel", the other "Gi". **Try again**, and the voice says "People". |
 | The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | In this one sentence, "No voice for 3.9 seconds" becomes "Longest silence: 1.5 s": the voice now takes longer breaths where the phrases end, and stays with the signing longer. |
-| It holds for a whole film. | **See the whole video**, then **Spread the voice in 2 sentences** | 1 of 4 sentences came out wrong, now none does. The longest silence in the whole film was 4.2 seconds at first, now it is 1.5. |
+| It holds for a whole film. | **See the whole video**, then **Spread the voice in 2 more sentences** | 1 of 4 sentences came out wrong, now none. The longest silence in the whole film was 4.2 seconds at first, now it is 1.5. |
 | Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none, after up to 3 tries each. With **Spread the voice in all 3 sentences** as well, the longest silence goes from 11.6 seconds to 4.1. |
 | The same checks run live, *on your key*. | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
 | It works on your video. *The draft and the voice need your key.* | **Use my own video**, up to 2 minutes of ASL | Readover marks where you sign. Sign-Speak drafts the English once you accept its terms, or you write it yourself and take the captions, without a key. |
@@ -59,7 +59,7 @@ IRIS 5 reads each sentence from its own short clip, so its English stays tied to
 - Live work runs on the Sign-Speak key you enter, and uses its credit. The recorded example, and captions you write yourself, need no key.
 - The key stays in the page's memory and goes only to Sign-Speak, through this site's server, which does not store or log it. It is never in the address, in browser storage or in an error message. Leaving, closing or reloading the page forgets it, and so does **Forget key**.
 - The second check runs straight between your browser and Sign-Speak. The browser gets a short-lived session secret for it, never the key.
-- One visitor's wrong keys must not lock everyone out. So after a wrong key the server remembers your IP address and a counter, in memory only. It also counts how many requests from one address run at once.
+- After a wrong key, the server keeps your IP address and a counter in memory, so that one visitor cannot lock out the others. It also counts how many requests from one address run at once.
 
 ## Run it yourself
 
@@ -78,18 +78,18 @@ SIGN_SPEAK_API_KEY=your-key
 
 If you publish a site with a key of its own, all its visitors use that key. Readover then limits what each visitor and each day can spend. To do that it keeps the visitor's IP address and a counter in memory.
 
-Nine more scripts open a real browser and need Chrome's path. In this order they try: the page itself; a visitor's own key; the whole example with its words lighting up in time; every screen of it at two sizes; the ways back; one signer's whole visit; keyboard only, screen reader names, large text and small windows; what goes wrong (a refused voice, a lost connection, a slow one); and cutting a clip and putting a voice into it.
+Nine more scripts open a real browser. They need Chrome's path:
 
 ```sh
-CHROME="/path/to/chrome" node test/e2e/site.mjs
-CHROME="/path/to/chrome" node test/e2e/key.mjs
-CHROME="/path/to/chrome" node test/e2e/flow.mjs
-CHROME="/path/to/chrome" node test/e2e/scene.mjs
-CHROME="/path/to/chrome" node test/e2e/back.mjs
-CHROME="/path/to/chrome" node test/e2e/visit.mjs
-CHROME="/path/to/chrome" node test/e2e/access.mjs
-CHROME="/path/to/chrome" node test/e2e/rough.mjs
-CHROME="/path/to/chrome" node test/e2e/film.mjs web/example/pencil.mp4
+CHROME="/path/to/chrome" node test/e2e/site.mjs     # the page itself
+CHROME="/path/to/chrome" node test/e2e/key.mjs      # a visitor's own key
+CHROME="/path/to/chrome" node test/e2e/flow.mjs     # the whole example, its words lighting up in time
+CHROME="/path/to/chrome" node test/e2e/scene.mjs    # every screen of it, large and small
+CHROME="/path/to/chrome" node test/e2e/back.mjs     # the ways back
+CHROME="/path/to/chrome" node test/e2e/visit.mjs    # one signer's whole visit
+CHROME="/path/to/chrome" node test/e2e/access.mjs   # keyboard only, screen reader names, large text, small windows
+CHROME="/path/to/chrome" node test/e2e/rough.mjs    # a refused voice, a lost connection, a slow one
+CHROME="/path/to/chrome" node test/e2e/film.mjs web/example/pencil.mp4  # cuts a clip and puts a voice into it
 ```
 
 ## What is in here
@@ -110,6 +110,6 @@ In 2025, a team of nine Deaf and hard of hearing people and one hearing colleagu
 
 - Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's. The voice and both checks in the example were recorded with the Sign-Speak API on 23 December 2026.
 - Second example film: three more clips from the same dataset, under the same licence. Changed: joined, cropped, trimmed at rest, turned from HDR into ordinary colours. Its sentences are from Wikinews. Voice and checks were recorded on 25 December 2026. We chose this text because names like "802.11n" are hard for a voice; `web/example/CREDITS.txt` says how often we voiced it.
-- Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`. The tests change one word in them at a time and look whether Readover marks it.
+- Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`. Each test changes one word and checks that Readover marks it.
 - Signing, speech and transcription: [Sign-Speak](https://www.sign-speak.com/). Readover is an independent entry to the IRIS 5 Hackathon, not a Sign-Speak product.
 - Video files in the browser: [Mediabunny](https://mediabunny.dev/) (MPL-2.0), unchanged, in `web/vendor/`.

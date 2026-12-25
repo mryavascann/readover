@@ -38,7 +38,7 @@ let player, shown = null, blob = null, agreedTo = {}
 let choice = null
 const view = createView(studio, {
   own: openOwn, example: () => openExample(true), harder: () => openExample(true, HARD), isHarder: () => taped === HARD,
-  read: async (id) => { if (await keyed() && await consent()) await studio.read(id) },
+  read: async (id) => { const key = await keyed(!id && studio.state.phase === 'marking'); if (key === 'write') return studio.write(); if (key && await consent()) await studio.read(id) },
   voice: async (id, name) => { if ((!id && unapproved()) || (await keyed() && await consent('voice'))) await (name ? studio.revoice(name) : studio.voiceAll(id)) },
   live: async (name) => { if (unapproved()) return studio.voiceAll(); if (await keyed() && await consent()) { player.pause(); await studio.runLive(name) } },
   again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || (await keyed() && await consent('voice'))) await studio.again(id) },
@@ -79,8 +79,9 @@ async function consent(kind = 'film') {
 /** Live work runs on the site's key, if it has one, or on the visitor's own. It is asked for here, when it is needed, and not before. */
 let shared
 const siteShares = () => (shared ??= siteHasKey().then((yes) => { if (yes === undefined) shared = null; return yes })) // asked as soon as there is something to press, so that no press has to wait for it
-async function keyed() { return holdsKey() || (await siteShares()) !== false || enterKey() }
-const enterKey = () => view.key({ holds: holdsKey, take: takeKey, forget: forgetKey })
+/** `write`: the way that needs no key is offered in the same window. */
+async function keyed(write = false) { return holdsKey() || (await siteShares()) !== false || enterKey(write) }
+const enterKey = (write) => view.key({ holds: holdsKey, take: takeKey, forget: forgetKey }, write)
 addEventListener('pagehide', () => { forgetKey(); view.keyless() }) // a browser may keep the page, and bring it back as it was
 const unapproved = () => studio.state.lines.some((l) => l.text.trim() && !l.approved) // the studio then says what is missing, and nothing is asked or cleared
 const working = () => studio.state.edits > 0

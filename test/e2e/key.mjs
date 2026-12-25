@@ -70,7 +70,23 @@ try {
     } await p.eval('window.hold = false')
   })
   await check('own video: the key is asked for when the signing is to be read, not before', async () => {
-    const before = sent.length; await p.files('input[type=file]', [film]); await p.until(`/Draft the English/.test(document.body.innerText)`, 60); assert.equal(sent.length, before); await p.click('button', /^Draft the English/); await p.until(`document.querySelector('#key-box').open`); await enter(p, GOOD); await p.key('Enter'); await agree(p); await p.until(`document.querySelectorAll('#list li').length === 4 && ${idle}`, 60); assert.ok(sent.filter((s) => s.name === 'read').at(-1).key === GOOD)
+    const before = sent.length; await p.files('input[type=file]', [film]); await p.until(`/Draft the English/.test(document.body.innerText)`, 60); assert.equal(sent.length, before); await p.click('button', /^Draft the English/); await p.until(`document.querySelector('#key-box').open`)
+    assert.match(await p.eval(`document.querySelector('#key-box').innerText`), /Write the English myself/, 'whoever has no key finds the other way right there'); await p.wait(700); await p.click('button', /^Write the English myself/); await p.until(`!document.querySelector('#key-box').open && document.querySelector('#text').checkVisibility()`); assert.equal(await p.eval('document.activeElement.id'), 'line', 'on the sentence that is to be written'); assert.equal(sent.length, before)
+    await p.wait(700) /* a second press right after closing the window does not count */; await p.click('button', /^Draft the English for this part/); await p.until(`document.querySelector('#key-box').open`); assert.equal(await p.eval(`document.querySelector('#key-write').checkVisibility()`), false, 'only where that choice is made'); await enter(p, GOOD); await p.key('Enter'); await agree(p); await p.until(`document.querySelector('#text').value.trim() && ${idle}`, 60); assert.ok(sent.filter((s) => s.name === 'read').at(-1).key === GOOD)
+  })
+  await check('captions of one\'s own need no key, and each file says right under its button that it was saved, and where', async () => {
+    const { p: c, sent: asked } = await site({ width: 390, height: 844 })
+    try {
+      await c.go(); await c.wait(900); await c.files('input[type=file]', [film]); await c.until(`/Write the English myself/.test(document.body.innerText)`, 60); await c.click('button', /^Write the English myself/); await c.wait(300)
+      for (const n of [1, 2, 3, 4]) { await c.eval(`document.querySelector('#text').focus()`); await c.type(`This is sentence ${n}.`); await c.wait(700); await c.click('button', /^Approve/); await c.wait(300) }
+      await c.wait(700); await c.click('button', /^Captions only/)
+      for (const [name, id, end] of [[/^Captions for YouTube/, 'get-srt', 'srt'], [/^Captions for web pages/, 'get-vtt', 'vtt']]) {
+        await c.wait(700); await c.click('button', name); await c.wait(900)
+        const at = await c.eval(`(() => { const a = document.querySelector('#${id}').getBoundingClientRect(), b = document.querySelector('#saved'), r = b.getBoundingClientRect(); return { seen: b.checkVisibility() && r.bottom <= innerHeight, gap: Math.round(r.top - a.bottom), text: b.innerText } })()`)
+        assert.ok(at.seen, `${end}: in sight ${JSON.stringify(at)}`); assert.ok(at.gap >= 0 && at.gap < 24, `${end}: right under the button ${JSON.stringify(at)}`); assert.match(at.text, new RegExp(`\\.${end}$`))
+      }
+      assert.ok(asked.every((s) => !s.key && /^key GET$/.test(s.name)), JSON.stringify(asked))
+    } finally { await c.close() }
   })
   await check('no errors in the page', async () => assert.deepEqual(p.logs.filter((l) => !/status of (401|402)/.test(l)), []))
 } finally { await p.close() }

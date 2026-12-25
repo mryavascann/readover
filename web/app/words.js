@@ -35,16 +35,18 @@ export const SCENE = {
 }
 /** Whoever comes here for the first time does not know who wrote the second row. `missed`: the approved words that neither of the two wrote; then what each of them wrote instead, when it is about one word. */
 export const neither = (missed, [one, two] = []) => {
-  const heard = 'Two speech-to-text programs wrote down what they heard'
+  const heard = 'Two speech-to-text checks wrote down what they heard'
   if (one && two && missed.length === 1) return `${heard}: ${one === two ? `${quote(one)} both times` : `${quote(one)} and ${quote(two)}`}, not ${quote(missed[0])}.`
   return `${heard}.${missed.length ? ` Neither wrote ${missed.length > 1 ? `${missed.slice(0, -1).map(quote).join(', ')} or ` : ''}${quote(missed.at(-1))}.` : ''}`
 }
 /** One word of one check is all that is left. */
-export const smallLeft = (d, was) => `${was ? `Both programs wrote ${quote(was)}. ` : ''}${d.text.toLowerCase().startsWith(d.instead.toLowerCase()) ? `Only one wrote ${quote(d.text)} in full` : `One wrote ${quote(d.instead)} for ${quote(d.text)}`}: a small difference.`
+export const smallLeft = (d, was) => `${was ? `Both checks wrote ${quote(was)}. ` : ''}${d.text.toLowerCase().startsWith(d.instead.toLowerCase()) ? `Only one wrote ${quote(d.text)} in full` : `One wrote ${quote(d.instead)} for ${quote(d.text)}`}: a small difference.`
 export const nowSays = (word) => `Now the voice says “${word}”.`
-/** How long nothing is said, and how long it was before the pauses grew. */
+/** Whoever tried again looks at another voice than the one the whole film is compared with. */
+export const firstVoice = (s) => `The first voice was silent here for ${s.toFixed(1)} seconds.`
 /** The silences of one sentence, each with its own length: the same numbers that stand in the lines. */
 export const silences = (all) => { const t = all.map((s) => s.toFixed(1)); return t.length ? `No voice for ${[t.slice(0, -1).join(', '), t.at(-1)].filter(Boolean).join(' and ')} seconds.` : '' }
+/** How long nothing is said, and how long it was before the pauses grew. */
 export const noVoice = (s, before = null) => (before == null ? `No voice for ${s.toFixed(1)} seconds` : `Longest silence: ${s.toFixed(1)} s. Before: ${before.toFixed(1)} s`)
 /** While a recorded film is still on its way. */
 export const OPENING = 'Opening the film.'
@@ -53,7 +55,7 @@ export const cameOut = ([was, now], of, unclear = 0) => {
   const some = (n) => (of === 1 ? 'The sentence' : n === of ? `All ${of} sentences` : `${n} of ${of} sentences`), are = unclear === 1 ? 'is' : 'are', vague = `${unclear} ${are} unclear`
   if (!was) return unclear ? `${some(unclear)} ${are} unclear.` : `No different word found in ${of === 1 ? 'the sentence' : `${of} sentences`}.`
   const first = `${some(was)} came out wrong`; if (now >= was) return unclear ? `${first}, and ${vague}.` : `${first}.`
-  return `${first}. Now ${!now ? (unclear ? (of === 1 ? 'it is unclear' : vague) : 'none does') : `${now} ${now === 1 ? 'does' : 'do'}${unclear ? `, and ${vague}` : ''}`}.`
+  return `${first}. Now ${!now ? (unclear ? (of === 1 ? 'it is unclear' : vague) : 'none') : `${now} ${now === 1 ? 'does' : 'do'}${unclear ? `, and ${vague}` : ''}`}.`
 }
 /** The longest silence under the signing: [as it first came, now]. The same measure on every screen, so that a visitor can find it in the lines. */
 export const silence = ([was, now]) => (!now ? '' : `Longest silence while signing: ${now.toFixed(1)} s.${was > now && was.toFixed(1) !== now.toFixed(1) ? ` At first: ${was.toFixed(1)} s.` : ''}`)
@@ -72,7 +74,7 @@ export const WAY = { name: 'Steps', word: 'The wrong word', quiet: 'Where it sto
 /** The voice of one sentence, before and after it was spread. */
 export const WAYS = { came: 'As it came', wide: 'Spread' }
 /** The one thing to press in the whole video. `n`: how many sentences it is about, and `of` how many there are. */
-export const lead = (what, n = 0, of = 0) => ({ again: n === 1 ? 'Try it again' : `Try all ${n} again`, spread: `Spread the voice in ${n === of && n > 1 ? `all ${n}` : n} sentence${n === 1 ? '' : 's'}`, harder: 'Next: a film with more wrong words', own: COVER.own, finish: 'Get the video and captions' })[what]
+export const lead = (what, n = 0, of = 0, more = false) => ({ again: n === 1 ? 'Try it again' : `Try all ${n} again`, spread: `Spread the voice in ${n === of && n > 1 ? `all ${n}` : more ? `${n} more` : n} sentence${n === 1 ? '' : 's'}`, harder: 'Next: a film with more wrong words', own: COVER.own, finish: 'Get the video and captions' })[what]
 /** Why the second film is so much worse than the first. */
 export const HARDER = 'We chose this text because names like 802.11n are hard for a voice.'
 /** Once they are right: what still looks different in the rows, and why. */
@@ -80,9 +82,9 @@ export const EITHER = 'Numbers and units written another way, like 5 GHz and 5.0
 /** When every pause has grown and a long silence is still there. */
 export const STAYS = 'The signing takes longer than these words, so some silence stays.'
 /** What is good to know beside the second film, as it stands now. `still`: its longest silence. */
-export const harderNote = ({ wrong, room, still, tries }) => (wrong ? HARDER : !room && still >= QUIET ? STAYS : `${room && tries > 1 ? `Up to ${tries} tries each. ` : ''}${EITHER}`)
+export const harderNote = ({ wrong, room, still, tries }) => (wrong ? HARDER : !room && still >= QUIET ? STAYS : `${room && tries > 1 ? `It took up to ${tries} tries. ` : ''}${EITHER}`)
 /** The large words over a draft, in a film of one's own. */
-export const ASK = 'Is this what you signed?'
+export const ASK = 'Is this what you signed?', WRITE = 'Write the English.'
 /** While all of it plays: the caption, and one line about the voice at that moment. `back`: the way to the sentence that was open. */
 export const MOMENT = { title: 'The whole video', speaks: 'The voice speaks here.', quiet: 'No voice here. The signing goes on.', none: 'No voice here.', unchecked: 'This voice was not checked.', wordless: 'Captions show here once there is English.', back: (n) => `Back to sentence ${n}` }
 /** Under the film. */

@@ -326,7 +326,7 @@ input[type='radio'], input[type='radio']::before { border-radius: 50% }
 input[type='radio']:checked::before { content: ''; width: .75rem; height: .75rem; background: var(--c2) }
 input[type='checkbox']:checked { background: var(--c2) }
 input[type='checkbox']:checked::before { content: ''; width: .4375rem; height: .8125rem; margin-top: -.1875rem; border: solid var(--c1); border-width: 0 3px 3px 0; transform: rotate(45deg) }
-.downloads { display: grid; gap: .75rem; justify-items: start }
+.downloads { display: grid; gap: .75rem; justify-items: start } #saved { scroll-margin-block: 1rem }
 .live .fine { max-width: 40rem }
 
 .credits { display: grid; gap: .375rem; padding: 3.5rem var(--edge) 2rem; color: var(--soft); font-size: 1rem }
