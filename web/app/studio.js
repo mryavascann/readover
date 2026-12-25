@@ -7,6 +7,8 @@ import { voiceLines, tryAgain, bestOf, report } from '../check/takes.js'
 import { compare, verdict } from '../check/heard.js'
 import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake } from '../check/timing.js'
 import { places } from '../check/findings.js'
+import { breathsIn } from '../check/breaths.js'
+import { wordsOf } from './saying.js'
 import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines.js'
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
@@ -23,7 +25,7 @@ const ITS_OWN = ['too_long', 'too_large', 'text_too_long', 'bad_request', 'unrea
 const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[key]) ? (lines.find((l) => !ITS_OWN.includes(l[key])) ?? lines[0])[key] : null)
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
-const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
+const measure = (take) => { const { buffer } = take, samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate), breaths: breathsIn(samples, buffer.sampleRate, wordsOf(take)) } }
 const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, unread: null, trouble: null, quiet: 0, open: 0, tally: { sentences: 0, wrong: [0, 0], places: [0, 0], quiet: [0, 0] }, live: false, back: false, edits: 0, touched: false, undo: null })
 /** The parts that "read the rest" sends: no words yet, and not tried or not reached. A part with no signing in it is only sent again on its own. */
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
@@ -53,7 +55,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   const worked = () => ({ edits: state.edits + 1 })
   const find = (id) => state.lines.find((l) => l.id === id)
   /** Measures a new take and numbers it, so a player can tell two takes of one line apart. */
-  const withSound = (take) => (take && take.buffer && !take.sound ? Object.assign(take, { n: ++takes, sound: measure(take.buffer) }) : take)
+  const withSound = (take) => (take && take.buffer && !take.sound ? Object.assign(take, { n: ++takes, sound: measure(take) }) : take)
   /** Runs one job at a time and always ends with nothing busy. `step`: which of two jobs in a row this is. */
   async function job(name, work, step = null) {
     if (state.busy) return

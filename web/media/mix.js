@@ -1,7 +1,12 @@
 /** Puts the pieces of voice where the page showed them, in one sound; and writes a sound as a WAV file. */
 export async function mix(parts, seconds) {
   const rate = 48000, room = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate)
-  for (const p of parts) { const s = room.createBufferSource(); s.buffer = p.buffer; s.connect(room.destination); s.start(p.at, p.from, p.to - p.from) }
+  for (const p of parts) {
+    const s = room.createBufferSource(), soft = room.createGain(), end = p.at + p.to - p.from, edge = Math.min(0.006, (p.to - p.from) / 4); s.buffer = p.buffer; s.connect(soft); soft.connect(room.destination)
+    if (p.from > 0) { soft.gain.setValueAtTime(0, p.at); soft.gain.linearRampToValueAtTime(1, p.at + edge) } // a voice that is opened between two words starts and stops without a click
+    if (p.to < p.buffer.duration - 0.001) { soft.gain.setValueAtTime(1, end - edge); soft.gain.linearRampToValueAtTime(0, end) }
+    s.start(p.at, p.from, p.to - p.from)
+  }
   return room.startRendering()
 }
 export function toWav(buffer) {

@@ -1,3 +1,5 @@
+import { chosen } from './breaths.js'
+
 /** Where the voice sits against the signing: when it is quiet while someone is still signing and when it runs late. */
 export const QUIET = 2      // seconds of silence, while the signing goes on, before it is worth showing
 const GAP = 0.15            // breath between two lines
@@ -67,10 +69,10 @@ export function audible(samples, rate, { pad = 0.05, step = 0.01 } = {}) {
   const loud = [...level].sort((a, b) => a - b)[Math.floor(level.length * 0.95)] ?? 0, limit = Math.max(loud * 0.04, 1e-4), first = level.findIndex((v) => v > limit), last = level.findLastIndex((v) => v > limit), whole = samples.length / rate
   return first < 0 ? { from: 0, to: whole } : { from: round(Math.max(0, first * step - pad)), to: round(Math.min(whole, (last + 1) * step + pad)) }
 }
-/** A voiced line as pieces for `layOut`. `sound`: { from, to, pauses } inside its file; `room`: seconds of signing it belongs to. */
+/** A voiced line as pieces for `layOut`. `sound`: { from, to, pauses, breaths } inside its file, `breaths` being the places where it can be opened; `room`: seconds of signing it belongs to. */
 export function piecesOf(sound, room, wide) {
   const pauses = sound.pauses.filter((p) => p.start > sound.from && p.end < sound.to), whole = [{ from: sound.from, to: sound.to, wait: 0, ...(pauses.length && { pauses }) }]; if (!wide) return whole
-  const inner = pauses.map((p) => ({ start: p.start - sound.from, end: p.end - sound.from }))
+  const inner = chosen(sound.breaths ?? pauses.map((p) => ({ at: (p.start + p.end) / 2, worth: p.end - p.start })), sound, room).map((b) => ({ start: b.at - sound.from, end: b.at - sound.from }))
   return spread(sound.to - sound.from, room, inner)?.map((p) => ({ ...p, from: round(p.from + sound.from), to: round(p.to + sound.from), pauses })) ?? whole
 }
 /** The same placed pieces, now with the very start and end of the file: what goes into the film is the whole sound that was checked. */
