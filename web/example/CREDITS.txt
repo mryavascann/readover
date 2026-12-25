@@ -11,4 +11,16 @@ line-*.mp3
   Both checks of each line were recorded the same day. The live check was then recorded once more on the same four sound files, with commit 73e5635: before that, this page sent nothing after the last sound, and the service could not finish the last line.
   Line 4 shows that later recording. Lines 1 to 3 keep the first one.
   Live speech-to-text can write the same sound differently from one run to the next. The example shows the first recording of line 3, "Gibel". In the six later runs that were written down it came out as "Gipel" three times, heard on its own, and as "People" three times, heard together with the other lines.
-pencil.mp4, pencil.jpg, any film exported from it, and the sentences stay under CC BY-SA 4.0.
+wifi.mp4
+  Three clips (devtest 42 to 44, signer 0) from the same dataset, under the same licence and consent.
+  Changed here: the three clips are joined, cropped to 4:3, trimmed at rest, turned from HDR into ordinary colours, and made smaller. The person and the signing are not altered.
+  The English sentences come from the same dataset (FLORES-200, from Wikinews).
+wifi.jpg
+  One picture from that film.
+wifi-*.mp3
+  Synthetic English voice made with the Sign-Speak API on 25 December 2026. It is not the signer's voice.
+  This text was chosen because it is hard for a voice: it is full of names such as 802.11n. It was voiced four times that day, three sentences each time. In all twelve, at least one check wrote something other than the approved words.
+  The example shows the first of those runs that was made together with the film. "Try again" was then pressed once on each of its three sentences, with the code of this repository; those tries are the files with "try" in their name, up to the one the page picks.
+times in pencil.json and wifi.json
+  When each written word is heard. Worked out on our own computer by tools/words.py, which lays the words a check wrote along the sound.
+pencil.mp4, pencil.jpg, wifi.mp4, wifi.jpg, any film exported from them, and the sentences stay under CC BY-SA 4.0.

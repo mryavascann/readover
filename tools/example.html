@@ -4,12 +4,13 @@
 import * as film from '/media/film.js'
 import { readClip, speak, sending } from '/media/api.js'
 import { voiceLines, tryAgain } from '/check/takes.js'
+import { compare, verdict } from '/check/heard.js'
 import { listen } from '/check/listen.js'
 const post = (path, body) => fetch(path, { method: 'POST', body })
 const ms = {}, clock = async (name, f) => { const t = performance.now(), r = await f(); ms[name] = Math.round(performance.now() - t); return r }
 const plain = ({ bytes, buffer, result, ...t }) => ({ ...t, seconds: buffer?.duration, different: result?.different, other: result?.other })
 try {
-  const { approved, voice, steps, lines } = await (await fetch('/_script')).json(), out = { ms }
+  const { approved, voice, steps, lines, taken } = await (await fetch('/_script')).json(), out = { ms }
   const blob = await (await fetch('/_film')).blob()
   const s = steps.includes('voice-only') ? { moves: [], spans: [] } : await clock('signing', () => film.signingIn(blob, { longest: 20 })); out.hz = s.hz; out.moves = s.moves.map((m) => Math.round(m * 10) / 10); out.spans = lines?.map(([start, end]) => ({ start, end })) ?? s.spans // where each sentence is signed, when that is known
   if (steps.includes('pieces')) for (const [i, p] of out.spans.entries()) await post(`/_part?piece-${i + 1}.mp4`, await film.pieceOf(blob, p.start, p.end))
@@ -20,10 +21,11 @@ try {
   }
   if (steps.includes('voice') || steps.includes('voice-only')) {
     const tools = { speak, listen: (b) => listen(b, { headers: sending() }) }
-    const { takes, trouble } = await clock('voice', () => voiceLines(approved, voice, tools)); out.trouble = trouble; out.takes = takes.map(plain)
+    const judged = (t, i) => { const result = compare(approved[i], [t.recorded, t.live]); return { ...t, approved: approved[i], voice, result, verdict: verdict(result) } } // `taken`: what was written down in an earlier run; only "try again" is pressed now
+    const { takes, trouble } = taken ? { takes: taken.map(judged), trouble: null } : await clock('voice', () => voiceLines(approved, voice, tools)); out.trouble = trouble; out.takes = takes.map(plain)
     for (const [i, t] of takes.entries()) if (t.bytes) await post(`/_part?line-${i + 1}.mp3`, t.bytes)
     out.again = {}
-    for (const [i, t] of takes.entries()) if (t.verdict === 'different') { const r = await clock(`again_${i + 1}`, () => tryAgain(t, tools)); out.again[i] = { best: r.best && r.tried.indexOf(r.best), trouble: r.trouble, tried: r.tried.map(plain) }; for (const [k, x] of r.tried.entries()) await post(`/_part?line-${i + 1}-try-${k + 1}.mp3`, x.bytes) }
+    for (const [i, t] of takes.entries()) if (['different', 'two-ways'].includes(t.verdict)) { const r = await clock(`again_${i + 1}`, () => tryAgain(t, tools)); out.again[i] = { best: r.best && r.tried.indexOf(r.best), trouble: r.trouble, tried: r.tried.map(plain) }; for (const [k, x] of r.tried.entries()) await post(`/_part?line-${i + 1}-try-${k + 1}.mp3`, x.bytes) }
   }
   await post('/_report', JSON.stringify({ ok: true, ...out }))
 } catch (e) { await post('/_report', JSON.stringify({ ok: false, code: e.code, message: String(e?.stack ?? e).slice(0, 600) })) }

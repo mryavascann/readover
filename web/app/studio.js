@@ -6,6 +6,7 @@ import { signingSpans } from '../check/cuts.js'
 import { voiceLines, tryAgain, bestOf, report } from '../check/takes.js'
 import { compare, verdict } from '../check/heard.js'
 import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake } from '../check/timing.js'
+import { places } from '../check/findings.js'
 import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines.js'
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
@@ -23,7 +24,7 @@ const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[ke
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
 const measure = (buffer) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
-const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, unread: null, trouble: null, quiet: 0, open: 0, live: false, back: false, edits: 0, touched: false, undo: null })
+const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, unread: null, trouble: null, quiet: 0, open: 0, tally: { sentences: 0, wrong: [0, 0], places: [0, 0], quiet: [0, 0] }, live: false, back: false, edits: 0, touched: false, undo: null })
 /** The parts that "read the rest" sends: no words yet, and not tried or not reached. A part with no signing in it is only sent again on its own. */
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
 
@@ -36,11 +37,17 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   function set(change = {}) {
     state = { ...state, ...('lines' in change ? { undo: null, touched: true, back: false } : {}), ...change } // an undo only ever takes back the very last thing
     if (state.problem === 'not_approved' && !('problem' in change) && toVoice()) state.problem = null // the reason is gone
-    const { lines, signing } = state, placed = layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(l.take.sound, l.end - l.start, l.wide) : null)), signing)
-    state.lines = lines.map((l, i) => ({ ...l, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late } : null }))
-    state.quiet = totalQuiet(placed); state.open = state.lines.filter((l) => l.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept).length; if (state.phase !== 'opening') settled = state
+    const { lines, signing } = state, laid = (sound) => layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(sound(l), l.end - l.start, sound(l) === l.take.sound && l.wide) : null)), signing), placed = laid((l) => l.take.sound)
+    state.lines = lines.map((l, i) => ({ ...l, came: voiced(l) ? cameOf(l) : null, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, late: placed[i].late } : null }))
+    // The first voice is laid out as a copy, and so without the pauses that were made longer.
+    state.quiet = totalQuiet(placed); state.tally = count(state.lines, state.quiet, totalQuiet(laid((l) => ({ ...cameOf(l).sound }))));
+    state.open = state.lines.filter((l) => l.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept).length; if (state.phase !== 'opening') settled = state
     for (const w of watchers) w(state)
   }
+  /** The first voice these words got in this voice. What was put right is counted against it. */
+  const cameOf = (l) => (l.came?.sound && l.came.approved === l.take.approved && l.came.voice === l.take.voice ? l.came : l.take)
+  /** What the whole film comes to: how many sentences and places came out differently and how long the voice was silent under the signing, each as it first came and as it stands now. */
+  function count(lines, quiet, cameQuiet) { const all = lines.filter((l) => l.placed), of = (take) => all.map((l) => places(take(l)).length), first = of((l) => l.came), now = of((l) => l.take), sum = (a) => a.reduce((x, y) => x + y, 0), some = (a) => a.filter(Boolean).length; return { sentences: all.length, wrong: [some(first), some(now)], places: [sum(first), sum(now)], quiet: [cameQuiet, quiet] } }
   const edit = (id, change) => set({ lines: state.lines.map((l) => (l.id === id ? { ...l, ...(typeof change === 'function' ? change(l) : change) } : l)) })
   /** Counts work that someone would miss: words, marks, and everything that cost a reading or a voice. */
   const worked = () => ({ edits: state.edits + 1 })
@@ -125,7 +132,7 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     /** `example`: the recorded run; `sound(name)` loads one of its voice files. */
     async openExample(example, { blob, sound }) {
       if (state.busy) return; const mine = ++opens
-      const take = async (t, approved) => { const result = compare(approved, [t.recorded, t.live].filter((x) => x != null)); return withSound({ approved, say: t.say, voice: example.voice, recorded: t.recorded, live: t.live, result, verdict: verdict(result), ...(await sound(t.audio)) }) }
+      const take = async (t, approved) => { const result = compare(approved, [t.recorded, t.live].filter((x) => x != null)); return withSound({ approved, say: t.say, voice: example.voice, recorded: t.recorded, live: t.live, result, verdict: verdict(result), times: t.times, ...(await sound(t.audio)) }) }
       const lines = await Promise.all(example.lines.map(async (l, i) => line({ id: i + 1, start: l.start, end: l.end, draft: l.draft, read: 'done', text: l.text, approved: true, take: await take(l.take, l.text), again: l.again && (await Promise.all(l.again.map((t) => take(t, l.text)))) })))
       if (mine !== opens) return
       const { hz, moves, seconds, width, height, name, when } = example; state = { ...fresh(), voice: example.voice }

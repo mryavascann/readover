@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findings, tour, step } from '../web/check/findings.js'
+import { readFileSync } from 'node:fs'
+import { findings, tour, step, places } from '../web/check/findings.js'
+import { compare, verdict } from '../web/check/heard.js'
+import { createStudio } from '../web/app/studio.js'
 
 const line = (id, verdict, quiet = [], more = {}) => ({ id, start: id * 10, end: id * 10 + 9, take: verdict ? { verdict } : null, placed: verdict ? { quiet: quiet.map(([start, end]) => ({ start, end })) } : null, ...more })
 const names = (list) => list.map((f) => `${f.id}${f.kind}`)
@@ -28,3 +31,20 @@ test('something new is added at the end, and a sentence that is gone takes its s
 })
 test('a line that is being tried again keeps its stop', () => assert.deepEqual(tour(['3:word'], [line(3, 'different', [], { busy: 'trying' })]), ['3:word']))
 test('a place that is not on the tour has no number', () => assert.equal(step(['3:word'], '4:word', []), null))
+
+const took = (approved, ...heard) => { const result = compare(approved, heard); return { approved, result, verdict: verdict(result) } }
+test('a place is one stretch of approved words that came out differently, not every piece of it', () => {
+  assert.deepEqual(places(took('The 802.11n standard works.', 'The 802 1700 standard works.', 'The 802-1700 standard works.')).map((p) => p.text), ['802.11n'])
+  assert.deepEqual(places(took('People now write.', 'People now write.', 'People now write.')), []); assert.deepEqual(places(took('People now write.', 'People now right.', 'Gibel now write.')).map((p) => p.text), ['People']); assert.deepEqual(places(null), [])
+})
+
+/** The studio with an example in it, without a browser: the length of each sound is its last word. */
+async function opened(name) {
+  const example = JSON.parse(readFileSync(new URL(`../web/example/${name}.json`, import.meta.url), 'utf8')), of = Object.fromEntries(example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => [t.audio, t.times.recorded.at(-1)[1]]))
+  const studio = createStudio({ film: {} }); await studio.openExample(example, { blob: {}, sound: async (n) => { const rate = 1000, data = new Float32Array(Math.ceil(of[n] * rate)).fill(0.5); return { buffer: { getChannelData: () => data, sampleRate: rate, duration: of[n] } } } }); return studio
+}
+test('what the whole film comes to: as it first came, and as it stands now', async () => {
+  const studio = await opened('wifi'), { tally } = studio.state; assert.equal(tally.sentences, 3); assert.deepEqual(tally.wrong, [3, 3]); assert.equal(tally.places[0], tally.places[1]); assert.ok(tally.places[0] >= 4); assert.equal(tally.quiet[0], tally.quiet[1])
+  await studio.again(1); assert.deepEqual(studio.state.tally.wrong, [3, 2]); await studio.again(2); await studio.again(3); assert.deepEqual(studio.state.tally.wrong, [3, 0]); assert.deepEqual(studio.state.tally.places, [tally.places[0], 0])
+  const pencil = await opened('pencil'); assert.deepEqual([pencil.state.tally.sentences, pencil.state.tally.wrong, pencil.state.tally.places], [4, [1, 1], [1, 1]]); await pencil.again(3); assert.deepEqual(pencil.state.tally.wrong, [1, 0])
+})
