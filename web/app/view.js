@@ -381,7 +381,7 @@ export function createView(studio, act) {
     if (mode === 'whole') {
       scene = null; const some = spokenAll(), sum = some ? wholeOf({ tally: s.tally, retry: studio.retry(), room: studio.room(), harder: s.source === 'example' && !act.isHarder(), source: s.source }) : null, back = MOMENT.back(s.lines.indexOf(l) + 1), led = drawWay(null), turned = drawMoments()
       name(sum?.title ?? MOMENT.title, turned); put($('line-long'), sum?.text ?? ''); put($('line-count'), ''); put($('line-at'), ''); show($('prev'), some && !(led && stops.includes(`${l.id}:${kind}`))); $('prev').setAttribute('aria-label', back)
-      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, sum.main === 'spread' ? studio.room() : studio.retry(), s.tally.sentences, s.lines.some((k) => k.wide))); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main))
+      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, sum.main === 'spread' ? studio.room() : studio.retry(), s.tally.sentences, s.lines.some((k) => k.wide))); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main)); put($('to-files'), words.lead('finish')); $('to-files').classList.remove('solid')
       const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [words.harderNote({ wrong: s.tally.wrong[1], room: studio.room(), still: s.tally.still[1], tries: Math.max(0, ...s.lines.map((k) => k.tried?.length ?? 0)) }), s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
     }
     show($('lead'), false); show($('to-files'), false); show($('harder-more'), false); drawMoments()
@@ -412,6 +412,8 @@ export function createView(studio, act) {
     show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every sentence is made in it, together
       (l.unsaid || s.lines.some((k) => k.placed)))
     show($('reread'), !mark && s.source === 'own' && !t && !l.approved && !s.busy && ['failed', 'empty', 'no'].includes(l.read)); put($('reread'), l.read === 'no' ? 'Draft the English for this part' : 'Draft it again')
+
+    if (!mark && s.source === 'own' && l.approved && !t && !s.busy && $('voice-one').hidden) { const n = s.lines.indexOf(unapproved()) + 1; put($(n ? 'next' : 'to-files'), words.onward(n, way === 'captions')); show($(n ? 'next' : 'to-files'), true); solid(n ? 'next' : 'to-files', true) }
 
     drawHow(l, s, q)
     show($('undo-box'), s.undo && !s.busy); if (s.undo) put($('undo-text'), { split: 'Split into two sentences.', joined: 'Joined into one sentence.', removed: 'One sentence was removed.' }[s.undo.what])
@@ -614,7 +616,9 @@ export function createView(studio, act) {
   /** The picture that says most about the open sentence: the middle of its quiet part, or the first word. */
   const rest = () => { const l = line(), q = kind === 'quiet' ? longest(l) : null; return q ? (q.start + q.end) / 2 : l.start + Math.min(1.4, long(l) / 3) }
   const stand = () => { act.pause(); act.seek(rest()) }
-  const toApprove = () => { const i = state.lines.findIndex((l) => l.id === open), all = [...state.lines.slice(i + 1), ...state.lines.slice(0, i + 1)], next = all.find((l) => !l.approved && l.text.trim()) ?? all.find((l) => !l.approved && l.read !== 'waiting' && l.read !== 'reading'); if (next) pick(next.id, { seek: true, look: true }); return next }
+  /** The sentence to approve next: one that has its English, else one that needs it. */
+  function unapproved() { const i = state.lines.findIndex((l) => l.id === open), all = [...state.lines.slice(i + 1), ...state.lines.slice(0, i + 1)]; return all.find((l) => !l.approved && l.text.trim()) ?? all.find((l) => !l.approved && l.read !== 'waiting' && l.read !== 'reading') }
+  const toApprove = () => { const next = unapproved(); if (next) pick(next.id, { seek: true, look: true }); return next }
 
   /** Plays, with the film in sight: nobody should hear about a picture they cannot see. On a phone it sticks to the upper edge while it runs. */
   const playPart = () => { resume = false; const [from, to] = target(); play(from, to, true) }
@@ -646,8 +650,8 @@ export function createView(studio, act) {
   on('approve', (e) => { const l = line(); if (e.detail > 1 || twice(`approve${l.id}`)) return; if (l.approved) { studio.approve(l.id, false); return say('Not approved any more.') } studio.approve(l.id); if (state.source !== 'own') say('Approved.'); else { const next = toApprove(), rest = undone(state); say(next ? `Approved. Next, ${words.sentence(state.lines.indexOf(next) + 1).toLowerCase()}.` : rest ? `Approved. ${count(rest, 'sentence')} still being read.` : 'Approved. Every sentence is approved.'); if (next || !rest) $(next ? (touch.matches ? 'line' : 'text') : 'finish').focus({ preventScroll: Boolean(next) }) } })
   on('approve-all', () => { studio.approveAll(); say(state.lines.every((l) => l.approved) ? 'Every sentence is approved.' : 'Every sentence that has English is approved.') })
   on('again', async () => { const id = open, old = line().take; if (twice(`again${id}`)) return; await act.again(id); if (open !== id || line().take === old || watching || scrub.held) return; if ($('line').contains(document.activeElement) || document.activeElement === document.body) reveal($('line')); replay() }) // the new voice is shown at once, from the start of its sentence
-  on('next', () => { if (twice('next')) return; if (watching) return back(); if (scene?.next) visit(scene.next.key); else toWhole() })
-  const toFiles = () => { $('finish').focus({ preventScroll: true }); $('finish').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) }; on('to-files', toFiles); put($('to-files'), words.lead('finish'))
+  on('next', () => { if (twice('next')) return; if (watching) return back(); if (!scene) { if (toApprove()) $(touch.matches ? 'line' : 'text').focus({ preventScroll: true }); return } if (scene.next) visit(scene.next.key); else toWhole() })
+  const toFiles = () => { $('finish').focus({ preventScroll: true }); $('finish').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) }; on('to-files', toFiles)
   /** The one press of the whole video. What it changed is shown at once: from the first sentence that has a new voice, or all of it. */
   on('lead', async () => {
     if (twice('lead')) return; const { what } = $('lead').dataset, was = state.lines, { film } = state
@@ -664,7 +668,7 @@ export function createView(studio, act) {
   on('from-less', () => step('start', -0.1)); on('from-more', () => step('start', 0.1)); on('to-less', () => step('end', -0.1)); on('to-more', () => step('end', 0.1))
   on('join', () => { if (twice('join')) return; const n = state.lines.length; studio.join(line().id); if (state.lines.length === n) { stuck = { of: state.lines, id: line().id, text: words.TOO_LONG }; drawLine(); say(words.TOO_LONG) } else say('Joined. You can undo this.') }); on('remove', () => { if (twice('remove')) return; studio.remove(line().id); pressed.set('undo', performance.now()); $('undo').focus({ preventScroll: true }); reveal($('undo-box')); say('Removed. You can undo this.') }); on('undo', () => { if (twice('undo')) return; studio.undo(); say('Undone.') })
   on('cut', () => { if (twice('cut')) return; const n = state.lines.length, t = now.t; studio.cut(t); const made = state.lines.length > n && state.lines.find((l) => Math.abs(l.start - t) < 0.001); if (made) { pick(made.id); say(`Split at ${exact(t)}. You can undo this.`) } else { const why = state.lines.some((l) => t >= l.start && t <= l.end) ? words.TOO_NEAR : words.NO_PART; stuck = { of: state.lines, id: line().id, text: why, till: performance.now() + 3000 }; drawLine(); say(why) } put($('now-text'), made ? '' : stuck.text) })
-  on('way-captions', () => { way = way === 'captions' ? null : 'captions'; drawAround() }); on('way-voice', () => { way = way === 'voice' ? null : 'voice'; drawAround() })
+  on('way-captions', () => { way = way === 'captions' ? null : 'captions'; drawAround(); drawLine() }); on('way-voice', () => { way = way === 'voice' ? null : 'voice'; drawAround(); drawLine() })
   for (const r of document.getElementsByName('voice')) r.addEventListener('change', () => { if (!state.lines.some((l) => l.take)) { chosen = null; return studio.choose(r.value) } chosen = r.value === state.voice ? null : r.value; drawAround(); drawLine(); if (chosen && state.lines.some((l) => l.placed)) say(`Nothing has changed yet. The next button is: ${$('voice-all').textContent}.`, NOTE, () => chosen === r.value && !state.busy) }); on('voice-all', () => act.voice(undefined, chosen))
   for (const kind of ['film', 'wav', 'vtt', 'srt', 'sheet']) on(`get-${kind}`, () => { if (building) return; if (/vtt|srt/.test(kind) && !state.lines.some((l) => l.approved)) return say(words.NOT_YET, ACT); act.get(kind) })
 

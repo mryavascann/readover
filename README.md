@@ -11,7 +11,7 @@ Readover is for Deaf and hard of hearing people who film in American Sign Langua
 
 ## Check it in two minutes
 
-The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two run on your own Sign-Speak API key. Captions you write yourself need no key. Every step can be taken with or without sound: each word lights up as the voice says it.
+The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two need your own Sign-Speak API key, except for captions you write yourself. Every step can be taken with or without sound: each word lights up as the voice says it.
 
 | What we say | What you press | What you see |
 |---|---|---|
@@ -31,11 +31,13 @@ Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a com
 3. **Choose captions only, or add an English voice.** Both are finished results.
 4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". **How it was checked** opens what each check wrote, and what IRIS 5 had drafted.
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Leave it, or **spread the voice**: Readover finds where one phrase ends and the next begins, and lets the voice breathe there, so it stays with the signing longer. No word is cut or slowed down.
-6. **Try again** has the same voice say the sentence again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
+6. **Try again** has the same voice say the sentence again and checks it twice too. The new one takes over only when both checks wrote your words, small differences aside. **Keep this voice** keeps the one you have.
 7. **Every word lights up as it is said**, and none does while the voice is silent. So the page shows with the eye what the sound does. The times come from the sound itself: the API gives none for single words.
 8. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
 
 It says "No difference found", never "correct". Every step works from the keyboard, and no step needs sound.
+
+**How we tested the word check.** We voiced 40 sentences and changed the approved text in 84 places, one at a time: a name, a number, a "not" or another word. Readover marked all 84. With the text unchanged it marked 2 of the 40 sentences, and in both a third, separate speech-to-text model also wrote something else. `npm test` counts this again from the recorded checks.
 
 ## Where Sign-Speak is used
 
@@ -46,7 +48,7 @@ It says "No difference found", never "correct". Every step works from the keyboa
 | First check of the voice | `/v1/audio/transcriptions` | `asr.1` | [transcription](server/voice.js#L32) |
 | Second check, live over WebRTC | `/v1/realtime/client_secrets`, `/v1/realtime/calls` | `asr.1` | [session](server/session.js#L15), [call from the browser](web/check/listen.js#L62) |
 
-IRIS 5 reads each sentence from its own short clip, so its English stays tied to that stretch of signing. The timing check builds on that: your browser finds where you are moving and compares it with where the voice sounds. The two checks are never told what the text should have been.
+IRIS 5 reads each sentence from its own short clip, so its English stays tied to that stretch of signing. The timing check builds on that: your browser finds where you are moving and compares it with where the voice sounds. The two checks are never told what the text should have been. They share a model but not the way to it, a finished file and a live stream, so they do not always write the same: in the example one wrote "Gibel", the other "Gi".
 
 ## Your video
 
@@ -110,6 +112,6 @@ In 2025, a team of nine Deaf and hard of hearing people and one hearing colleagu
 
 - Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's. The voice and both checks in the example were recorded with the Sign-Speak API on 23 December 2026.
 - Second example film: three more clips from the same dataset, under the same licence. Changed: joined, cropped, trimmed at rest, turned from HDR into ordinary colours. Its sentences are from Wikinews. Voice and checks were recorded on 25 December 2026. We chose this text because names like "802.11n" are hard for a voice; `web/example/CREDITS.txt` says how often we voiced it.
-- Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`. Each test changes one word and checks that Readover marks it.
+- Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`, with what the checks wrote.
 - Signing, speech and transcription: [Sign-Speak](https://www.sign-speak.com/). Readover is an independent entry to the IRIS 5 Hackathon, not a Sign-Speak product.
 - Video files in the browser: [Mediabunny](https://mediabunny.dev/) (MPL-2.0), unchanged, in `web/vendor/`.

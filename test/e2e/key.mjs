@@ -78,8 +78,10 @@ try {
     const { p: c, sent: asked } = await site({ width: 390, height: 844 })
     try {
       await c.go(); await c.wait(900); await c.files('input[type=file]', [film]); await c.until(`/Write the English myself/.test(document.body.innerText)`, 60); await c.click('button', /^Write the English myself/); await c.wait(300)
-      for (const n of [1, 2, 3, 4]) { await c.eval(`document.querySelector('#text').focus()`); await c.type(`This is sentence ${n}.`); await c.wait(700); await c.click('button', /^Approve/); await c.wait(300) }
-      await c.wait(700); await c.click('button', /^Captions only/)
+      for (const n of [1, 2, 3, 4]) { await c.eval(`document.querySelector('#text').focus()`); await c.type(`This is sentence ${n}.`); await c.wait(700); await c.click('button', /^Approve/); await c.wait(300)
+        if (n === 2) { const lit = () => c.eval(`[...document.querySelectorAll('#acts-box .solid')].filter((e) => e.checkVisibility() && !e.disabled).map((e) => e.innerText)`); await c.click('button', /^Sentence 1 .+/); await c.wait(700); assert.deepEqual(await lit(), ['Next: sentence 3'], 'an approved sentence leads on to the next one that is not'); await c.click('button', /^Next: sentence 3/); await c.wait(300); assert.match(await c.eval(`document.querySelector('#line-at').innerText`), /^Sentence 3 of 4/) } }
+      await c.eval('scrollTo(0, 0)'); await c.wait(700); assert.deepEqual(await c.eval(`[...document.querySelectorAll('#acts-box .solid')].filter((e) => e.checkVisibility()).map((e) => e.innerText)`), ['Next: captions or a voice'], 'all approved: one bright button, and it leads to the choice'); await c.click('button', /^Next: captions or a voice/); await c.wait(900); assert.equal(await c.eval('document.activeElement.id'), 'finish')
+      await c.wait(700); await c.click('button', /^Captions only/); await c.eval('scrollTo(0, 0)'); await c.wait(300); assert.deepEqual(await c.eval(`[...document.querySelectorAll('#acts-box .solid')].filter((e) => e.checkVisibility()).map((e) => e.innerText)`), ['Get the captions'])
       for (const [name, id, end] of [[/^Captions for YouTube/, 'get-srt', 'srt'], [/^Captions for web pages/, 'get-vtt', 'vtt']]) {
         await c.wait(700); await c.click('button', name); await c.wait(900)
         const at = await c.eval(`(() => { const a = document.querySelector('#${id}').getBoundingClientRect(), b = document.querySelector('#saved'), r = b.getBoundingClientRect(); return { seen: b.checkVisibility() && r.bottom <= innerHeight, gap: Math.round(r.top - a.bottom), text: b.innerText } })()`)

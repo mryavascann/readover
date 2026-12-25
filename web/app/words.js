@@ -43,7 +43,7 @@ export const neither = (missed, [one, two] = []) => {
 export const smallLeft = (d, was) => `${was ? `Both checks wrote ${quote(was)}. ` : ''}${d.text.toLowerCase().startsWith(d.instead.toLowerCase()) ? `Only one wrote ${quote(d.text)} in full` : `One wrote ${quote(d.instead)} for ${quote(d.text)}`}: a small difference.`
 export const nowSays = (word) => `Now the voice says “${word}”.`
 /** Whoever tried again looks at another voice than the one the whole film is compared with. */
-export const firstVoice = (s) => `The first voice was silent here for ${s.toFixed(1)} seconds.`
+export const firstVoice = (now, first) => `This voice: ${now.toFixed(1)} seconds. The first one: ${first.toFixed(1)}.`
 /** The silences of one sentence, each with its own length: the same numbers that stand in the lines. */
 export const silences = (all) => { const t = all.map((s) => s.toFixed(1)); return t.length ? `No voice for ${[t.slice(0, -1).join(', '), t.at(-1)].filter(Boolean).join(' and ')} seconds.` : '' }
 /** How long nothing is said, and how long it was before the pauses grew. */
@@ -95,6 +95,8 @@ export const SOUND = { name: 'Sound', ask: ['Play with sound', 'Play without sou
 /** Your own film: what is left to do, one short line for every step. */
 export const STEPS = ['Step 1 of 4: mark the sentences', 'Step 2 of 4: approve the English', 'Step 3 of 4: add a voice, or take the captions', 'Step 4 of 4: check the voice, then download']
 export const STEP_CAPTIONS = 'Step 4 of 4: take the captions'
+/** Where an approved sentence leads: to the next one that is not (its number), or to what the film becomes. */
+export const onward = (n, captions) => (n ? `Next: sentence ${n}` : captions ? 'Get the captions' : 'Next: captions or a voice')
 /** What a press runs on is said before it. */
 export const NEEDS_KEY = { read: 'IRIS 5 drafts it from your signing. That needs a Sign-Speak API key. Writing it yourself does not.', voice: 'This needs a Sign-Speak API key.' }
 export const saved = (name) => `Saved with your browser’s downloads: ${name}`
