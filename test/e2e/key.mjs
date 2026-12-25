@@ -60,7 +60,7 @@ try {
     const before = sent.length; await p.wait(700); await p.click('button', /^Voice this sentence|^Try again/); await p.until(`document.querySelector('#key-box').open`); assert.equal(sent.length, before); await p.key('Escape'); await p.wait(700)
   })
   await check('a key entered at the top is there when it is needed, and gone after a reload', async () => {
-    await p.click('button', /API key/); await p.until(`document.querySelector('#key-box').open`); await enter(p, ` ${GOOD}\n`); await p.click('button', /^Use this key/); await p.until(`/in use/.test(document.querySelector('#key').innerText)`); assert.equal(await open(p, 'notice'), false); await p.until(`/key is in use/.test(document.querySelector('#live-text').textContent)`)
+    await p.click('button', /API key/); await p.until(`document.querySelector('#key-box').open`); await enter(p, ` ${GOOD}\n`); await p.wait(700) /* nobody enters a key faster, and a second press at the same place counts as a shaking hand */; await p.click('button', /^Use this key/); await p.until(`/in use/.test(document.querySelector('#key').innerText)`); assert.equal(await open(p, 'notice'), false); await p.until(`/key is in use/.test(document.querySelector('#live-text').textContent)`)
     await p.go(`${p.site}#example`); await p.until(`/Gibel/.test(document.querySelector('#line').innerText)`); assert.match(await link(p), /^API key$/i)
   })
   await check('closing the window in the same moment as the answer still means no', async () => {

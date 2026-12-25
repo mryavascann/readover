@@ -1,5 +1,6 @@
 import { changes } from '../check/heard.js'
 import { tell, byBoth } from '../check/tell.js'
+import { QUIET } from '../check/timing.js'
 
 /** Every sentence the page can say. Kept in one place so none of them promises more than the checks can do. */
 export const NAME = 'Readover'
@@ -17,25 +18,32 @@ export const APPROVED = 'You approved', SAID = 'The voice said'
 export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The signing')
 /** Two presses that both make a new voice: one for the whole example, one for the sentence that is open. */
 export const LIVE = 'Run this example live'
-export const LIVE_MORE = 'A live run makes a new voice for every sentence and checks each one again. It runs on a Sign-Speak API key.'
+export const LIVE_MORE = 'Your own video can be up to 2 minutes long. Captions you write yourself need no key. Reading the signing and making a voice run on a Sign-Speak API key, and so does a live run of the example: a new voice for every sentence, checked again.'
 export const AGAIN_MORE = 'Try again voices and checks this sentence again.'
 /** The first press in the recorded example: the second recording was made and checked on the same day. */
 export const AGAIN_TAPED = 'Recorded example: Try again opens a second recording of the same synthetic voice.'
 export const SPREAD_MORE = 'Longer pauses. The words keep their speed.'
 
+/** Shorter silences are not counted, and whoever still sees one in the lines is told from where on they are. */
+export const NONE_LONG = `No silence over ${QUIET} seconds`
+
 /** A sentence whose voice was checked, one finding at a time: what happened, in one line. */
 export const SCENE = {
   different: 'The voice said a different word.', lost: 'The voice left out a word.', added: 'The voice added a word.', silent: 'Neither check wrote a word.',
-  ways: 'The two checks disagree.', part: 'This voice was not fully checked.', small: 'There is a small difference.', none: 'No difference found.', calm: 'No long quiet part now.', all: 'Both checks wrote every important word you approved.',
+  ways: 'The two checks disagree.', part: 'This voice was not fully checked.', small: 'There is a small difference.', none: 'No difference found.', calm: `${NONE_LONG} now.`, all: 'Both checks wrote every important word you approved.',
   quiet: 'The voice stopped. The signing went on.', kept: 'You kept this voice.', tight: 'These words run together, so there is no place for a longer pause.', spread: 'The voice now has longer pauses.', gone: 'The extra word is gone.',
 }
-/** Whoever comes here for the first time does not know who wrote the second row. `missed`: the approved words that neither of the two wrote. */
-export const neither = (missed) => `Two speech-to-text programs wrote down what they heard.${missed.length ? ` Neither wrote ${missed.length > 1 ? `${missed.slice(0, -1).map(quote).join(', ')} or ` : ''}${quote(missed.at(-1))}.` : ''}`
+/** Whoever comes here for the first time does not know who wrote the second row. `missed`: the approved words that neither of the two wrote; then what each of them wrote instead, when it is about one word. */
+export const neither = (missed, [one, two] = []) => {
+  const heard = 'Two speech-to-text programs wrote down what they heard'
+  if (one && two && missed.length === 1) return `${heard}: ${one === two ? `${quote(one)} both times` : `${quote(one)} and ${quote(two)}`}, not ${quote(missed[0])}.`
+  return `${heard}.${missed.length ? ` Neither wrote ${missed.length > 1 ? `${missed.slice(0, -1).map(quote).join(', ')} or ` : ''}${quote(missed.at(-1))}.` : ''}`
+}
 /** One word of one check is all that is left. */
-export const smallLeft = (d) => `One small thing is left: one of the two programs wrote ${quote(d.instead)}, not ${quote(d.text)}.`
+export const smallLeft = (d) => `One of the two programs wrote ${quote(d.instead)}. The other wrote your word, ${quote(d.text)}.`
 export const nowSays = (word) => `Now the voice says “${word}”.`
 /** How long nothing is said, and how long it was before the pauses grew. */
-export const noVoice = (s, before = null) => (s == null ? `No long quiet part now, ${before.toFixed(1)} seconds before` : `No voice for ${s.toFixed(1)} seconds${before == null ? '' : `, ${before.toFixed(1)} before`}`)
+export const noVoice = (s, before = null) => (s == null ? `${NONE_LONG}. Before: ${before.toFixed(1)}` : `No voice for ${s.toFixed(1)} seconds${before == null ? '' : `. Before: ${before.toFixed(1)}`}`)
 /** While a recorded film is still on its way. */
 export const OPENING = 'Opening the film.'
 /** The whole film in one line: how many sentences came out wrong, and how many still do. `wrong`: [as it first came, now]. */
@@ -45,10 +53,14 @@ export const cameOut = ([was, now], of, unclear = 0) => {
   const first = `${some(was)} came out wrong`; if (now >= was) return unclear ? `${first}, and ${vague}.` : `${first}.`
   return `${first}. Now ${!now ? (unclear ? (of === 1 ? 'it is unclear' : vague) : 'none does') : `${now} ${now === 1 ? 'does' : 'do'}${unclear ? `, and ${vague}` : ''}`}.`
 }
-/** How long nothing is said while the signing goes on, in all: [as it first came, now]. */
-export const silence = ([was, now]) => (!was && !now ? '' : !now ? `The voice has no long silence now. It was ${was.toFixed(1)} seconds.` : `No voice for ${now.toFixed(1)} seconds while the signing goes on.${now < was ? ` It was ${was.toFixed(1)}.` : ''}`)
+/** How long nothing is said while the signing goes on, in all: [as it first came, now]. `spent`: there is nothing left to press against it. */
+export const silence = ([was, now], spent = false) => {
+  if (!now) return was ? `${NONE_LONG} is left. Before: ${was.toFixed(1)} in all.` : ''
+  if (now >= was) return `No voice for ${now.toFixed(1)} seconds while the signing goes on.`
+  return spent ? `No voice for ${now.toFixed(1)} s, down from ${was.toFixed(1)}. No pause can get longer.` : `No voice for ${now.toFixed(1)} seconds of signing, down from ${was.toFixed(1)}.`
+}
 /** The same while it is counted, and short enough for a button. */
-export const counted = (s) => (s ? `No voice: ${s.toFixed(1)} s` : 'No long silence')
+export const counted = (s) => (s ? `No voice: ${s.toFixed(1)} s` : `None over ${QUIET} s`)
 export const sentence = (n, of) => `Sentence ${n}${of ? ` of ${of}` : ''}`
 export const thing = (n, of) => (of === 1 ? '1 thing to look at' : `${n} of ${of} things to look at`)
 /** From the second thing on: the way back to the one before it. */
@@ -64,6 +76,8 @@ export const WAYS = { came: 'As it came', wide: 'Spread' }
 export const lead = (what, n = 0) => ({ again: n === 1 ? 'Try it again' : `Try all ${n} again`, spread: 'Spread the voice everywhere', harder: 'Next: a film with more wrong words', own: COVER.own, finish: 'Go to the downloads' })[what]
 /** Why the second film is so much worse than the first. */
 export const HARDER = 'We chose this text because names like 802.11n are hard for a voice.'
+/** Once they are right, the rows show them written in three ways. */
+export const EITHER = 'The checks can write a name like 802.11n in digits or in words. Both count as the same.'
 /** The large words over a draft, in a film of one's own. */
 export const ASK = 'Is this what you signed?'
 /** While all of it plays: the caption, and one line about the voice at that moment. `back`: the way to the sentence that was open. */
@@ -75,6 +89,10 @@ export const SOUND = { name: 'Sound', ask: ['Play with sound', 'Play without sou
 
 /** Your own film: what is left to do, one short line for every step. */
 export const STEPS = ['Step 1 of 4: mark the sentences', 'Step 2 of 4: approve the English', 'Step 3 of 4: add a voice, or take the captions', 'Step 4 of 4: check the voice, then download']
+export const STEP_CAPTIONS = 'Step 4 of 4: take the captions'
+/** What a press runs on is said before it. */
+export const NEEDS_KEY = { read: 'Read my signing needs a Sign-Speak API key. Writing it yourself does not.', voice: 'This needs a Sign-Speak API key.' }
+export const saved = (name) => `Saved with your browser’s downloads: ${name}`
 
 export const VERDICT = {
   none: { short: 'No difference found', long: 'Two separate speech-to-text checks both wrote every important word of the approved English.' },

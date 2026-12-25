@@ -90,11 +90,13 @@ mark[data-for] > i { grid-area: 1 / 1; font-style: normal; text-decoration: unde
 mark.hit .w, #cover-mine.hit { background: var(--c2); color: var(--c1); box-shadow: 0 0 0 .07em var(--c2); border-radius: 1px } .said mark.hit .w:not(.on), #cover-said mark.hit:not(.saying) > i { background: var(--c1); color: var(--c3); box-shadow: 0 .05em 0 .07em var(--c3) } .said mark.hit .w.on { background: var(--c3); color: var(--c1); box-shadow: 0 .05em 0 .07em var(--c3) } #cover-said .saying > i, .said mark .w.on { text-decoration-color: var(--c1) }
 .held { color: var(--soft) }
 /* a speaker, for sound */
+.loud { display: grid; place-items: center; flex: none } .loud > * { grid-area: 1 / 1 } .loud:has(.on) .horn { visibility: hidden }
 .horn { flex: none; width: 1.125rem; height: .9rem; fill: currentColor; overflow: visible } .horn .arc { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round }
 
 /* the large lines: the voice, for as far as the film does not cover it */
 .ribbon { position: relative; width: calc(100% + 2 * var(--edge)); height: 3.75rem; margin-inline: calc(var(--edge) * -1) }
 .ribbon.right { display: none }
+.bay .ribbon { transition: opacity .3s } body:not([data-playing]) .bay .ribbon { opacity: .45 } /* nothing is said now */
 
 /* the first screen */
 .cover { position: relative; display: flex; flex-direction: column; padding: 0 var(--edge); --reel: clamp(11.5rem, 100svh - 34.625rem, 84vw) }
@@ -137,11 +139,11 @@ mark.hit .w, #cover-mine.hit { background: var(--c2); color: var(--c1); box-shad
 .play svg { width: 1rem; height: 1rem; fill: currentColor }
 body:not([data-voiced]) .deck { padding-top: .625rem }
 /* with or without sound: two halves of one size. The chosen one is filled, in the colour of a choice and not in that of the one thing to press */
-.sound { position: relative; display: grid; grid-template-columns: 1fr 1fr auto; align-items: stretch }
+.sound { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch }
 .sound .btn { min-height: 2.75rem; padding: .25rem .75rem; gap: .5rem; border-radius: 3px 0 0 3px; font-size: 1.0625rem; font-weight: 580; font-stretch: 84%; white-space: nowrap } .sound .btn + .btn { margin-left: -1.5px; border-radius: 0 3px 3px 0 }
 .sound [aria-pressed='true'], .versus [aria-pressed='true'] { background: var(--c2); border-color: var(--c2); color: var(--c1) } .sound [aria-pressed='true']:hover, .versus [aria-pressed='true']:hover { background: color-mix(in oklab, var(--c2) 88%, var(--c1)) }
 .finger { display: none }
-.asks { flex: 1 1 100%; grid-template-columns: 1fr 1fr; gap: .75rem } .asks .btn, .asks .btn + .btn { min-height: 3.5rem; margin: 0; border-radius: 3px; font-size: 1.25rem; font-weight: 680; font-stretch: 88% } .asks .meter { display: none }
+.asks { flex: 1 1 100%; grid-template-columns: 1fr 1fr; gap: .75rem } .asks .btn, .asks .btn + .btn { min-height: 3.5rem; margin: 0; border-radius: 3px; font-size: 1.25rem; font-weight: 680; font-stretch: 88% }
 /* the pointer stands on the button it means, beside its words */
 .asks .solid { position: relative; padding-right: 3rem } .asks .finger { display: block; position: absolute; right: .875rem; bottom: -.5rem; width: 1.625rem; height: 2.0625rem; fill: var(--c1); stroke: var(--c2); stroke-width: 1.8; stroke-linejoin: round; paint-order: stroke; pointer-events: none }
 @media (hover: hover) and (pointer: fine) { .asks .finger { animation: tap 1.15s .5s 3 } } @keyframes tap { 0%, 100% { transform: none } 40% { transform: translate(.5rem, .5rem) } 62% { transform: none } 72% { transform: scale(.84) } }
@@ -149,8 +151,8 @@ body:not([data-voiced]) .deck { padding-top: .625rem }
 .now { flex: 1 1 100%; min-width: 0; min-height: 1.35em; font-size: 1rem; line-height: 1.35; font-stretch: 86%; color: var(--soft); text-wrap: balance } body:is([data-scene='word'], [data-scene='quiet'], [data-scene='write']) .now, body:not([data-voiced]) .now:has(#now-text:empty) { display: none }
 #now-text { min-width: 0; overflow-wrap: anywhere }
 .now[data-kind='quiet'] { color: var(--c3); font-weight: 560 }
-.meter { display: flex; visibility: hidden; align-self: center; gap: 3px; height: 1.625rem; margin-left: .625rem; align-items: center } .meter.on { visibility: visible }
-.meter i { width: 4px; height: 100%; background: var(--c3); transform: scaleY(.14) }
+.meter { display: flex; visibility: hidden; gap: 2px; height: 1.25rem; align-items: center } .meter.on { visibility: visible }
+.meter i { width: 3px; height: 100%; background: currentColor; transform: scaleY(.14) }
 .time { font-size: 1rem; line-height: 1.25; font-weight: 540; font-stretch: 92%; font-variant-numeric: tabular-nums; white-space: nowrap }
 
 .intro { padding-top: 1rem } .intro .step { margin-bottom: .25rem; font-size: 1.0625rem; line-height: 1.3; font-weight: 560; font-stretch: 90% }
@@ -159,7 +161,7 @@ body:not([data-voiced]) .deck { padding-top: .625rem }
 progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 
 /* the whole video: what it came to, one thing to press, and the two rows of the sentence that is heard. Its timeline follows right below */
-.line[data-mode='whole'] :is(.strips, #pair, .folds, .undo, .acts > .fine:not(#harder-more), .acts .btn:not(#lead, #next)) { display: none }
+.line[data-mode='whole'] :is(.strips, #pair, .folds, .undo, .acts > .fine:not(#harder-more), .acts .btn:not(#lead, #next, #to-files)) { display: none }
 .moment { padding-top: .75rem } .moment li { grid-area: 1 / 1; visibility: hidden; display: grid; gap: .25rem; align-content: start } .moment li.here, .few li { visibility: visible } .few { gap: .625rem } .few li { grid-area: auto }
 .moment .words { position: relative; display: block } .moment .mine .fresh { color: var(--c2) } .few li + li .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .moment .mine mark { color: var(--c2); text-decoration: none; font-weight: inherit; box-shadow: 0 .09em 0 var(--c2) }
 /* one sentence after the other: what the first voice said goes, what the new one says comes */
@@ -466,7 +468,7 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 @media (min-width: 68.01rem) and (max-width: 82rem) and (min-height: 33.01rem) { .cover { --about: 8.75rem } [data-scene='whole'] .now { display: none } body[data-scene='whole'][data-few] { --stage: max(14rem, min(52vw / 1.3333, 100svh - 17rem - 9.5vw)) } }
 @media (min-width: 68.01rem) and (max-width: 90rem) and (min-height: 33.01rem) { .acts .btn { padding-inline: .9375rem } .acts .solid { padding-inline: 1.125rem } }
 @media (max-width: 23rem) { .about { max-width: 18rem; text-wrap: wrap } } /* even lines there too */
-@media (max-width: 21.5rem) { .sound:not(.asks) .horn { display: none } } /* so that the film's button and the two halves share one row */
+@media (max-width: 21.5rem) { .sound:not(.asks) .loud { display: none } } /* so that the film's button and the two halves share one row */
 /* a phone with its text at twice the size: two things that stand side by side stand under each other */
 @media (max-width: 18rem) {
   .go, .asks, .acts .versus { grid-template-columns: minmax(0, 1fr); gap: .5rem } .sound { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) } .page .sound .btn, .page .versus .btn { margin: 0; border-radius: 3px; white-space: normal }
@@ -475,8 +477,8 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 @media (max-width: 24rem) { .reel-name p { transition: opacity .2s } .silent .reel-name p { opacity: 0 } } /* what the line says now needs that room */
 /* a short phone: the film, the two rows and the button come before the words that explain */
 @media (max-width: 40rem) and (max-height: 46rem) {
-  .bay .ribbon { height: 1.75rem; margin-block: 0 } body { --high: 28svh } body[data-scene='whole'] { --high: 26svh } body[data-scene='quiet'] { --high: 24svh } .deck { padding-bottom: 0 }
-  .event { display: contents } .event h2 { font-size: 1.875rem } .way { padding-top: .25rem } .line .folds { order: 2 } .line[data-mode='whole'] #line-long { order: 1 } .line[data-mode='quiet'] #line-long { order: 5 } .page .rows, .line[data-mode='quiet'] #pair .said { padding-top: .375rem } .page .rows { gap: .25rem } #strip-signing { height: 1.75rem } #strip-voice { height: 4.25rem }
+  .bay .ribbon { height: 1.75rem; margin-block: 0 } body { --high: 28svh } body[data-scene='whole'] { --high: 26svh } body[data-scene='quiet'] { --high: 21svh } .deck { padding-bottom: 0 }
+  .event { display: contents } .event h2 { font-size: 1.875rem } .line:has(.versus) .event h2 { font-size: min(1.875rem, 7.9vw) } .versus small { display: none } .acts .versus { margin-top: .375rem } .acts .versus .btn { min-height: 2.75rem } /* the two numbers stand above the line */ .way { padding-top: .25rem } .line .folds { order: 2 } .line[data-mode='whole'] #line-long { order: 1 } .line[data-mode='quiet'] #line-long { order: 5 } .page .rows, .line[data-mode='quiet'] #pair .said { padding-top: .375rem } .page .rows { gap: .25rem } #strip-signing { height: 1.75rem } #strip-voice { height: 4.25rem }
   .cover { --reel: clamp(9.5rem, 100svh - 26rem, 75vw) } .about { order: 9; margin-top: 1rem }
 }
 /* wide and low, like a phone on its side, or a tablet on its side: the film beside the words */

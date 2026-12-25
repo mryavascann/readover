@@ -91,7 +91,7 @@ try {
     await p.click('button', /^Try again/); await p.until(`/Now the voice says/.test(document.querySelector('#line-title').innerText)`, 5); assert.equal(await title(p), 'Now the voice says “People”.'); await p.until(`!document.querySelector('#video').paused`, 5); const at = await film3(p); assert.ok(at.at >= 15.5 && at.at < 18.5, `${at.at}`)
     if (pictures) { await p.wait(200); await p.shot(`${pictures}/3-again.png`) } const r = await rows(p); assert.deepEqual([r.mineMarks, r.saidMarks], [[], []]); assert.match(r.said, /^People now write messages/); assert.deepEqual(await filled(p), ['Next: where the voice stopped']); assert.equal(await step(p), '1 The wrong word', 'the step does not change under someone’s hand'); assert.equal(f.seen.length, 0, 'nothing was sent')
   })
-  await check('the next press would be a real one, and asks first', async () => { await p.wait(700); await p.click('button', /^Try again, live/); await p.wait(300); assert.match(await text(p), /Before anything is sent/); await p.key('Escape'); await p.wait(200); assert.equal(f.seen.length, 0) })
+  await check('what was recorded is used up: no second Try again stands beside the button that leads on', async () => { await p.wait(700); assert.equal(await p.eval(`document.querySelector('#again').checkVisibility()`), false); assert.equal(f.seen.length, 0) })
   await check('no fault in the console', async () => assert.deepEqual(p.logs, []))
 } finally { await p.close() }
 
@@ -112,7 +112,7 @@ try {
   })
   await check('the button under the film plays the whole sentence again, so that its words are seen to end', async () => { await n.until(`document.querySelector('#video').paused`, 12); const end = await film3(n); assert.ok(end.at > 24 && end.at < 25.2, `${end.at}`); await n.click('button', /^Play this sentence/); await n.until(`!document.querySelector('#video').paused`, 5); const at = await film3(n); assert.ok(at.at > 15.4 && at.at < 18, `${at.at}`); await n.wait(200); await n.click('button', /^Pause/); await n.wait(200); assert.ok((await film3(n)).still) })
   await check('Spread says what it changed, and can be taken back', async () => {
-    await n.click('button', /^Spread the voice/); await n.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 400 }); await n.wait(500); assert.equal(await title(n), 'The voice now has longer pauses.'); assert.match(await n.eval(`document.querySelector('#gap-name').innerText`), /^No long quiet part now, 4\.2 seconds before$/); assert.deepEqual(await filled(n), ['See the whole video']); if (pictures) await n.shot(`${pictures}/5-spread.png`)
+    await n.click('button', /^Spread the voice/); await n.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 400 }); await n.wait(500); assert.equal(await title(n), 'The voice now has longer pauses.'); assert.match(await n.eval(`document.querySelector('#gap-name').innerText`), /^No silence over 2 seconds\. Before: 4\.2$/); assert.deepEqual(await filled(n), ['See the whole video']); if (pictures) await n.shot(`${pictures}/5-spread.png`)
     await n.wait(700); await n.click('button', /^As it came/); await n.until(`document.querySelector('#video').paused`, 15); await n.wait(200); assert.equal(await title(n), 'The voice stopped. The signing went on.'); assert.match(await n.eval(`document.querySelector('#gap-name').innerText`), /^No voice for 4\.2 seconds$/)
   })
   await check('the last step is the whole video, with the focus on what it came to', async () => {

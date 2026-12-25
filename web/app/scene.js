@@ -50,6 +50,8 @@ export function rowOf({ take, text, busy }) {
 }
 /** The approved words that neither of two programs wrote. Null when it was not two that wrote something else. */
 const missed = ({ verdict, result: r }, text) => (verdict === 'different' && r.checks > 1 && !r.empty ? [...new Set(changes(r, text).map((d) => d.text).filter((w) => w && text.split(w).length === 2))] : null) // a word that stands there twice may have been written once
+/** What the two programs wrote for the one word that is wrong, each in its turn. */
+const instead = (r, text) => { const [d, ...more] = changes(r, text); return d?.text && !more.length ? (d.second === undefined ? [d.instead, d.instead] : [d.instead, d.second]) : [] }
 /** One little word that one of two checks wrote another way, and nothing else. */
 const last = ({ checks, small: [d, ...more] }) => (checks > 1 && d && !more.length && d.check != null && d.text && d.instead ? d : null)
 /** What was wrong before is right now: the word that came back, or nothing. */
@@ -73,7 +75,7 @@ export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was =
   if (l.kept) return done('kept', SCENE.kept)
   if (t.verdict === 'none' || t.verdict === 'small') { const now = putRight(l), more = t.verdict === 'none' ? SCENE.all : now ? (last(r) ? words.smallLeft(last(r)) : words.differs(r, text)) : `${differs} ${l.noneBetter ? words.noneBetter('small') : words.VERDICT.small.long}`; return now ? done('fixed', now, more) : done(t.verdict === 'none' ? 'clear' : 'small', SCENE[t.verdict], more) }
   // Only one reading stands on the screen here. And once no try was better, nothing asks for another one: that button is gone.
-  const lost = missed(t, text), more = [lost ? words.neither(lost.slice(0, 3)) : '', sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : blank(r) ? 'The other check wrote nothing.' : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
+  const lost = missed(t, text), more = [lost ? words.neither(lost.slice(0, 3), instead(r, text)) : '', sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : blank(r) ? 'The other check wrote nothing.' : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
   return done('open', SCENE[sort], more, l.noneBetter ? 'next' : 'again')
 }
 /**
@@ -82,7 +84,7 @@ export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was =
  * @returns `main`: the one button that is filled: again, spread, harder, own (a film of one's own) or finish (the downloads)
  */
 export function wholeOf({ tally: { sentences, wrong, unclear = 0, quiet }, retry, room, harder = false, source = 'example' }) {
-  return { title: !sentences ? words.MOMENT.title : words.cameOut(wrong, sentences, unclear), text: words.silence(quiet), main: retry ? 'again' : room ? 'spread' : harder ? 'harder' : source === 'own' ? 'finish' : 'own' }
+  return { title: !sentences ? words.MOMENT.title : words.cameOut(wrong, sentences, unclear), text: words.silence(quiet, !retry && !room), main: retry ? 'again' : room ? 'spread' : harder ? 'harder' : source === 'own' ? 'finish' : 'own' }
 }
 /**
  * The way through the example. A step with nothing to show is left out. `key`: the finding that is open, or null for the whole video.

@@ -4,7 +4,7 @@
 
 Readover is for Deaf and hard of hearing people who film in American Sign Language (ASL) and want an English voice on the video too. Sign-Speak's IRIS 5 drafts the English from your signing, you approve it, and a synthetic voice says it. Then Readover writes down what the voice said and shows where it stopped while you were still signing, so you can read it before you publish.
 
-![Readover with the example film open. The large words say: The voice said a different word. Under the film there are two rows. You approved: People now write messages on computer screens. The voice said: Gibel now write messages on computer screens.](docs/readover.png)
+![Readover with the example film open. The large words say: The voice said a different word. Under the film there are two rows. You approved: People now write messages on computer screens. The voice said: Gibel now write messages on computer screens. The word the voice is saying at this moment is lit.](docs/readover.png)
 
 **Watch:** [VIDEO LINK]
 **Try it:** [LIVE LINK]
@@ -16,8 +16,8 @@ The first four rows need no key, no account and no video of your own: two finish
 | What we say | What you press | What you see |
 |---|---|---|
 | The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, or **Watch without sound** | You approved "People". One check wrote "Gibel", the other "Gi". **Try again**, and the voice says "People". |
-| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 3.9 seconds" goes away: the voice now takes its breaths where the phrases end, and lasts as long as the signing. |
-| It holds for a whole film. | **See the whole video**, then **Spread the voice everywhere** | 1 of 4 sentences came out wrong, now none does. 9.8 seconds without a voice, now no long silence. |
+| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 3.9 seconds" goes away: the voice now takes longer breaths where the phrases end, and stays with the signing longer. |
+| It holds for a whole film. | **See the whole video**, then **Spread the voice everywhere** | 1 of 4 sentences came out wrong, now none does. 9.8 seconds without a voice, now no silence over 2 seconds. |
 | Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none. |
 | The same checks run live. *Needs your key.* | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
 | It works on your video. *Needs your key.* | **Use my own video**, up to 2 minutes of ASL | Your sentences are found in the page. Sign-Speak drafts the English after you agree. |

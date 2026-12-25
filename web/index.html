@@ -71,8 +71,7 @@
       <div class="deck" id="panel">
         <button class="btn play" id="line-play" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path id="line-shape" d="M4 2 18 10 4 18Z"/></svg><span id="line-word">Play this sentence</span></button>
         <div class="sound" id="sound" role="group" aria-label="Sound" hidden>
-          <button class="btn" id="sound-on" type="button"><svg class="horn" viewBox="0 0 20 16" aria-hidden="true" focusable="false"><path d="M0 5h4l5-5v16l-5-5H0z"/><path class="arc" d="M12 4.2a5 5 0 0 1 0 7.6M14.6 1.4a9 9 0 0 1 0 13.2"/></svg><span id="sound-on-word">Play with sound</span><svg class="finger" id="finger" viewBox="0 0 24 30" aria-hidden="true" focusable="false"><path d="M3 1.5v21.2l5-4.6 3.5 8.6 4.6-1.9-3.5-8.4h7z"/></svg></button><button class="btn" id="sound-off" type="button">Play without sound</button>
-          <span class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <button class="btn" id="sound-on" type="button"><span class="loud" aria-hidden="true"><svg class="horn" viewBox="0 0 20 16" focusable="false"><path d="M0 5h4l5-5v16l-5-5H0z"/><path class="arc" d="M12 4.2a5 5 0 0 1 0 7.6M14.6 1.4a9 9 0 0 1 0 13.2"/></svg><span class="meter" id="meter"><i></i><i></i><i></i><i></i></span></span><span id="sound-on-word">Play with sound</span><svg class="finger" id="finger" viewBox="0 0 24 30" aria-hidden="true" focusable="false"><path d="M3 1.5v21.2l5-4.6 3.5 8.6 4.6-1.9-3.5-8.4h7z"/></svg></button><button class="btn" id="sound-off" type="button">Play without sound</button>
         </div>
         <div class="stuck" id="stuck" hidden><p>This browser is not playing the sound. Every word it says is on the screen.</p><button class="btn" id="sound-retry" type="button">Try the sound again</button></div>
         <p class="now" id="now"><span id="now-text"></span></p>
@@ -105,6 +104,7 @@
           <button class="btn solid" id="voice-one" type="button" hidden>Voice this sentence</button>
           <button class="btn" id="reread" type="button" hidden>Read it again</button>
           <button class="btn" id="next" type="button" hidden>Next</button>
+          <button class="btn" id="to-files" type="button" hidden></button>
         </div>
         <p class="fine" id="again-more" hidden></p><p class="fine" id="spread-more" hidden></p><p class="fine" id="harder-more" hidden></p>
         <div class="row undo" id="undo-box" hidden><p id="undo-text"></p><button class="btn" id="undo" type="button">Undo</button></div>
@@ -178,6 +178,7 @@
     <div class="row intro-ways" id="intro-ways" hidden>
       <button class="btn solid" id="read-all" type="button">Read my signing</button>
       <button class="btn" id="write" type="button">Write the English myself</button>
+      <p class="fine" id="ways-more" hidden></p>
     </div>
 
     <section class="all" id="all" aria-labelledby="all-title" hidden>
@@ -203,6 +204,7 @@
         <button class="btn" id="get-vtt" type="button">Captions for web pages (VTT)</button>
         <button class="btn" id="get-srt" type="button">Captions for YouTube and editors (SRT)</button>
         <button class="btn" id="get-sheet" type="button">What the checks found (TXT)</button>
+        <p class="fine" id="saved" hidden></p>
       </div>
       <fieldset class="voices" id="voices" hidden>
         <legend id="voices-name">Which voice?</legend>
@@ -224,7 +226,7 @@
 <footer class="credits">
   <p id="credit-made" hidden></p>
   <p id="credit-film">Example film: 2M-Flores-ASL (Meta), <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>, clips joined and cropped. The voice is synthetic, not the signer’s. <a href="example/CREDITS.txt" target="_blank" rel="noopener">Full credits</a></p>
-  <p>Signing and speech by Sign-Speak. An independent entry, not made by Sign-Speak.</p>
+  <p>Signing and speech by Sign-Speak. An independent hackathon entry, not made by Sign-Speak.</p>
 </footer>
 
 <div class="drophint" id="drophint" hidden><p class="big" id="drop-text">Drop your video to open it</p></div>
@@ -242,7 +244,7 @@
 
 <dialog id="key-box" aria-labelledby="key-title">
   <h2 class="big" id="key-title">Use your Sign-Speak key</h2>
-  <p>Live work runs on your key and uses its credit. The recorded example and captions you write yourself need no key.</p>
+  <p>Sign-Speak reads the signing and makes the voice. That runs on your key and uses its credit. The recorded example and captions you write yourself need no key. <a href="https://develop.sign-speak.com/" target="_blank" rel="noopener noreferrer">Where to get a key</a></p>
   <div class="key-in"><label for="key-field">Sign-Speak API key</label><input id="key-field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" aria-describedby="key-where key-miss" data-1p-ignore data-lpignore="true" data-bwignore="true" autofocus></div>
   <p class="fine" id="key-where">Your key stays in this page’s memory and goes only to Sign-Speak, through this site’s server, which does not store or log it. Leave, close or reload the page and it is gone.</p>
   <p class="miss" id="key-miss" role="alert"></p>

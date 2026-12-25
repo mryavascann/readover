@@ -118,7 +118,7 @@ async function openExample(asked = false, which = WORK, quiet = false) {
 }
 
 function save(blob, name) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); view.saved(name)
 }
 async function download(kind) {
   const name = (studio.state.name || 'video').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/ +/g, '-') || 'video'
@@ -127,7 +127,6 @@ async function download(kind) {
   view.building(true)
   try {
     if (kind === 'wav') save(toWav(await studio.sound()), `${name}-voice.wav`); else save(await studio.film(), `${name}-with-voice.mp4`)
-    view.say('Your file is ready.')
   } catch (e) { view.fail(e.code === 'network' ? 'network' : 'no_sound_encoder') } finally { view.building(false) }
 }
 

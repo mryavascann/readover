@@ -62,7 +62,7 @@ function standing(l, s) {
   if (l.draft) return { short: 'No English here', long: 'Type the English. What Sign-Speak read is below.' }
   if (l.read === 'failed') return { short: 'Not read', long: words.problem(l.code) }
   if (l.read === 'empty') return { short: 'No signing found', long: words.EMPTY }
-  return { short: 'Not read yet', long: 'Have this part read, or type the English yourself.' }
+  return { ask: 'Write the English.', short: 'Not read yet', long: 'Type it yourself, or have this part read.' }
 }
 
 /** The marks on the timeline. Two sentences that touch share one mark, so moving it moves both. */
@@ -377,10 +377,10 @@ export function createView(studio, act) {
     if (mode === 'whole') {
       scene = null; const some = spokenAll(), sum = some ? wholeOf({ tally: s.tally, retry: studio.retry(), room: studio.room(), harder: s.source === 'example' && !act.isHarder(), source: s.source }) : null, back = MOMENT.back(s.lines.indexOf(l) + 1), led = drawWay(null), turned = drawMoments()
       name(sum?.title ?? MOMENT.title, turned); put($('line-long'), sum?.text ?? ''); put($('line-count'), ''); put($('line-at'), ''); show($('prev'), some && !(led && stops.includes(`${l.id}:${kind}`))); $('prev').setAttribute('aria-label', back)
-      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, studio.retry())); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid')
-      const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [words.HARDER, s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
+      show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, studio.retry())); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main))
+      const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [s.tally.wrong[1] ? words.HARDER : words.EITHER, s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
     }
-    show($('lead'), false); show($('harder-more'), false); drawMoments()
+    show($('lead'), false); show($('to-files'), false); show($('harder-more'), false); drawMoments()
     const q = longest(l), seen_ = Boolean(t) && (l.wide || compared.has(t))
     scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(t)?.long || null : null, can, compared: seen_ }) : null
     const sc = scene, waits = s.busy === 'voicing', row = mode === 'word' ? sc ?? (l.busy ? rowOf(l) : null) : mode === 'quiet' ? rowFor(l) : null, key = `${l.id}:${kind}`, led = drawWay(waits ? '' : key)
@@ -400,11 +400,10 @@ export function createView(studio, act) {
     // the buttons: one of them is filled, and it is the one that leads on
     const main = sc?.main, ask = !mark && !(t && l.approved) && !l.busy && !l.approved, asks = asking(), solid = (id, yes) => $(id).classList.toggle('solid', Boolean(yes) && !asks), word = kind === 'word'
     show($('approve'), !mark && !(t && l.approved) && !l.busy); solid('approve', ask); put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
-    show($('again'), sc && word && t.verdict !== 'none' && !l.noneBetter && !l.kept); solid('again', main === 'again'); show($('again-more'), !$('again').hidden && (s.recorded || s.source === 'example')); put($('again-more'), s.recorded && l.again ? words.AGAIN_TAPED : words.AGAIN_MORE); put($('again'), s.recorded && !l.again ? 'Try again, live' : 'Try again'); $('again').disabled = Boolean(s.busy)
+    show($('again'), sc && word && t.verdict !== 'none' && !l.noneBetter && !l.kept && (!s.recorded || l.again)); solid('again', main === 'again'); show($('again-more'), !$('again').hidden && s.source === 'example'); put($('again-more'), s.recorded ? words.AGAIN_TAPED : words.AGAIN_MORE); $('again').disabled = Boolean(s.busy) // what was recorded can be used once
     show($('keep'), sc && word && DECIDE.includes(t.verdict)); put($('keep'), l.kept ? 'Undo keep' : 'Keep this voice'); $('keep').classList.toggle('link', l.kept)
     const two = sc && !word && can && seen_, sum = (map) => words.counted(map.get(t)?.all ?? 0); show($('spread'), sc && !word && can && (two || q)); solid('spread', main === 'spread'); show($('came'), two); $('both').classList.toggle('versus', Boolean(two)); put($('spread-word'), two ? words.WAYS.wide : 'Spread the voice')
     put($('came-quiet'), two ? sum(quietWas) : ''); put($('spread-quiet'), two ? sum(quietWide) : ''); for (const [id, yes] of [['came', !l.wide], ['spread', l.wide]]) if (two) $(id).setAttribute('aria-pressed', String(yes)); else $(id).removeAttribute('aria-pressed'); show($('spread-more'), !$('spread').hidden && !two); put($('spread-more'), words.SPREAD_MORE)
-    { const row = $('next').parentNode, first = main === 'next'; if (first !== (row.firstElementChild === $('next'))) row[first ? 'prepend' : 'append']($('next')) } // what leads on stands first
     show($('next'), sc && !waits); solid('next', main === 'next'); put($('next'), sc?.next ? sc.next.label : words.WHOLE)
     show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every sentence is made in it, together
       (l.unsaid || s.lines.some((k) => k.placed)))
@@ -458,7 +457,7 @@ export function createView(studio, act) {
     const rest = unread(s.lines).length
     put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? `The example, ${s.lines.some((l) => l.readNow) ? 'voiced and read live' : 'voiced live'}, in the ${words.voiceName(s.voice)} voice` : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
     show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
-    show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && approved < s.lines.filter((l) => l.text.trim()).length && s.busy !== 'reading')
+    show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && s.lines.filter((l) => l.text.trim() && !l.approved).length > 1 && s.busy !== 'reading') // for one there is Approve
   }
 
   // ---------- above and below the lines ----------
@@ -473,8 +472,8 @@ export function createView(studio, act) {
     for (const id of ['taped', 'credit-made']) { show($(id), s.recorded); put($(id), s.recorded ? words.exampleLabel(s.recorded) : '') }
     show($('whole'), s.phase === 'editing' && !watching); show($('play'), !watching); show($('total'), !watching) // the button under the film plays and holds it then
     { const all = [$('line-play'), $('sound')], held = document.activeElement; if (broad.matches) all.reverse(); if ($('panel').firstElementChild !== all[0]) { $('panel').prepend(...all); if (all.some((e) => e.contains(held))) held.focus({ preventScroll: true }) } } // beside the words, the one that holds the film stands where it stood on the first screen
-    const at = stepOf(s); show($('step'), at); put($('step'), at ? words.STEPS[at - 1] : ''); { const home = s.phase === 'marking' ? $('intro') : $('place'); if ($('step').parentNode !== home) home.prepend($('step')) } show($('credit-film'), !own); put($('signing-name'), words.laneName(s.source))
-    drawSound(); put($('total'), [s.quiet ? `No voice for ${seconds(s.quiet)} in all` : voiced && s.signing.length ? 'No long quiet part' : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
+    const at = stepOf(s); show($('step'), at); put($('step'), at === 4 && !voiced ? words.STEP_CAPTIONS : at ? words.STEPS[at - 1] : ''); show($('ways-more'), !keyHeld); put($('ways-more'), words.NEEDS_KEY.read); { const home = s.phase === 'marking' ? $('intro') : $('place'); if ($('step').parentNode !== home) home.prepend($('step')) } show($('credit-film'), !own); put($('signing-name'), words.laneName(s.source))
+    drawSound(); put($('total'), [s.quiet ? `No voice for ${seconds(s.quiet)} in all` : voiced && s.signing.length ? words.NONE_LONG : '', voiced && voiced < s.lines.length && !s.busy ? `${count(s.lines.length - voiced, 'part')} with no voice` : ''].filter(Boolean).join(', '))
     put($('voice-name'), voiced ? 'The voice' : 'No voice yet')
 
     // what is happening right now
@@ -495,10 +494,11 @@ export function createView(studio, act) {
     put($('finish-more'), making ? 'Your files will be here when both checks are done.' : all ? [s.back && !s.recorded ? BACK : '', unclear || `${s.name ? `${s.name}. ` : ''}The captions hold the approved English.`, wordless ? `${count(wordless, 'part')} without English: no caption and no voice there.` : ''].filter(Boolean).join(' ') : partly ? `${count(missing, 'sentence')} ${missing === 1 ? 'has' : 'have'} no voice yet. A video you download now stays silent there.${unclear ? ` ${unclear}` : ''}` : !approved ? words.NOT_YET : `${approved} of ${count(s.lines.length, 'sentence')} approved. Captions and the voice use approved sentences only.${wordless ? ` ${count(wordless, 'part')} still without English.` : ''}`)
     for (const [id, w] of [['way-captions', 'captions'], ['way-voice', 'voice']]) $(id).setAttribute('aria-expanded', String(way === w))
     const choose = way === 'voice' || (all && own); show($('voices'), choose && !s.busy); if (!choose || chosen === s.voice) chosen = null; for (const r of document.getElementsByName('voice')) r.checked = r.value === (chosen ?? s.voice)
-    put($('voices-name'), all ? 'Change the voice' : 'Which voice?'); put($('voices-more'), voiced ? `Your sentences have the ${words.voiceName(s.voice)} voice now. Another voice means every sentence is voiced and checked again.` : `A synthetic voice. Each sentence is voiced, then checked twice.${s.hasSound ? ' It takes the place of the sound in your video.' : ''}`); show($('voice-all'), !all || chosen); put($('voice-all'), !voiced ? 'Make the voice' : chosen ? `Voice ${count(filled.length, 'sentence')} again` : `Voice ${count(missing, 'more sentence')}`)
+    put($('voices-name'), all ? 'Change the voice' : 'Which voice?'); put($('voices-more'), (keyHeld ? '' : `${words.NEEDS_KEY.voice} `) + (voiced ? `Your sentences have the ${words.voiceName(s.voice)} voice now. Another voice means every sentence is voiced and checked again.` : `A synthetic voice. Each sentence is voiced, then checked twice.${s.hasSound ? ' It takes the place of the sound in your video.' : ''}`)); show($('voice-all'), !all || chosen); put($('voice-all'), !voiced ? 'Make the voice' : chosen ? `Voice ${count(filled.length, 'sentence')} again` : `Voice ${count(missing, 'more sentence')}`)
     const silent = s.lines.length - voiced, warns = partly || (all && Boolean(unclear || silent)), next = all || partly ? s.lines.find(undecided) : null; $('finish-more').classList.toggle('fine', !warns); show($('go-open'), next); if (next) put($('go-open'), `Go to ${words.sentence(s.lines.indexOf(next) + 1).toLowerCase()}`)
     put($('get-film'), `Video with the voice (MP4)${silent ? `, ${count(silent, 'part')} silent` : ''}`); if (warns) $('get-film').setAttribute('aria-describedby', 'finish-more'); else $('get-film').removeAttribute('aria-describedby')
     show($('downloads'), all || partly || (way === 'captions' && !making)); show($('get-film'), all || partly); show($('get-wav'), (all || partly) && noFilm); show($('get-sheet'), all || partly); for (const id of ['get-film', 'get-wav', 'get-vtt', 'get-srt', 'get-sheet']) $(id).setAttribute('aria-disabled', String(building || (!approved && /vtt|srt/.test(id)))) // still reachable, so the focus stays where it is
+    if (savedOf && savedOf !== s.film) { savedOf = null; show($('saved'), false) }
     drawAlarm()
   }
 
@@ -524,7 +524,7 @@ export function createView(studio, act) {
   // ---------- every change ----------
   let since = Date.now(), ticking = 0, stopping = false, rushed = new Map()
   /** Own film: which of the four steps is next. */
-  const stepOf = (s) => { if (s.source !== 'own' || !['marking', 'editing'].includes(s.phase)) return 0; if (s.phase === 'marking') return 1; const said = s.lines.filter((l) => l.text.trim()); if (s.busy === 'reading' || !said.length || said.some((l) => !l.approved)) return 2; return said.every((l) => l.placed) && s.busy !== 'voicing' || (way === 'captions' && !s.busy) ? 4 : 3 }
+  const stepOf = (s) => { if (s.source !== 'own' || !['marking', 'editing'].includes(s.phase)) return 0; if (s.phase === 'marking') return 1; const said = s.lines.filter((l) => l.text.trim()); if (s.busy === 'reading' || !said.length || said.some((l) => !l.approved) || (said.length < s.lines.length && !way && !s.busy && !said.some((l) => l.placed))) return 2; return said.every((l) => l.placed) && s.busy !== 'voicing' || (way === 'captions' && !s.busy) ? 4 : 3 }
   const undone = (s) => s.lines.filter((l) => l.busy || ['waiting', 'reading'].includes(l.read)).length
   /** The button that was pressed is gone or cannot be used now: the focus goes where the work is, or where its result is. */
   const gone = (e) => e && e !== document.body && (!e.isConnected || e.disabled || (e.checkVisibility ? !e.checkVisibility() : e.offsetParent === null))
@@ -589,7 +589,7 @@ export function createView(studio, act) {
       if (l.take && !l.busy && (l.take !== o.take || (o.busy && !(o.busy === 'trying' && trial.includes(l.take))))) { const st = l.id === open && scene ? { short: scene.title.replace(/\.$/, ''), long: scene.text } : standing(l, s); say(l.take.verdict === 'none' ? `${where} ${st.short}.` : `${where} ${st.short}. ${st.long}`, l.take.verdict === 'none' ? NOTE : ACT) } else if (l.noneBetter && !o.noneBetter) say(`${where} ${words.noneBetter(l.take?.verdict)}`, ACT)
       else if (l.kept !== o.kept && l.take && l.take === o.take) say(l.kept ? `${where} You kept this voice.` : `${where} Not kept.`)
       if (o.take && !l.take && !l.busy && l.text !== o.text) say(`${where} The words changed, so this sentence has no voice now.`); else if (l.take && !o.take && !o.busy && l.text !== o.text) say(`${where} The same words again, so the voice is back.`)
-      if (spread.length === 1 && spread[0] === l) say(l.placed?.quiet.length ? `Now there is no voice for ${seconds(l.placed.quiet.reduce((n, q) => n + long(q), 0))}.` : 'No long quiet part in this sentence now.')
+      if (spread.length === 1 && spread[0] === l) say(l.placed?.quiet.length ? `Now there is no voice for ${seconds(l.placed.quiet.reduce((n, q) => n + long(q), 0))}.` : `${words.NONE_LONG} in this sentence now.`)
     }
   }
 
@@ -643,10 +643,11 @@ export function createView(studio, act) {
   on('approve-all', () => { studio.approveAll(); say(state.lines.every((l) => l.approved) ? 'Every sentence is approved.' : 'Every sentence that has English is approved.') })
   on('again', async () => { const id = open, old = line().take; if (twice(`again${id}`)) return; await act.again(id); if (open !== id || line().take === old || watching || scrub.held) return; if ($('line').contains(document.activeElement) || document.activeElement === document.body) reveal($('line')); replay() }) // the new voice is shown at once, from the start of its sentence
   on('next', () => { if (twice('next')) return; if (watching) return back(); if (scene?.next) visit(scene.next.key); else toWhole() })
+  const toFiles = () => { $('finish').focus({ preventScroll: true }); $('finish').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) }; on('to-files', toFiles); put($('to-files'), words.lead('finish'))
   /** The one press of the whole video. What it changed is shown at once: from the first sentence that has a new voice, or all of it. */
   on('lead', async () => {
     if (twice('lead')) return; const { what } = $('lead').dataset, was = state.lines, { film } = state
-    if (what === 'own') return void (state.busy ? fail('working') : $('file').click()); if (what === 'harder') return void act.harder(); if (what === 'finish') { $('finish').focus({ preventScroll: true }); return $('finish').scrollIntoView({ block: 'start', behavior: slow.matches ? 'auto' : 'smooth' }) }
+    if (what === 'own') return void (state.busy ? fail('working') : $('file').click()); if (what === 'harder') return void act.harder(); if (what === 'finish') return toFiles()
     if (what === 'again') await act.againAll(); else { for (const l of state.lines) if (l.take) compared.add(l.take); studio.spreadAll(true) }
     const first = what === 'again' ? state.lines.find((l) => l.take !== was.find((o) => o.id === l.id)?.take) : state.lines[0]; if (!first || !watching || state.film !== film || state.busy) return
     resume = false; reveal($('line')); if (act.sound()) play(Math.max(0, first.start - LEAD))
@@ -707,8 +708,11 @@ export function createView(studio, act) {
   let refused = -1e6
   let quitKey = () => {}
   const drawKey = (held) => { keyHeld = held; for (const id of ['key-link', 'key-here-link']) put($(id), held ? words.KEY.held : words.KEY.link); drawAround() }
+  let savedOf = null
   return {
     video, draw, time, say,
+    /** A browser may save a file without a sign. The page says it, and under which name. */
+    saved(name) { savedOf = state.film; put($('saved'), words.saved(name)); show($('saved'), true); say(words.saved(name)) },
     /** The first screen, or the work. `led`: someone asked for it, so the focus comes along. Says whether that is a change. */
     show(name, led = false) {
       if (name === seen) return false; const was = seen; seen = name; document.body.dataset.view = name; if (name === 'first') { act.pause(); watching = false; $('own').disabled = false } else { if (state.source === 'example' && state.phase === 'editing' && act.isHarder()) watching = true; draw(state); say(owed); owed = '' } if (was === null) return true
