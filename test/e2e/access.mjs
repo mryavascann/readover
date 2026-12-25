@@ -129,6 +129,6 @@ try {
   })
   await check('every quiet part is wide enough to press', async () => { await m.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await m.go(`${m.site}#example`); await m.until(`document.querySelectorAll('.gap').length > 0`, 30); assert.ok((await m.eval(`[...document.querySelectorAll('.gap')].map((e) => e.getBoundingClientRect().width)`)).every((w) => w >= 24)) })
   await m.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true }); await m.wait(300)
-  await check('the total stays on a 320 wide screen', async () => assert.match(await m.eval(`[...document.querySelectorAll('#total')].filter((e) => e.checkVisibility()).map((e) => e.innerText).join()`), /9\.8/))
+  await check('the longest silence stays on a 320 wide screen', async () => assert.match(await m.eval(`[...document.querySelectorAll('#total')].filter((e) => e.checkVisibility()).map((e) => e.innerText).join()`), /^Longest silence\s4\.2 s$/))
 } finally { await m.close() }
 console.log(`${checks.filter(Boolean).length}/${checks.length}`); process.exitCode = checks.every(Boolean) ? 0 : 1
