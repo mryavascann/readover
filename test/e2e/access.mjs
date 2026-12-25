@@ -27,9 +27,9 @@ try {
   await check('while an odd word is spoken, both rows under the film show it, marked and in front', async () => {
     await p.eval(`document.querySelector('#scrub').focus()`); await p.key('Home'); await p.key('ArrowRight', 32); await p.wait(300); await p.click('button', /^Play without sound/); await p.until(lit('People', 'Gibel'), 15); await p.click('button', /^Pause$/).catch(() => {})
   })
-  await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60)
+  await p.files('input[type=file]', [film]); await p.until(`/Draft the English/.test(document.body.innerText)`, 60)
   await check('reading: the focus goes to the running work, the start is said at once, and the focus ends on the open line', async () => {
-    await p.eval('heard.length = 0'); await press(p, /^Read my signing/); await agree(p); await p.wait(1300); assert.equal(await focus(p), 'job'); assert.match(JSON.stringify(await heard(p)), /Reading the signing, 4 parts/)
+    await p.eval('heard.length = 0'); await press(p, /^Draft the English/); await agree(p); await p.wait(1300); assert.equal(await focus(p), 'job'); assert.match(JSON.stringify(await heard(p)), /Reading the signing, 4 parts/)
     await p.until(`${idle} && document.querySelectorAll('#list li').length === 4`, 60); await p.wait(200); assert.equal(await focus(p), 'line')
   })
   await check('Enter held down, or pressed twice, approves one line only, and the focus is on the next one', async () => {
@@ -58,7 +58,7 @@ try {
 
 const o = await drive({ handlers: f.handlers, inject: `${f.inject ?? ''};${ears}` })
 try {
-  await o.go(`${o.site}#example`); await o.until(`/Gibel/.test(document.body.innerText)`); await o.files('input[type=file]', [film]); await o.until(`/Read my signing/.test(document.body.innerText)`, 60); await press(o, /^Write the English myself/)
+  await o.go(`${o.site}#example`); await o.until(`/Gibel/.test(document.body.innerText)`); await o.files('input[type=file]', [film]); await o.until(`/Draft the English/.test(document.body.innerText)`, 60); await press(o, /^Write the English myself/)
   await check('joining keeps both sentences, removing can be undone, and the page says so in words', async () => {
     assert.equal(await focus(o), 'line'); const type = async (t) => { await o.eval(`document.querySelector('#text').focus()`); await o.type(t) }; await type('First part.'); await o.click('button', /^Sentence 2/); await type('Second part.'); await o.click('button', /^Sentence 1/); await o.eval(`document.querySelector('#marks').open = true`)
     await press(o, /^Join with next/); await o.wait(100); assert.equal(await o.eval(`document.querySelector('#text').value`), 'First part. Second part.'); await press(o, /^Undo/); await o.wait(100); assert.deepEqual(await o.eval(`[...document.querySelectorAll('#list .text')].slice(0, 2).map((e) => e.innerText)`), ['First part.', 'Second part.'])
@@ -67,7 +67,7 @@ try {
   await check('one’s own words: each approval leads to the next empty part, the step stays the same until every part is done, and Approve all waits for a second one', async () => {
     const q = await drive({ width: 1536, height: 730, handlers: f.handlers, inject: f.inject }), step = () => q.eval(`document.querySelector('#step').innerText`)
     try {
-      await q.go(); await q.wait(500); await q.files('input[type=file]', [film]); await q.until(`/Read my signing/.test(document.body.innerText)`, 60); assert.match(await q.eval(`document.querySelector('#ways-more').innerText`), /needs a Sign-Speak API key/); await press(q, /^Write the English myself/); await q.wait(300); assert.equal(await q.eval(`document.querySelector('#line-title').innerText.replace(/\\s+/g, ' ')`), 'Write the English.')
+      await q.go(); await q.wait(500); await q.files('input[type=file]', [film]); await q.until(`/Draft the English/.test(document.body.innerText)`, 60); assert.match(await q.eval(`document.querySelector('#ways-more').innerText`), /needs a Sign-Speak API key/); await press(q, /^Write the English myself/); await q.wait(300); assert.equal(await q.eval(`document.querySelector('#line-title').innerText.replace(/\\s+/g, ' ')`), 'Write the English.')
       for (let i = 1; i <= 4; i++) { assert.match(await step(), /^Step 2 of 4/); assert.match(await q.eval(`document.querySelector('#line-at').innerText`), new RegExp(`^Sentence ${i} `)); await q.eval(`document.querySelector('#text').focus()`); await q.type(`Sentence number ${i}.`); await q.wait(100); assert.equal(await q.eval(`document.querySelector('#approve-all').checkVisibility()`), false); await press(q, /^Approve$/); await q.wait(700); if (i < 4) assert.equal(await focus(q), 'text') }
       assert.match(await step(), /^Step 3 of 4/); assert.equal(await focus(q), 'finish'); await press(q, /^Captions only/); await q.wait(200); assert.equal(await step(), 'Step 4 of 4: take the captions')
     } finally { await q.close() }
@@ -124,7 +124,7 @@ const m = await drive({ width: 390, height: 844, mobile: true, scale: 2, handler
 try {
   await m.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } }); await m.go(`${m.site}#example`); await m.until(`/Gibel/.test(document.body.innerText)`); if (pictures) await m.shot(`${pictures}/large-text.png`, true)
   await check('phone with text at 200%: nothing lies on top of the name, nothing is wider than the screen', async () => {
-    assert.ok(await m.eval(`document.documentElement.scrollWidth <= screen.width`)); await m.files('input[type=file]', [film]); await m.until(`/Read my signing/.test(document.body.innerText)`, 60); if (pictures) await m.shot(`${pictures}/large-text-own.png`, true)
+    assert.ok(await m.eval(`document.documentElement.scrollWidth <= screen.width`)); await m.files('input[type=file]', [film]); await m.until(`/Draft the English/.test(document.body.innerText)`, 60); if (pictures) await m.shot(`${pictures}/large-text-own.png`, true)
     const over = await m.eval(`(() => { const r = (id) => document.querySelector(id).getBoundingClientRect(), a = r('.name'), b = r('#own'); const range = document.createRange(); range.selectNodeContents(document.querySelector('.name')); const n = range.getBoundingClientRect(); return !(b.left >= n.right || b.top >= n.bottom || b.bottom <= n.top) })()`); assert.equal(over, false)
   })
   await check('every quiet part is wide enough to press', async () => { await m.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } }); await m.go(`${m.site}#example`); await m.until(`document.querySelectorAll('.gap').length > 0`, 30); assert.ok((await m.eval(`[...document.querySelectorAll('.gap')].map((e) => e.getBoundingClientRect().width)`)).every((w) => w >= 24)) })

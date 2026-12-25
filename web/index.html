@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Readover</title>
-<meta name="description" content="For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it. You check by eye what it said, and where it went quiet.">
+<meta name="description" content="For Deaf creators who film in American Sign Language. Sign-Speak drafts the English, you approve it, a synthetic voice says it. You check by eye what it said, and where it went quiet.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1d1226">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231d1226'/%3E%3Cg fill='none' stroke='%23ffc83d' stroke-width='2.6'%3E%3Cpath d='M2 12c4-9 6-9 9 0s4 1 7 0h12M2 20c4-9 6-9 9 0s4 1 7 0h12'/%3E%3C/g%3E%3C/svg%3E">
@@ -41,7 +41,7 @@
 <main>
   <section class="cover" id="cover" aria-labelledby="cover-title">
     <h2 class="big" id="cover-title"><span>Your signing gets</span> <span>an English voice.</span> <span>Read what the voice said.</span></h2>
-    <p class="about" id="about">For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it. You check by eye what it said, and where it went quiet.</p>
+    <p class="about" id="about">For Deaf creators who film in American Sign Language. <span class="whole-name">Sign-Speak</span> drafts the English, you approve it, a synthetic voice says it. You check by eye what it said, and where it went quiet.</p>
     <div class="reel" id="reel">
       <img src="example/pencil.jpg" alt="" width="800" height="600">
       <video id="cover-film" muted playsinline preload="auto" aria-label="One person signing in front of a plain wall. The film has no sound."></video>
@@ -102,7 +102,7 @@
           <span class="duo" id="both" role="group" aria-label="The voice of this sentence"><button class="btn" id="came" type="button" hidden><span>As it came</span><small id="came-quiet"></small></button><button class="btn" id="spread" type="button" aria-describedby="spread-more" hidden><span id="spread-word">Spread the voice</span><small id="spread-quiet"></small></button></span>
           <button class="btn" id="keep" type="button" hidden>Keep this voice</button>
           <button class="btn solid" id="voice-one" type="button" hidden>Voice this sentence</button>
-          <button class="btn" id="reread" type="button" hidden>Read it again</button>
+          <button class="btn" id="reread" type="button" hidden>Draft it again</button>
           <button class="btn" id="next" type="button" hidden>Next</button>
           <button class="btn" id="to-files" type="button" hidden></button>
         </div>
@@ -128,7 +128,7 @@
 
       <div class="folds" id="folds">
         <ul class="notes" id="told" hidden></ul>
-        <details id="draft-box" hidden><summary id="draft-title">The first draft</summary><p class="quote" id="draft"></p></details>
+        <details id="draft-box" hidden><summary id="draft-title">What IRIS 5 drafted</summary><p class="quote" id="draft"></p><p class="fine" id="draft-more" hidden>It was changed before it was approved.</p></details>
         <details id="how" hidden>
           <summary>How it was checked</summary>
           <div class="how">
@@ -176,7 +176,7 @@
     </section>
 
     <div class="row intro-ways" id="intro-ways" hidden>
-      <button class="btn solid" id="read-all" type="button">Read my signing</button>
+      <button class="btn solid" id="read-all" type="button">Draft the English</button>
       <button class="btn" id="write" type="button">Write the English myself</button>
       <p class="fine" id="ways-more" hidden></p>
     </div>

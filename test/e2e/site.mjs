@@ -38,8 +38,8 @@ try {
   if (pictures) await p.shot(`${pictures}/1-example.png`, true)
   await check('nothing is sent before the box is ticked', async () => { await p.click('button', /^Run this example live/); await p.wait(300); assert.equal(seen.length, 0); assert.match(await text(p), /Before anything is sent/); await p.key('Escape'); await p.wait(200); assert.equal(seen.length, 0); assert.match((await p.focused())?.name ?? '', /Run this example live/, 'focus goes back to the button') })
   await check('own video: marks, notice, drafts one by one, one that could not be read', async () => {
-    await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60); if (pictures) await p.shot(`${pictures}/2-marking.png`, true)
-    await p.click('button', /^Read my signing/); await p.wait(200); assert.equal(seen.length, 0); if (pictures) await p.shot(`${pictures}/3-notice.png`)
+    await p.files('input[type=file]', [film]); await p.until(`/Draft the English/.test(document.body.innerText)`, 60); if (pictures) await p.shot(`${pictures}/2-marking.png`, true)
+    await p.click('button', /^Draft the English/); await p.wait(200); assert.equal(seen.length, 0); if (pictures) await p.shot(`${pictures}/3-notice.png`)
     await p.click('button', /^Agree and send/); await p.wait(150); assert.equal(seen.length, 0, 'the box is not ticked yet'); assert.match(await text(p), /No video and no text has been sent/)
     await p.click('checkbox', /accept/i); await p.click('button', /^Agree and send/); await p.until(`(document.querySelector('#list').innerText.match(/Draft number/g) ?? []).length === 3`, 60); assert.ok(seen.every((s) => s[1] === 'yes')); assert.match(await text(p), /could not read this part|Not read/); if (pictures) await p.shot(`${pictures}/4-drafts.png`, true)
   })

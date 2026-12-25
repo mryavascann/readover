@@ -15,10 +15,10 @@ export function createCover() {
   /** The row never empties: what is still to be said stands there quietly. */
   function write(t) {
     const rest = held || !heard, now = rest ? { on: -1, past: spans.length } : heard(t); if (!rest && spans[now.on]?.matches('mark')) odd = t
-    const hit = !rest && t >= odd && t - odd < 1, silent = !rest && now.past > 0 && now.on < 0 && t >= heard.end, key = `${now.on} ${now.past} ${hit} ${silent}`; if (key === written) return; written = key
+    const hit = !rest && t >= odd && t - odd < 1, silent = !rest && now.past > 0 && now.on < 0 && t >= heard.end && t < heard.signed, key = `${now.on} ${now.past} ${hit} ${silent}`; if (key === written) return; written = key
     spans.forEach((w, i) => { w.classList.toggle('later', i >= now.past && i !== now.on); w.classList.toggle('saying', i === now.on) })
     for (const e of [mine, spans.find((w) => w.matches('mark'))]) e.classList.toggle('hit', hit) // the approved word and the one that came instead, together
-    $('cover').classList.toggle('silent', silent) // the voice has stopped, and the signing goes on
+    $('cover').classList.toggle('silent', silent) // the voice has stopped, and the signing goes on: not a moment longer than it does
   }
 
   function draw(t = films[front].currentTime || FROM) {
@@ -48,7 +48,8 @@ export function createCover() {
       if (tape || !s.recorded || s.film?.src !== FILM) return
       tape = s.recorded; const one = levels(s.lines, s.seconds).slice(Math.round(FROM * LEVELS), Math.round((FROM + LONG) * LEVELS)); env = eased(Float32Array.from([...one, ...one, ...one])) // three times the same, so that the middle one has its neighbours
       const l = s.lines.find((k) => k.start <= FROM && k.end >= TO), text = l?.take.result.said
-      if (l) { const last = l.placed.voice.end; heard = Object.assign((t) => sayingIn(l, text, t) ?? { on: -1, past: spans.length }, { end: last }) }
+      if (l) { const last = l.placed.voice.end, signed = (l.placed.quiet.at(-1)?.end ?? last) - 0.25; // in the last quarter second the hands are only coming to rest
+        heard = Object.assign((t) => sayingIn(l, text, t) ?? { on: -1, past: spans.length }, { end: last, signed }) }
       written = ''; if (on) draw()
     },
   }

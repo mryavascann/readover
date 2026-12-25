@@ -7,7 +7,7 @@ export const NAME = 'Readover'
 /** The first screen: whose film it is, what the page does with it, and one place where the voice went wrong. */
 export const COVER = {
   title: ['Your signing gets', 'an English voice.', 'Read what the voice said.'],
-  about: 'For Deaf creators who film in American Sign Language. Readover drafts the English, you approve it, a synthetic voice says it. You check by eye what it said, and where it went quiet.',
+  about: 'For Deaf creators who film in American Sign Language. Sign-Speak drafts the English, you approve it, a synthetic voice says it. You check by eye what it said, and where it went quiet.',
   rest: 'now write messages', was: 'People', came: 'Gibel',
   see: 'See it catch a wrong word', loud: 'with sound', quiet: 'Watch without sound', own: 'Use my own video', film: 'Example film', voice: 'The English voice', stopped: 'The voice stopped. The signing goes on.',
 }
@@ -18,7 +18,7 @@ export const APPROVED = 'You approved', SAID = 'The voice said'
 export const laneName = (source) => (source === 'own' ? 'Your signing' : 'The signing')
 /** Two presses that both make a new voice: one for the whole example, one for the sentence that is open. */
 export const LIVE = 'Run this example live'
-export const LIVE_MORE = 'Your own video can be up to 2 minutes long. Captions you write yourself need no key. Reading the signing and making a voice run on a Sign-Speak API key, and so does a live run of the example: a new voice for every sentence, checked again.'
+export const LIVE_MORE = 'Your own video can be up to 2 minutes long. Captions you write yourself need no key. The IRIS 5 draft and the voice run on a Sign-Speak API key, and so does a live run of the example: a new voice for every sentence, checked again.'
 export const AGAIN_MORE = 'Try again voices and checks this sentence again.'
 /** The first press in the recorded example: the second recording was made and checked on the same day. */
 export const AGAIN_TAPED = 'Recorded example: Try again opens a second recording of the same synthetic voice.'
@@ -40,9 +40,11 @@ export const neither = (missed, [one, two] = []) => {
   return `${heard}.${missed.length ? ` Neither wrote ${missed.length > 1 ? `${missed.slice(0, -1).map(quote).join(', ')} or ` : ''}${quote(missed.at(-1))}.` : ''}`
 }
 /** One word of one check is all that is left. */
-export const smallLeft = (d, was) => `${was ? `Both programs wrote ${quote(was)}. ` : ''}${d.text.toLowerCase().startsWith(d.instead.toLowerCase()) ? `One missed the end of ${quote(d.text)}` : `One wrote ${quote(d.instead)} for ${quote(d.text)}`}: a small difference.`
+export const smallLeft = (d, was) => `${was ? `Both programs wrote ${quote(was)}. ` : ''}${d.text.toLowerCase().startsWith(d.instead.toLowerCase()) ? `Only one wrote ${quote(d.text)} in full` : `One wrote ${quote(d.instead)} for ${quote(d.text)}`}: a small difference.`
 export const nowSays = (word) => `Now the voice says “${word}”.`
 /** How long nothing is said, and how long it was before the pauses grew. */
+/** The silences of one sentence, each with its own length: the same numbers that stand in the lines. */
+export const silences = (all) => { const t = all.map((s) => s.toFixed(1)); return t.length ? `No voice for ${[t.slice(0, -1).join(', '), t.at(-1)].filter(Boolean).join(' and ')} seconds.` : '' }
 export const noVoice = (s, before = null) => (before == null ? `No voice for ${s.toFixed(1)} seconds` : `Longest silence: ${s.toFixed(1)} s. Before: ${before.toFixed(1)} s`)
 /** While a recorded film is still on its way. */
 export const OPENING = 'Opening the film.'
@@ -54,7 +56,7 @@ export const cameOut = ([was, now], of, unclear = 0) => {
   return `${first}. Now ${!now ? (unclear ? (of === 1 ? 'it is unclear' : vague) : 'none does') : `${now} ${now === 1 ? 'does' : 'do'}${unclear ? `, and ${vague}` : ''}`}.`
 }
 /** The longest silence under the signing: [as it first came, now]. The same measure on every screen, so that a visitor can find it in the lines. */
-export const silence = ([was, now]) => (!now ? '' : `Longest silence while signing: ${now.toFixed(1)} s.${was > now && was.toFixed(1) !== now.toFixed(1) ? ` First voice: ${was.toFixed(1)} s.` : ''}`)
+export const silence = ([was, now]) => (!now ? '' : `Longest silence while signing: ${now.toFixed(1)} s.${was > now && was.toFixed(1) !== now.toFixed(1) ? ` At first: ${was.toFixed(1)} s.` : ''}`)
 /** While it is counted, and short enough for a button. */
 export const counted = (s) => `No voice: ${s.toFixed(1)} s`
 export const longestIs = (s) => `Longest silence ${s.toFixed(1)} s`
@@ -92,7 +94,7 @@ export const SOUND = { name: 'Sound', ask: ['Play with sound', 'Play without sou
 export const STEPS = ['Step 1 of 4: mark the sentences', 'Step 2 of 4: approve the English', 'Step 3 of 4: add a voice, or take the captions', 'Step 4 of 4: check the voice, then download']
 export const STEP_CAPTIONS = 'Step 4 of 4: take the captions'
 /** What a press runs on is said before it. */
-export const NEEDS_KEY = { read: 'Read my signing needs a Sign-Speak API key. Writing it yourself does not.', voice: 'This needs a Sign-Speak API key.' }
+export const NEEDS_KEY = { read: 'IRIS 5 drafts it from your signing. That needs a Sign-Speak API key. Writing it yourself does not.', voice: 'This needs a Sign-Speak API key.' }
 export const saved = (name) => `Saved with your browser’s downloads: ${name}`
 
 export const VERDICT = {
@@ -117,7 +119,7 @@ export const PROBLEM = {
   no_sound_encoder: 'This browser cannot put a voice inside a video. You can still download the voice and the captions.',
   unreadable: 'Sign-Speak could not read this part. Watch it, then type the English or read it again.',
   unsupported_media: 'Sign-Speak could not open this part. Type the English, or try another recording.',
-  too_slow: 'Reading this part took too long. Read it again, or type the English.',
+  too_slow: 'Reading this part took too long. Draft it again, or type the English.',
   too_large: 'This part is too large to send. End the sentence earlier.',
   text_too_long: 'This English is too long for one voice. Shorten it, or split the sentence in two.',
   too_long: 'This part is too long to read in one go. End the sentence earlier.',

@@ -9,15 +9,15 @@ Readover is for Deaf and hard of hearing people who film in American Sign Langua
 **Watch:** [VIDEO LINK]
 **Try it:** [LIVE LINK]
 
-## Check it in one minute
+## Check it in two minutes
 
 The first four rows need no key, no account and no video of your own: two finished films are waiting. The last two run live, on your own Sign-Speak API key; captions that you write yourself need none. Every step can be taken with or without sound: each word lights up as the voice says it.
 
 | What we say | What you press | What you see |
 |---|---|---|
 | The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, or **Watch without sound** | You approved "People". One check wrote "Gibel", the other "Gi". **Try again**, and the voice says "People". |
-| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | "No voice for 3.9 seconds" becomes "Longest silence: 1.5 s": the voice now takes longer breaths where the phrases end, and stays with the signing longer. |
-| It holds for a whole film. | **See the whole video**, then **Spread the voice in 2 sentences** | 1 of 4 sentences came out wrong, now none does. The longest silence was 4.2 seconds in the first voice, now it is 1.5. |
+| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | In this one sentence, "No voice for 3.9 seconds" becomes "Longest silence: 1.5 s": the voice now takes longer breaths where the phrases end, and stays with the signing longer. |
+| It holds for a whole film. | **See the whole video**, then **Spread the voice in 2 sentences** | 1 of 4 sentences came out wrong, now none does. The longest silence in the whole film was 4.2 seconds at first, now it is 1.5. |
 | Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none, after up to 3 tries each. With **Spread the voice in all 3 sentences** as well, the longest silence goes from 11.6 seconds to 4.1. |
 | The same checks run live, *on your key*. | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
 | It works on your video. *The draft and the voice need your key.* | **Use my own video**, up to 2 minutes of ASL | Readover marks where you sign. Sign-Speak drafts the English once you accept its terms, or you write it yourself and take the captions, without a key. |
@@ -29,7 +29,7 @@ Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a com
 1. **Open your ASL video.** Readover finds where your signing starts and stops. You move, split or join the marks: you know best where a sentence ends.
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each sentence.
 3. **Choose captions only, or add an English voice.** Both are finished results.
-4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". In a sentence you see one finding at a time; **How it was checked** opens what each check wrote.
+4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". **How it was checked** opens what each check wrote, and what IRIS 5 had drafted.
 5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Leave it, or **spread the voice**: Readover finds where one phrase ends and the next begins, and lets the voice breathe there, so it stays with the signing longer. No word is cut or slowed down.
 6. **Try again** has the same voice say the sentence again and checks it twice too. The new one takes over only when neither check wrote a different word. **Keep this voice** keeps the one you have.
 7. **Every word lights up as it is said**, and none does while the voice is silent. So the page shows with the eye what the sound does. The times come from the sound itself: the API gives none for single words.
@@ -58,8 +58,8 @@ IRIS 5 reads each sentence from its own short clip, so its English stays tied to
 
 - Live work runs on the Sign-Speak key you enter, and uses its credit. The recorded example, and captions you write yourself, need no key.
 - The key stays in the page's memory and goes only to Sign-Speak, through this site's server, which does not store or log it. It is never in the address, in browser storage or in an error message. Leaving, closing or reloading the page forgets it, and so does **Forget key**.
-- For the second check, the browser talks to Sign-Speak directly. It does that with a short-lived session secret, not with the key.
-- After a key that Sign-Speak does not know, the server keeps your IP address and a counter in memory, so that one visitor's wrong keys cannot get the whole site locked out. For the same reason it counts, by IP address, how many requests with an entered key are running at once.
+- The second check runs straight between your browser and Sign-Speak. The browser gets a short-lived session secret for it, never the key.
+- One visitor's wrong keys must not lock everyone out. So after a wrong key the server remembers your IP address and a counter, in memory only. It also counts how many requests from one address run at once.
 
 ## Run it yourself
 
@@ -76,9 +76,9 @@ For live use, enter your key in the page. If you would rather not be asked, put 
 SIGN_SPEAK_API_KEY=your-key
 ```
 
-A site that is set up with a key of its own shares it with its visitors. It then has limits for each visitor and a fair share of the credit for each day; to keep them, it holds the visitor's IP address and a counter in memory.
+If you publish a site with a key of its own, all its visitors use that key. Readover then limits what each visitor and each day can spend. To do that it keeps the visitor's IP address and a counter in memory.
 
-Nine more scripts open a real browser: the page itself, a visitor's own key, the whole way from the first press to the end of the second film with its words lighting up in time, the first screen and the example, one finding at a time, the ways back and forth between them, one signer's whole visit, a visit with only a keyboard, with what a screen reader is told, with large text and in a small window, the bad paths (a refused voice, a check that did not run, a lost connection, a slow one), and one that cuts a clip and puts a voice into it. They need Chrome's path:
+Nine more scripts open a real browser and need Chrome's path. In this order they try: the page itself; a visitor's own key; the whole example with its words lighting up in time; every screen of it at two sizes; the ways back; one signer's whole visit; keyboard only, screen reader names, large text and small windows; what goes wrong (a refused voice, a lost connection, a slow one); and cutting a clip and putting a voice into it.
 
 ```sh
 CHROME="/path/to/chrome" node test/e2e/site.mjs
@@ -108,8 +108,8 @@ In 2025, a team of nine Deaf and hard of hearing people and one hearing colleagu
 
 ## Credits
 
-- Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's. The voice and both checks in the example were recorded with the Sign-Speak API on 23 December 2026; the live check of the last line was recorded with commit `73e5635`.
+- Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's. The voice and both checks in the example were recorded with the Sign-Speak API on 23 December 2026.
 - Second example film: three more clips from the same dataset, under the same licence. Changed: joined, cropped, trimmed at rest, turned from HDR into ordinary colours. Its sentences are from Wikinews. Voice and checks were recorded on 25 December 2026. We chose this text because names like "802.11n" are hard for a voice; `web/example/CREDITS.txt` says how often we voiced it.
-- Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`. Changed: one word at a time, to see that the change is marked.
+- Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`. The tests change one word in them at a time and look whether Readover marks it.
 - Signing, speech and transcription: [Sign-Speak](https://www.sign-speak.com/). Readover is an independent entry to the IRIS 5 Hackathon, not a Sign-Speak product.
 - Video files in the browser: [Mediabunny](https://mediabunny.dev/) (MPL-2.0), unchanged, in `web/vendor/`.

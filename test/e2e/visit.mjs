@@ -16,7 +16,7 @@ const f = await fakes(), p = await drive({ handlers: f.handlers, inject: f.injec
 try {
   await p.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: down }); await p.go(`${p.site}#example`); await p.until(`/Gibel/.test(document.body.innerText)`)
   await check('own video, read, edited to what was meant, approved', async () => {
-    await p.files('input[type=file]', [film]); await p.until(`/Read my signing/.test(document.body.innerText)`, 60); await p.click('button', /^Read my signing/); await agree(p)
+    await p.files('input[type=file]', [film]); await p.until(`/Draft the English/.test(document.body.innerText)`, 60); await p.click('button', /^Draft the English/); await agree(p)
     await p.until(`document.querySelector('#text').checkVisibility() && document.querySelectorAll('#list li').length === 4 && !/No English yet|Being read|Waiting/.test(document.querySelector('#list').innerText) && ${idle}`, 60)
     for (let i = 0; i < 4; i++) { await p.click('button', new RegExp(`^Sentence ${i + 1} .+`)); await p.eval(`(() => { const t = document.querySelector('#text'); t.focus(); t.select() })()`); await p.type(f.example.lines[i].text) }
     assert.deepEqual(await p.eval(`[...document.querySelectorAll('#list .text')].map((t) => t.innerText)`), f.example.lines.map((l) => l.text)); await p.click('button', /^Approve all/); if (pictures) await p.shot(`${pictures}/a-approved.png`, true)

@@ -101,7 +101,7 @@ mark.hit .w, #cover-mine.hit { background: var(--c2); color: var(--c1); box-shad
 /* the first screen */
 .cover { position: relative; display: flex; flex-direction: column; padding: 0 var(--edge); --reel: clamp(11.5rem, 100svh - 34.625rem, 84vw) }
 #cover-title { font-size: min((100vw - 2 * var(--edge)) / 8.3, 7.3svh); line-height: 1 } #cover-title span { display: block; white-space: nowrap }
-.about { margin-top: .5rem; font-size: 1rem; line-height: 1.34; font-weight: 460; text-wrap: balance }
+.whole-name { white-space: nowrap } .about { margin-top: .5rem; font-size: 1rem; line-height: 1.34; font-weight: 460; text-wrap: balance }
 .reel { position: relative; isolation: isolate; align-self: center; width: min(100vw, var(--reel) * 1.5); height: var(--reel); margin: .75rem calc(var(--edge) * -1) 0; overflow: hidden; background: #a59a8b }
 .reel :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62% }
 #cover-film-2 { opacity: 0 }
@@ -162,7 +162,7 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 
 /* the whole video: what it came to, one thing to press, and the two rows of the sentence that is heard. Its timeline follows right below */
 .line[data-mode='whole'] :is(.strips, #pair, .folds, .undo, .acts .fine:not(#harder-more), .acts .btn:not(#lead, #next, #to-files)) { display: none }
-.moment { padding-top: .75rem } .moment li { grid-area: 1 / 1; visibility: hidden; display: grid; gap: .25rem; align-content: start } .moment li.here, .few li { visibility: visible } .few { gap: .625rem } .few li { grid-area: auto }
+.moment { padding-top: .75rem } .moment li { grid-area: 1 / 1; visibility: hidden; display: grid; gap: .25rem; align-content: start } .moment li.here, .few li { visibility: visible } .few { gap: .625rem; --later: color-mix(in oklab, var(--c3) 78%, var(--c1)) } .few li { grid-area: auto }
 .moment .words { position: relative; display: block } .moment .mine .fresh { color: var(--c2) } .few li + li .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .moment .mine mark { color: var(--c2); text-decoration: none; font-weight: inherit; box-shadow: 0 .09em 0 var(--c2) }
 /* one sentence after the other: what the first voice said goes, what the new one says comes */
 .old { position: absolute; inset: 0; animation: gone .25s var(--wait, 0s) both } .turned { display: block; animation: come .35s calc(var(--wait, 0s) + .22s) both } @keyframes gone { to { opacity: 0 } } @keyframes come { from { opacity: 0 } }
@@ -182,7 +182,7 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 .new #line-short { animation: arrive .45s cubic-bezier(.2, .7, .2, 1) }
 @keyframes arrive { from { opacity: 0; transform: translateY(.18em) } }
 .long { margin-top: .5rem; font-size: 1.0625rem; line-height: 1.36; font-weight: 480; font-stretch: 96%; max-width: 36rem; text-wrap: pretty }
-.long:empty { display: none }
+.long:empty { display: none } .long { transition: opacity .3s } .due .long { opacity: 0; transition: none } /* it comes with the large words it belongs to, never before them */
 .icon { display: inline-flex; flex: none }
 .icon:empty { display: none }
 .icon svg { width: 1.375rem; height: .875rem; fill: currentColor }
@@ -211,7 +211,7 @@ progress { width: 100%; height: .625rem; accent-color: var(--c2) }
 .line[data-mode='write'] .rows { padding-top: 1.125rem }
 .line[data-mode='quiet'] #pair { display: contents } .line[data-mode='quiet'] #pair .said { order: 1; padding-top: .75rem } .line[data-mode='quiet'] .strips { order: 2 } .line[data-mode='quiet'] .acts { order: 3 } .line[data-mode='quiet'] #pair .mine { order: 4; padding-top: 1.5rem } .line[data-mode='quiet'] .folds { order: 5 }
 /* a word that is missing: the voice runs straight through its place */
-.lost { display: inline-block; text-decoration: none } mark.lost { margin: 0 .15em; white-space: pre } mark.lost::before { content: '\2003\2003'; text-decoration: underline wavy var(--c3); text-decoration-thickness: .075em; text-underline-offset: .2em; text-decoration-skip-ink: none }
+.lost { display: inline-block; text-decoration: none } mark.lost { margin: 0 .15em } mark.lost::before { content: '[missing]' }
 /* the wrong word leaves its place to the right one */
 .swap { display: inline-grid; justify-items: start; color: var(--c3) } .swap > *, .swap::before { grid-area: 1 / 1 }
 .swap::before { content: attr(data-was); opacity: 0; text-decoration: underline wavy; text-decoration-thickness: .075em; text-underline-offset: .2em; text-decoration-skip-ink: none; animation: leave .75s both } .swap > * { animation: enter .75s both }
@@ -354,13 +354,20 @@ dialog ul { display: grid; gap: .625rem; padding-left: 1.125rem; list-style: dis
 /* one column: the one thing to press never leaves the lower edge of the window before its own place is reached */
 @media (max-width: 68rem), (max-height: 33rem) {
   .line > .acts, .acts > .row:not(.undo) { display: contents } .acts .btn { align-self: flex-start; margin-top: .75rem } .acts .fine { margin-top: .5rem } .acts .versus .btn { margin-top: 0 } .acts .versus { margin-top: .75rem }
-  .acts .solid { position: sticky; bottom: calc(var(--under, 0px) + .75rem); z-index: 3; scroll-margin-bottom: calc(-1 * var(--foot, 0px)); box-shadow: 0 .375rem 0 .375rem var(--c1) }
+  .acts .solid { position: sticky; bottom: calc(var(--under, 0px) + .75rem); z-index: 1; /* under the film: nothing covers the signer */ scroll-margin-bottom: calc(-1 * var(--foot, 0px)); box-shadow: 0 .375rem 0 .375rem var(--c1) }
   .line[data-mode='quiet'] :is(.acts .btn, .acts .fine, .undo, .duo) { order: 3 }
+  .intro-ways { display: contents } .intro-ways .btn { align-self: flex-start; margin-top: .75rem } .intro-ways .fine { margin-top: .5rem }
+  #read-all { position: sticky; bottom: calc(var(--under, 0px) + .75rem); z-index: 1; margin-top: 1.25rem; scroll-margin-bottom: calc(-1 * var(--foot, 0px)); box-shadow: 0 .375rem 0 .375rem var(--c1) }
 }
 /* one column: the film stays in sight while it plays or while its sentences are marked */
 @media (max-width: 68rem) and (min-height: 34rem) {
   body:is([data-playing], [data-phase='marking']) .bay { position: sticky; top: var(--alarm, 0px) }
-  [data-phase='marking'] .film { width: min(100vw, 36svh * var(--ar)) }
+  [data-phase='marking'] .film { width: min(100vw, 26svh * var(--ar)) }
+}
+/* a phone, while the sentences are marked: the film and its button stand side by side, so that the marks and what leads on fit under them */
+@media (max-width: 40rem) and (min-height: 34rem) {
+  [data-phase='marking'] .bay { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: end; column-gap: .625rem; padding-bottom: .375rem } [data-phase='marking'] .film { width: min(100vw - 2 * var(--edge) - 3.375rem, 26svh * var(--ar)); left: 0; transform: none } [data-phase='marking'] .deck { padding: 0 }
+  .intro-ways .btn { align-self: stretch } .intro-ways ~ .line { padding-top: 1.75rem } [data-phase='marking'] #voice-name { display: none }
 }
 @media (min-width: 40rem) {
   .two { grid-template-columns: 1fr 1fr }

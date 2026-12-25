@@ -45,7 +45,7 @@ test('one wrong word: what each of the two programs wrote for it is said, not on
 })
 test('one small thing that is left after a word was put right is told in a plain sentence', () => {
   const was = take(PEOPLE, 'Gibel now write messages on computer screens.', 'Gibel now write messages on computer screens.'), now = (...read) => sceneOf({ line: { ...line(1, PEOPLE, read), before: was } })
-  for (const read of [[PEOPLE, PEOPLE.replace('screens', 'screen')], [PEOPLE.replace('screens', 'screen'), PEOPLE]]) { const s = now(...read); assert.equal(s.title, 'Now the voice says “People”.'); assert.equal(s.text, 'Both programs wrote “People”. One missed the end of “screens”: a small difference.') }
+  for (const read of [[PEOPLE, PEOPLE.replace('screens', 'screen')], [PEOPLE.replace('screens', 'screen'), PEOPLE]]) { const s = now(...read); assert.equal(s.title, 'Now the voice says “People”.'); assert.equal(s.text, 'Both programs wrote “People”. Only one wrote “screens” in full: a small difference.') }
   assert.equal(now(PEOPLE.replace('screens', 'screen'), PEOPLE.replace('screens', 'screen')).text, words.differs(compare(PEOPLE, [PEOPLE.replace('screens', 'screen'), PEOPLE.replace('screens', 'screen')]), PEOPLE), 'both wrote it: that is not said of one')
 })
 test('two checks that disagree: the second row is the one that wrote it another way, and it is not called the voice', () => {
@@ -107,7 +107,7 @@ test('no caption of the recorded example goes by too fast, so its scene has no n
 
 /* The first screen is written into the page, so that it can be read before any script runs. It has to say what words.js says, and its two rows have to be the example’s own. */
 test('the first screen says the same in the page and in words.js, and its two rows come from the recorded example', () => {
-  const page = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'), { lines } = JSON.parse(readFileSync(new URL('../web/example/pencil.json', import.meta.url), 'utf8')), c = words.COVER
+  const page = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8').replace(/<span class="whole-name">([^<]+)<\/span>/g, '$1').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'), { lines } = JSON.parse(readFileSync(new URL('../web/example/pencil.json', import.meta.url), 'utf8')), c = words.COVER
   for (const t of [...c.title, c.about, c.was, c.came, c.rest, c.see, c.loud, c.quiet, c.own, c.film, c.voice, c.stopped, words.APPROVED, words.SAID]) assert.ok(page.includes(t), t)
   const l = lines[2], r = compare(l.text, [l.take.recorded, l.take.live]); assert.ok(l.text.startsWith(`${c.was} ${c.rest}`)); assert.ok(r.said.startsWith(`${c.came} ${c.rest}`)); assert.equal(verdict(r), 'different')
 })
@@ -121,8 +121,8 @@ test('no short form of sign language on the first screen, and no claim in the sc
 test('the whole video: how many sentences came out wrong and how long nothing was said, as it came and as it is now, and one thing to press', () => {
   const tally = (wrong, still, sentences = 4, unclear = 0) => ({ sentences, wrong, unclear, still }), of = (o) => { const w = wholeOf({ source: 'example', ...o }); return [w.title, w.text, w.main] }
   assert.deepEqual(of({ tally: tally([1, 1], [11.6, 11.6]), retry: 1, room: 3 }), ['1 of 4 sentences came out wrong.', 'Longest silence while signing: 11.6 s.', 'again'])
-  assert.deepEqual(of({ tally: tally([1, 0], [11.6, 8.2]), retry: 0, room: 2 }), ['1 of 4 sentences came out wrong. Now none does.', 'Longest silence while signing: 8.2 s. First voice: 11.6 s.', 'spread'])
-  assert.deepEqual(of({ tally: tally([1, 0], [4.2, 1.86]), retry: 0, room: 0, harder: true }), ['1 of 4 sentences came out wrong. Now none does.', 'Longest silence while signing: 1.9 s. First voice: 4.2 s.', 'harder'])
+  assert.deepEqual(of({ tally: tally([1, 0], [11.6, 8.2]), retry: 0, room: 2 }), ['1 of 4 sentences came out wrong. Now none does.', 'Longest silence while signing: 8.2 s. At first: 11.6 s.', 'spread'])
+  assert.deepEqual(of({ tally: tally([1, 0], [4.2, 1.86]), retry: 0, room: 0, harder: true }), ['1 of 4 sentences came out wrong. Now none does.', 'Longest silence while signing: 1.9 s. At first: 4.2 s.', 'harder'])
   assert.deepEqual(of({ tally: tally([3, 3], [24, 24], 3), retry: 3, room: 3 }).slice(0, 1), ['All 3 sentences came out wrong.']); assert.equal(of({ tally: tally([3, 0], [24, 24], 3), retry: 0, room: 0 })[0], 'All 3 sentences came out wrong. Now none does.'); assert.equal(of({ tally: tally([3, 1], [24, 24], 3), retry: 0, room: 0 })[0], 'All 3 sentences came out wrong. Now 1 does.')
   assert.equal(of({ tally: tally([1, 1], [0, 0], 1), retry: 1, room: 0 })[0], 'The sentence came out wrong.'); assert.deepEqual(of({ tally: tally([0, 0], [0, 0]), retry: 0, room: 0 }), ['No different word found in 4 sentences.', '', 'own'])
   assert.equal(of({ tally: tally([0, 0], [0, 0]), retry: 0, room: 0, source: 'own' })[2], 'finish'); assert.equal(wholeOf({ source: 'own', tally: tally([0, 0], [0, 0], 0), retry: 0, room: 0 }).title, 'The whole video')
@@ -130,7 +130,7 @@ test('the whole video: how many sentences came out wrong and how long nothing wa
   assert.equal(title([0, 0], [0, 0], 4, 1), '1 of 4 sentences is unclear.'); assert.equal(title([0, 0], [0, 0], 4, 2), '2 of 4 sentences are unclear.'); assert.equal(title([0, 0], [0, 0], 1, 1), 'The sentence is unclear.'); assert.equal(title([0, 0], [0, 0], 3, 3), 'All 3 sentences are unclear.')
   assert.equal(title([1, 0], [0, 0], 2, 1), '1 of 2 sentences came out wrong. Now 1 is unclear.'); assert.equal(title([3, 1], [0, 0], 4, 2), '3 of 4 sentences came out wrong. Now 1 does, and 2 are unclear.'); assert.equal(title([1, 1], [0, 0], 4, 1), '1 of 4 sentences came out wrong, and 1 is unclear.')
 })
-test('the silence has one measure everywhere: the longest one, as it came and now', () => { assert.equal(words.silence([4.2, 2.9]), 'Longest silence while signing: 2.9 s. First voice: 4.2 s.'); assert.equal(words.silence([4.2, 4.21]), 'Longest silence while signing: 4.2 s.', 'the same when it is shown as the same'); assert.equal(words.silence([0, 0]), '') })
+test('the silence has one measure everywhere: the longest one, as it came and now', () => { assert.equal(words.silence([4.2, 2.9]), 'Longest silence while signing: 2.9 s. At first: 4.2 s.'); assert.equal(words.silence([4.2, 4.21]), 'Longest silence while signing: 4.2 s.', 'the same when it is shown as the same'); assert.equal(words.silence([0, 0]), '') })
 test('the one thing to press in the whole video has its own words, and names how many sentences it is about', () => {
   assert.deepEqual([words.lead('again', 3), words.lead('again', 1), words.lead('spread', 3, 3), words.lead('spread', 2, 4), words.lead('spread', 1, 4), words.lead('harder'), words.lead('own'), words.lead('finish')], ['Try all 3 again', 'Try it again', 'Spread the voice in all 3 sentences', 'Spread the voice in 2 sentences', 'Spread the voice in 1 sentence', 'Next: a film with more wrong words', 'Use my own video', 'Get the video and captions'])
   assert.equal(words.counted(2.34), 'No voice: 2.3 s'); assert.equal(words.longestIs(1.86), 'Longest silence 1.9 s')
@@ -144,10 +144,11 @@ test('a word that stands twice in the sentence is not said to be missing from wh
   const twice = 'The bank is near the river bank.', heard = 'The tank is near the river bank.', s = sceneOf({ line: line(1, twice, [heard, heard]) }); assert.doesNotMatch(s.text, /Neither wrote|not “bank”/); assert.match(s.text, /^Two speech-to-text programs wrote down what they heard\./)
 })
 test('a small difference: a missed end is told as that, and another word as another word', () => {
-  assert.equal(words.smallLeft({ text: 'sharpener', instead: 'sharpen' }, 'People'), 'Both programs wrote “People”. One missed the end of “sharpener”: a small difference.')
+  assert.equal(words.smallLeft({ text: 'sharpener', instead: 'sharpen' }, 'People'), 'Both programs wrote “People”. Only one wrote “sharpener” in full: a small difference.')
   assert.equal(words.smallLeft({ text: 'reuse', instead: 'use' }), 'One wrote “use” for “reuse”: a small difference.')
 })
 test('the note of the second film says what each state needs: why this text, how it was put right, why some silence stays', () => {
   assert.equal(words.harderNote({ wrong: 3, room: 3, still: 11.6, tries: 0 }), words.HARDER); assert.equal(words.harderNote({ wrong: 0, room: 3, still: 10.1, tries: 3 }), `Up to 3 tries each. ${words.EITHER}`); assert.equal(words.harderNote({ wrong: 0, room: 3, still: 10.1, tries: 1 }), words.EITHER)
   assert.equal(words.harderNote({ wrong: 0, room: 0, still: 4.1, tries: 3 }), words.STAYS); assert.equal(words.harderNote({ wrong: 0, room: 0, still: 1.9, tries: 3 }), words.EITHER)
 })
+test('the list names every silence of a sentence, as the lines above it do', () => { assert.equal(words.silences([3.9]), 'No voice for 3.9 seconds.'); assert.equal(words.silences([3.5, 2.4]), 'No voice for 3.5 and 2.4 seconds.'); assert.equal(words.silences([3.5, 2.4, 2]), 'No voice for 3.5, 2.4 and 2.0 seconds.'); assert.equal(words.silences([]), '') })

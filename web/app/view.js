@@ -335,6 +335,8 @@ export function createView(studio, act) {
   /** Five ways to stand: the marks; the English that is worked on, beside the film; the two rows under the film; the two strips; or, while the whole video is watched, only what happens now. It never moves while someone types: only when another sentence or finding is opened, or a voice comes. */
   let mode = 'write', placedFor = null, scene = null
   function arrange(l, mark) {
+    // On a narrow screen what leads on comes first, and the fine work on one mark stands under it.
+    { const box = $('line'), last = mark && !broad.matches ? $('intro-ways') : $('intro'); if (box.previousElementSibling !== last) { const held = box.contains(document.activeElement) ? document.activeElement : null; last.after(box); held?.focus({ preventScroll: true }) } }
     const at = `${l.id}:${kind}`; if (watching && !mark) mode = 'whole'; else if (placedFor?.film !== state.film || placedFor.at !== at || (l.placed && mode === 'write') || mark || ['mark', 'whole'].includes(mode)) { mode = mark ? 'mark' : !l.placed ? 'write' : kind; placedFor = { film: state.film, at } }
     if ($('line').dataset.mode !== mode) { $('line').dataset.mode = document.body.dataset.scene = mode; measure() }
     // The buttons stand where they are read: beside the film on a wide screen, under what they are about on a narrow one.
@@ -367,8 +369,8 @@ export function createView(studio, act) {
   /** The large words. New ones come in, so that it is seen that they changed. `wait`: what has to be seen before them, in seconds. */
   let due = null, worked = false // `worked`: the open sentence was being voiced or checked until now, and the large words said so
   function name(title, wait = 0) {
-    const el = $('line-short'), text = titled(title), old = el.textContent; if (old === text) { due = null; return }
-    if (old && wait && due?.text !== text) { due = { text, at: performance.now() + wait * 1000 }; setTimeout(drawLine, wait * 1000 + 5) } if (due?.text === text && performance.now() < due.at) return
+    const el = $('line-short'), text = titled(title), old = el.textContent; if (old === text) { due = null; $('event').classList.remove('due'); return }
+    if (old && wait && due?.text !== text) { due = { text, at: performance.now() + wait * 1000 }; setTimeout(drawLine, wait * 1000 + 5) } $('event').classList.toggle('due', due?.text === text && performance.now() < due.at); if ($('event').classList.contains('due')) return
     due = null; const h = $('line-title'); h.classList.remove('new'); put(el, text); if (old && !slow.matches) requestAnimationFrame(() => h.classList.add('new'))
   }
 
@@ -409,7 +411,7 @@ export function createView(studio, act) {
     show($('next'), sc && !waits); solid('next', main === 'next'); put($('next'), sc?.next ? sc.next.label : words.WHOLE)
     show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every sentence is made in it, together
       (l.unsaid || s.lines.some((k) => k.placed)))
-    show($('reread'), !mark && s.source === 'own' && !t && !l.approved && !s.busy && ['failed', 'empty', 'no'].includes(l.read)); put($('reread'), l.read === 'no' ? 'Read my signing in this part' : 'Read it again')
+    show($('reread'), !mark && s.source === 'own' && !t && !l.approved && !s.busy && ['failed', 'empty', 'no'].includes(l.read)); put($('reread'), l.read === 'no' ? 'Draft the English for this part' : 'Draft it again')
 
     drawHow(l, s, q)
     show($('undo-box'), s.undo && !s.busy); if (s.undo) put($('undo-text'), { split: 'Split into two sentences.', joined: 'Joined into one sentence.', removed: 'One sentence was removed.' }[s.undo.what])
@@ -435,9 +437,9 @@ export function createView(studio, act) {
     const again = t && s.source === 'example' && KNOWN.includes(l.read), at = `${l.id}${again}${l.readNow}${l.beside}`; // only the example is read again after it has a voice
     const draft = $('draft-box'), first = Boolean(t) && !again && !(l.readNow && s.source === 'example'); if (first && draft.parentNode === $('folds')) $('before-box').after(draft); else if (!first && draft.parentNode !== $('folds')) $('folds').prepend(draft)
     show(draft, !mark && (again || (t && l.readNow) || (l.draft && l.draft !== l.text)))
-    put($('draft-title'), again ? { failed: 'The new reading did not work', empty: 'The new reading' }[l.read] ?? 'Reading the signing again' : l.readNow ? (s.source === 'example' ? 'What IRIS 5 read just now' : 'What IRIS 5 read') : 'The first draft')
+    put($('draft-title'), again ? { failed: 'The new reading did not work', empty: 'The new reading' }[l.read] ?? 'Reading the signing again' : l.readNow ? (s.source === 'example' ? 'What IRIS 5 read just now' : 'What IRIS 5 read') : 'What IRIS 5 drafted')
     put($('draft'), again ? { waiting: 'Other parts are being read first.', reading: `Sign-Speak is reading this part. ${clock((Date.now() - l.since) / 1000)} so far.`, failed: words.NOT_REREAD, empty: 'Sign-Speak found no signing in this part this time.' }[l.read] : l.draft ?? '')
-    if (draft.dataset.at !== at) { draft.dataset.at = at; draft.open = Boolean(again || (l.beside && !l.approved) || (t && l.readNow && s.source === 'example')) }
+    if (draft.dataset.at !== at) { draft.dataset.at = at; draft.open = Boolean(again || first || (l.beside && !l.approved) || (t && l.readNow && s.source === 'example')) }; show($('draft-more'), first && l.approved)
   }
 
   let stuck = null // why a join or a cut was refused, and the lines as they were then; `till`: until when it is told at least, although the place has changed
@@ -450,15 +452,15 @@ export function createView(studio, act) {
     s.lines.forEach((l, i) => {
       let row = rows.get(l.id)
       if (!row) { const li = make('li'), b = button('row-line'); const at = make('span', 'at'), text = make('span', 'text'), st = make('span', 'state'), ic = make('span', 'icon'), sh = make('span', 'short'), more = make('span', 'more'), nth = make('span', 'nth'), when = make('span', 'when'); at.append(nth, ' ', when); st.append(ic, sh, more); b.append(at, ' ', text, ' ', st); li.append(b); b.addEventListener('click', () => pick(l.id, { seek: true, look: true })); row = { li, b, nth, when, text, ic, sh, more }; rows.set(l.id, row) }
-      const st = standing(l, s), quiet = (l.placed?.quiet ?? []).reduce((n, q) => n + long(q), 0)
+      const st = standing(l, s), quiet = words.silences((l.placed?.quiet ?? []).map(long)).replace(/ (?=seconds)/, '\u00a0')
       put(row.nth, words.sentence(i + 1)); put(row.when, s.phase === 'marking' ? `starts at ${exact(l.start)}, ends at ${exact(l.end)}` : `starts at ${clock(l.start)}`); put(row.text, s.phase === 'marking' ? '' : l.text || 'No English yet.'); row.text.classList.toggle('none', !l.text); setIcon(row.ic, st.bars ?? null)
-      put(row.sh, s.phase === 'marking' ? `${seconds(l.end - l.start)} long` : l.kept ? `${st.short}, kept` : st.short); put(row.more, [l.busy || !l.take ? '' : words.brief(l.take.result, l.text), quiet ? `No voice for ${seconds(quiet)}.` : '', s.recorded && l.take && !l.take.taped ? 'Voiced live.' : '', l.take && ['waiting', 'reading'].includes(l.read) ? 'Being read again.' : l.take && l.readNow && s.source === 'example' ? 'Read live.' : ''].filter(Boolean).join(' '))
+      put(row.sh, s.phase === 'marking' ? `${seconds(l.end - l.start)} long` : l.kept ? `${st.short}, kept` : st.short); put(row.more, [l.busy || !l.take ? '' : words.brief(l.take.result, l.text), quiet, s.recorded && l.take && !l.take.taped ? 'Voiced live.' : '', l.take && ['waiting', 'reading'].includes(l.read) ? 'Being read again.' : l.take && l.readNow && s.source === 'example' ? 'Read live.' : ''].filter(Boolean).join(' '))
       row.b.classList.toggle('timed', s.phase === 'marking'); if (l === subject()) row.b.setAttribute('aria-current', 'true'); else row.b.removeAttribute('aria-current')
       if (box.children[i] !== row.li) box.insertBefore(row.li, box.children[i] ?? null)
     })
     const rest = unread(s.lines).length
     put($('all-more'), s.recorded ? `Recorded example, ${s.recorded}${s.live ? '. New voices were made live' : ''}` : s.source === 'example' ? (s.live ? `The example, ${s.lines.some((l) => l.readNow) ? 'voiced and read live' : 'voiced live'}, in the ${words.voiceName(s.voice)} voice` : 'The example, changed by you') : s.phase === 'marking' ? s.name : `${approved} of ${s.lines.length} approved`)
-    show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Read ${count(rest, 'part')}`)
+    show($('read-rest'), own && s.phase === 'editing' && rest && !s.busy); put($('read-rest'), `Draft ${count(rest, 'part')}`)
     show($('limits'), s.phase === 'editing'); show($('approve-all'), s.phase === 'editing' && s.lines.filter((l) => l.text.trim() && !l.approved).length > 1 && s.busy !== 'reading') // for one there is Approve
   }
 
