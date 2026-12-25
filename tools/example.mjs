@@ -1,7 +1,7 @@
 /**
  * Records a built-in example by running the real page code against the real API once.
  *   CHROME=<path> node --env-file=<key file> tools/example.mjs <output folder> <script.json> [read,voice]
- * The script holds the film and the approved English: { "film": "web/example/pencil.mp4", "voice": "default-female", "approved": ["…"] }. With `voice-only` the film is not looked at.
+ * The script holds the film and the approved English: { "film": "web/example/pencil.mp4", "voice": "default-female", "approved": ["…"], "lines": [[0.3, 12.4], …] }; without `lines` the page finds the sentences itself. With `voice-only` the film is not looked at.
  */
 import { writeFile, readFile, mkdir } from 'node:fs/promises'
 import { join, basename } from 'node:path'

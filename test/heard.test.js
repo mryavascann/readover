@@ -278,6 +278,15 @@ test('a code that was handed to the voice figure by figure is heard as that code
   assert.deepEqual(compare(n, ['The eight zero two point one one n standard operates on both the two point four gigahertz and five gigahertz frequencies.']).different, [])
   assert.deepEqual(compare(three, ['This will allow it to be backwards compatible with eight zero two point one one a, eight zero two point one one b, and eight zero two point one one g provided that the base station has dual radios.']).different, [])
   assert.deepEqual(compare('The 802.11n standard.', ['The eight oh two dot one one n standard.']).different, [])
+  for (const heard of ['The eight zero two dot eleven n, standard.', 'The eight oh two dot eleven n standard.', 'The eight zero two point eleven n standard.']) assert.deepEqual(compare('The 802.11n standard.', [heard]).different, [], heard)
+  assert.notEqual(compare('The 802.11n standard.', ['The eight zero two dot twelve n standard.']).different.length, 0); assert.notEqual(compare('The 802.11n standard.', ['The eight zero two dot eleven and standard.']).different.length, 0)
   for (const heard of ['The eight zero two point one one standard.', 'The eight zero two point one two n standard.', 'The eight zero three point one one n standard.', 'The eight hundred two point one thousand standard.']) assert.notEqual(compare('The 802.11n standard.', [heard]).different.length, 0, heard)
   assert.deepEqual(compare(three, ['This will allow it to be backwards compatible with eight hundred two point one one a, eight hundred two point one one g provided that the base station has dual radios.']).different.map((d) => d.text), ['802.11', 'b'])
+})
+
+test('a number that the live check broke in front of its unit is that number', () => {
+  const n = 'It operates on both the 2.4Ghz and 5.0Ghz frequencies.', read = 'It operates on both the two point four gigahertz and five gigahertz frequencies.'
+  const r = compare(n, [read, 'It operates on both the 2. 4 GHz and 5 GHz frequencies.']); assert.deepEqual([r.different, r.split], [[], []])
+  assert.equal(verdict(compare(n, [read, 'It operates on both the 2. 5 GHz and 5 GHz frequencies.'])), 'two-ways')
+  assert.equal(compare('It is 3.2 km long.', ['It is 3. 2 km long.']).different.length, 0); assert.notEqual(compare('There are 3. 2 are here.', ['There are 3.2 are here.']).different.length, 0)
 })

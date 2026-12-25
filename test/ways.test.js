@@ -14,6 +14,7 @@ test('a word lost at the start gets a breath around it', () => {
 test('fractions, codes and units are written out', () => {
   assert.ok(ways('It is 5 mm (1/5 inch) deep.', 'It is five millimeters one five inch deep.').some((w) => /one fifth of an inch/.test(w)))
   assert.ok(ways('The 802.11n standard is faster.', 'The eight hundred two eleven standard is faster.').some((w) => /eight zero two point one one N/.test(w)))
+  assert.ok(ways('The 802.11n standard is faster.', 'The eight hundred two eleven standard is faster.').includes('The eight oh two dot eleven N standard is faster.')) // the way people say it; tried with the real voice on 25 December 2026
   assert.ok(ways('It holds 1,600 people.', 'It holds six hundred people.').some((w) => /one thousand six hundred people/.test(w)))
 })
 test('a date in figures is never written out as a part of something', () => {
@@ -27,3 +28,7 @@ test('every way still says the approved words', () => {
   }
 })
 test('no difference, nothing to try', () => assert.deepEqual(ways('The bridge is open.', 'The bridge is open.'), []))
+test('once a code is written out, no try goes back to the figures the voice got wrong', () => { // 0 of 12 real tries that kept "802.11n" said it right
+  const w = ways('The 802.11n standard operates on both the 2.4Ghz and 5.0Ghz frequencies.', 'The eight hundred two point one seven standard operates on both the two point four gigahertz and five gigahertz frequencies.')
+  assert.equal(w.length, 4); for (const t of w) { assert.doesNotMatch(t, /802/); assert.deepEqual(compare('The 802.11n standard operates on both the 2.4Ghz and 5.0Ghz frequencies.', [t.replace(/^\.\.\. /, '')]).different, [], t) }
+})

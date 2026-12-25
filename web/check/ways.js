@@ -20,7 +20,7 @@ const nth = (n) => `${n}${n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n %
 const digits = (s) => [...s].map((c) => ONES[c]).join(' ')
 
 /** Fractions, dates in figures, codes such as 802.11n, and units, written the way they are said. What can be a date or a part stays as it is. */
-function spellOut(text) {
+function spellOut(text, code = (a, b, c) => `${digits(a)} point ${digits(b)} ${c}`) {
   let out = text; const dates = slashes(text), day = new Set(dates.filter((d) => d.kind !== 'part').map((d) => d.end))
   const parts = fractions(text).filter((f) => f.top && PART[f.low] && /\//.test(f.text) && !day.has(f.end)), sure = dates.filter((d) => d.kind === 'date')
   for (const f of [...parts, ...sure].sort((a, b) => b.start - a.start)) {
@@ -28,10 +28,12 @@ function spellOut(text) {
     const word = f.low === 2 && f.top > 1 ? 'halves' : PART[f.low] + (f.top > 1 ? 's' : ''), after = text.slice(f.end).match(/^\s*([a-z]+)/)?.[1] ?? ''
     out = out.slice(0, f.start) + `${inWords(f.top)} ${word}${EACH.test(after) ? (/^[aeiou]|^hour/.test(after) ? ' of an' : ' of a') : ''}` + out.slice(f.end)
   }
-  out = out.replace(/\b(\d{2,4})\.(\d{1,3})([A-Za-z])\b/g, (_, a, b, c) => `${digits(a)} point ${digits(b)} ${c.toUpperCase()}`)
+  out = out.replace(/\b(\d{2,4})\.(\d{1,3})([A-Za-z])\b/g, (_, a, b, c) => code(a, b, c.toUpperCase()))
   for (const [short, long] of Object.entries(UNITS)) out = out.replace(new RegExp(`(?<=\\d\\s?)${short.replace('/', '\\/')}(?![\\w/])`, 'g'), ` ${long}`)
   return out.replace(/ {2,}/g, ' ')
 }
+/** A code the way people say it: "eight oh two dot eleven N". */
+const aloud = (a, b, c) => `${digits(a).replaceAll('zero', 'oh')} dot ${/^[1-9]\d$/.test(b) ? inWords(Number(b)) : digits(b).replaceAll('zero', 'oh')} ${c}`
 /** Plain whole numbers in words; money, years, decimals and ordinals are left as written. */
 function numbersInWords(text) {
   let out = text
@@ -42,12 +44,14 @@ function numbersInWords(text) {
 /** @param {{start:number,end:number}[]} different from `compare` · @returns {string[]} at most four texts to hand to the voice, best first */
 export function waysToSay(approved, different) {
   if (!different.length) return []
-  const { start, end } = different[0], list = [], spelled = spellOut(approved), counted = numbersInWords(spelled)
+  const { start, end } = different[0], list = [], spelled = spellOut(approved), counted = numbersInWords(spelled), said = numbersInWords(spellOut(approved, aloud))
   if (counted !== approved) list.push(counted)
+  if (said !== counted) list.push(said)
   if (spelled !== approved && spelled !== counted) list.push(spelled)
   const after = approved.slice(end), before = approved.slice(0, start)
-  if (/^ \w/.test(after)) list.push(`${approved.slice(0, end)},${after}`)
-  if (/\w $/.test(before)) list.push(`${before.trimEnd()}, ${approved.slice(start)}`)
-  list.push(`... ${approved}`)
+  const best = said !== counted ? (t) => numbersInWords(spellOut(t, aloud)) : (t) => t // a code the voice cannot read stays written out in every try
+  if (/^ \w/.test(after)) list.push(best(`${approved.slice(0, end)},${after}`))
+  if (/\w $/.test(before)) list.push(best(`${before.trimEnd()}, ${approved.slice(start)}`))
+  list.push(best(`... ${approved}`))
   return [...new Set(list)].filter((t) => t !== approved).slice(0, 4)
 }

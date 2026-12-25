@@ -9,13 +9,13 @@ const post = (path, body) => fetch(path, { method: 'POST', body })
 const ms = {}, clock = async (name, f) => { const t = performance.now(), r = await f(); ms[name] = Math.round(performance.now() - t); return r }
 const plain = ({ bytes, buffer, result, ...t }) => ({ ...t, seconds: buffer?.duration, different: result?.different, other: result?.other })
 try {
-  const { approved, voice, steps } = await (await fetch('/_script')).json(), out = { ms }
+  const { approved, voice, steps, lines } = await (await fetch('/_script')).json(), out = { ms }
   const blob = await (await fetch('/_film')).blob()
-  const s = steps.includes('voice-only') ? { moves: [], spans: [] } : await clock('signing', () => film.signingIn(blob, { longest: 20 })); out.hz = s.hz; out.moves = s.moves.map((m) => Math.round(m * 10) / 10); out.spans = s.spans
-  if (steps.includes('pieces')) for (const [i, p] of s.spans.entries()) await post(`/_part?piece-${i + 1}.mp4`, await film.pieceOf(blob, p.start, p.end))
+  const s = steps.includes('voice-only') ? { moves: [], spans: [] } : await clock('signing', () => film.signingIn(blob, { longest: 20 })); out.hz = s.hz; out.moves = s.moves.map((m) => Math.round(m * 10) / 10); out.spans = lines?.map(([start, end]) => ({ start, end })) ?? s.spans // where each sentence is signed, when that is known
+  if (steps.includes('pieces')) for (const [i, p] of out.spans.entries()) await post(`/_part?piece-${i + 1}.mp4`, await film.pieceOf(blob, p.start, p.end))
   const only = steps.find((x) => x.startsWith('read:'))?.slice(5).split('-').map(Number)
   if (only || steps.includes('read')) {
-    out.drafts = await clock('read', () => Promise.all(s.spans.filter((_, i) => !only || only.includes(i)).map(async (p, i) => { const clip = await film.pieceOf(blob, p.start, p.end), t = performance.now(); try { return { bytes: clip.size, lines: await readClip(clip), ms: Math.round(performance.now() - t) } } catch (e) { return { bytes: clip.size, failed: e.code } } })))
+    out.drafts = await clock('read', () => Promise.all(out.spans.filter((_, i) => !only || only.includes(i)).map(async (p, i) => { const clip = await film.pieceOf(blob, p.start, p.end), t = performance.now(); try { return { bytes: clip.size, lines: await readClip(clip), ms: Math.round(performance.now() - t) } } catch (e) { return { bytes: clip.size, failed: e.code } } })))
     await post('/_part?read', JSON.stringify(out))
   }
   if (steps.includes('voice') || steps.includes('voice-only')) {
