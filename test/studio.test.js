@@ -94,7 +94,7 @@ test('a check that finishes after the words were changed does not vouch for the 
 test('a line that is no longer approved is not in the voice, the captions or the sheet', async () => {
   const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.approve(r.line(0).id, false); await r.studio.sound(); assert.equal(r.calls.mixed.parts.length, 1); assert.equal(r.line(0).placed, null); assert.ok(!r.studio.captions('srt').includes('invented')); r.studio.approve(r.line(0).id); assert.ok(r.line(0).placed, 'the checked take is still there when it is approved again')
 })
-test('the film gets the whole checked take', async () => { const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); await r.studio.sound(); for (const p of r.calls.mixed.parts) { assert.equal(p.from, 0); assert.equal(p.to, 2) } })
+test('the film gets the whole checked take', async () => { const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); await r.studio.sound(); assert.deepEqual(r.calls.mixed.parts.map((v) => v.buffer), r.s.lines.map((l) => l.take.buffer)) })
 test('a late draft never lands on a part that was cut, and never replaces typed words', async () => {
   const holds = [later(), later()]; let n = 0; const r = await open({ read: () => holds[n++].p }); r.studio.agree(); const job = r.studio.read(); await tick()
   r.studio.cut(3); r.studio.setText(r.line(0).id, 'My own words.'); const second = r.s.lines.at(-1).id; r.studio.setText(second, 'Typed while waiting.'); holds[0].ok([{ text: 'Too late.' }]); holds[1].ok([{ text: 'Second draft.' }]); await job
@@ -193,8 +193,23 @@ test('one line can be given a voice on its own', async () => {
 test('checks that disagree wait for a decision too, like a different word', async () => {
   const r = await open({ says: { 'He invented a pencil.': ['He invented a pencil.', 'He invented a stencil.'] } }); r.studio.agree(); await r.studio.read(); r.studio.approveAll(); await r.studio.voiceAll(); assert.equal(r.line(0).take.verdict, 'two-ways'); assert.equal(r.s.open, 1); r.studio.keep(r.line(0).id); assert.equal(r.s.open, 0)
 })
-test('a new take that has no pause to grow is not called spread', async () => {
-  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.spread(r.line(0).id, true); assert.equal(r.line(0).wide, false, 'a tone without a pause cannot be spread')
+test('spread is the same voice said more slowly, in one piece: the film gets it, the sheet says so, and it can be taken back', async () => {
+  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); const first = r.line(0).placed, { id } = r.line(0); assert.ok(r.studio.canSpread(id)); assert.ok(!r.studio.sheet().includes('slowed')); r.studio.spread(id, true)
+  const now = r.line(0).placed, long = (v) => v.end - v.start; assert.equal(r.line(0).wide, true); assert.equal(now.voice.start, first.voice.start); assert.ok(Math.abs(long(now.voice) / long(first.voice) - 1.3) < 0.03, `${long(now.voice)}`); assert.ok(now.still < first.still); assert.ok(now.voice.end <= r.line(0).end)
+  await r.studio.sound(); assert.equal(r.calls.mixed.parts.length, 2); assert.equal(r.calls.mixed.parts[0].buffer, r.line(0).take.calm.buffer); assert.ok(Math.abs(r.calls.mixed.parts[0].buffer.duration - 2.6) < 0.05); assert.match(r.studio.sheet(), /1\. [\s\S]*the same voice, slowed down to 1\.3 times its length\.[\s\S]*2\. /)
+  r.studio.spread(id, false); assert.deepEqual(r.line(0).placed.voice, first.voice); await r.studio.sound(); assert.equal(r.calls.mixed.parts[0].buffer, r.line(0).take.buffer)
+})
+test('when a mark is moved, a slower voice follows the new length of its sentence, and gives up when there is no room left', async () => {
+  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.spreadAll(true); const { id, start } = r.line(0), to = (end) => r.studio.move([{ id, edge: 'end' }], start + end - r.line(0).end), long = () => r.line(0).placed.voice.end - r.line(0).placed.voice.start
+  to(2.4); assert.equal(r.line(0).wide, true); assert.ok(long() <= 2.41 && long() > 2.2, `${long()}`); assert.equal(r.line(0).placed.voice.buffer, r.line(0).take.calm.buffer); assert.match(r.studio.sheet().split('2. ')[0], /slowed down to 1\.(1\d|2) times/)
+  to(2.05); assert.equal(r.line(0).wide, false); assert.equal(r.line(0).placed.voice.buffer, r.line(0).take.buffer); assert.equal(r.studio.canSpread(id), false); assert.ok(!r.studio.sheet().split('2. ')[0].includes('slowed')); assert.equal(r.line(1).wide, true, 'the other one stays as it is')
+})
+test('a voice that has to wait for the one before it is only slowed down as far as its own signing still goes', async () => {
+  const still = (n) => Array(n).fill(0.1), r = await drafted({ moves: [...still(5), ...Array(16).fill(8), ...still(8), ...Array(24).fill(8), ...still(67)] }); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.spreadAll(true)
+  for (const l of r.s.lines) assert.ok(l.placed.voice.end <= Math.max(l.end, l.placed.voice.start + 2) + 0.02, JSON.stringify([l.start, l.end, l.placed.voice.start, l.placed.voice.end]))
+})
+test('a voice that already takes as long as the signing is not called spread', async () => {
+  const still = (n) => Array(n).fill(0.1), r = await drafted({ moves: [...still(5), ...Array(14).fill(8), ...still(44), ...Array(50).fill(8), ...still(7)] }); r.studio.approveAll(); await r.studio.voiceAll(); const { id } = r.line(0); assert.ok(r.line(0).end - r.line(0).start < 2.2, `${r.line(0).end - r.line(0).start}`); r.studio.spread(id, true); assert.equal(r.line(0).wide, false); assert.equal(r.studio.canSpread(id), false)
 })
 
 test('run it live is one job from the first voice to the last reading: nothing in between looks finished, and a warning about the checks stays', async () => {

@@ -5,9 +5,8 @@
 import { signingSpans } from '../check/cuts.js'
 import { voiceLines, tryAgain, bestOf, report } from '../check/takes.js'
 import { compare, verdict } from '../check/heard.js'
-import { layOut, totalQuiet, pausesIn, audible, piecesOf, wholeTake } from '../check/timing.js'
-import { breathsIn } from '../check/breaths.js'
-import { wordsOf } from './saying.js'
+import { layOut, totalQuiet, pausesIn, audible, GAP } from '../check/timing.js'
+import { slower, stretchFor } from '../check/slow.js'
 import { cutAt, joinNext, moveMark, toVtt, toSrt, LONGEST } from '../check/lines.js'
 
 export const MOST_SECONDS = 120, MOST_BYTES = 500_000_000
@@ -24,24 +23,41 @@ const ITS_OWN = ['too_long', 'too_large', 'text_too_long', 'bad_request', 'unrea
 const shared = (lines, key = 'code') => (lines.length && lines.every((l) => l[key]) ? (lines.find((l) => !ITS_OWN.includes(l[key])) ?? lines[0])[key] : null)
 /** When hands were moving, for timing: one stretch however long it is, and only while the hands really work. */
 const MOVING = { longest: Infinity, edge: 0, calm: 0.4 }
-const measure = (take) => { const { buffer } = take, samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate), breaths: breathsIn(samples, buffer.sampleRate, wordsOf(take)) } }
+const measure = ({ buffer }) => { const samples = buffer.getChannelData(0); return { ...audible(samples, buffer.sampleRate), pauses: pausesIn(samples, buffer.sampleRate) } }
+/** How much slower this line's voice can be said before the signing of the line is over. `late`: how long it has to wait for the voice before it. */
+const timesOf = (l, late = l?.placed?.late ?? 0) => (l?.take?.sound ? stretchFor(l.take.sound.to - l.take.sound.from, l.end - l.start - late) : 1)
+/** Makes the slower voice of a line and keeps it with the take it comes from. `at`: where a moment of the first one is in it. */
+function calm(take, times) {
+  if (take.calm?.times === times) return; const rate = take.buffer.sampleRate
+  const { samples, at } = slower(take.buffer.getChannelData(0), rate, times), buffer = { sampleRate: rate, numberOfChannels: 1, length: samples.length, duration: samples.length / rate, getChannelData: () => samples }
+  take.calm = { times, buffer, at, sound: measure({ buffer }) }
+}
+/** The voice of a line counts only while it says exactly the words that are approved now. */
+const voiced = (l) => Boolean(l.approved && l.take?.sound && l.take.approved === l.text.trim())
+/** Every slower voice as long as its sentence lets it be now: a mark may have moved, or the voice before it. One that has no room left comes back as it was. */
+function fitted(lines) {
+  let free = 0
+  return lines.map((l) => {
+    if (!voiced(l)) return l; const late = Math.max(0, free - l.start), times = l.wide ? timesOf(l, late) : 1; if (times > 1) calm(l.take, times)
+    const now = { ...l, wide: times > 1 }, { from, to } = voiceOf(now).sound; free = l.start + late + to - from + GAP; return now
+  })
+}
+/** The voice that lies in the film: as it came, or the slower one. */
+const voiceOf = (l) => (l.wide ? l.take.calm : l.take)
 const fresh = () => ({ phase: 'empty', source: null, name: '', film: null, seconds: 0, width: 0, height: 0, hasSound: false, hz: 10, moves: [], signing: [], lines: [], voice: 'default-female', busy: null, step: null, progress: 0, recorded: null, problem: null, unread: null, trouble: null, quiet: 0, open: 0, tally: { sentences: 0, wrong: [0, 0], unclear: 0, quiet: [0, 0] }, live: false, back: false, edits: 0, touched: false, undo: null })
 /** The parts that "read the rest" sends: no words yet, and not tried or not reached. A part with no signing in it is only sent again on its own. */
 export const unread = (lines) => lines.filter((l) => !l.text.trim() && ['no', 'failed'].includes(l.read))
 
 export function createStudio({ film, readClip, speak, listen, mix }) {
   let state = fresh(), settled = state, opens = 0, takes = 0, agreed = false, stopper = null, refused = null; const watchers = new Set()
-  /** The voice of a line counts only while it says exactly the words that are approved now. */
-  const voiced = (l) => Boolean(l.approved && l.take?.sound && l.take.approved === l.text.trim())
 
   /** Every change goes through here: the voice is laid out again and the view is told. */
   function set(change = {}) {
     state = { ...state, ...('lines' in change ? { undo: null, touched: true, back: false } : {}), ...change } // an undo only ever takes back the very last thing
     if (state.problem === 'not_approved' && !('problem' in change) && toVoice()) state.problem = null // the reason is gone
-    const { lines, signing } = state, laid = (sound) => layOut(lines, lines.map((l) => (voiced(l) ? piecesOf(sound(l), l.end - l.start, sound(l) === l.take.sound && l.wide) : null)), signing), placed = laid((l) => l.take.sound)
-    state.lines = lines.map((l, i) => ({ ...l, came: voiced(l) ? cameOf(l) : null, placed: voiced(l) ? { voice: placed[i].voice, quiet: placed[i].quiet, still: placed[i].still, late: placed[i].late } : null }))
-    // The first voice is laid out as a copy, and so without the pauses that were made longer.
-    state.quiet = totalQuiet(placed); state.tally = count(state.lines, laid((l) => ({ ...cameOf(l).sound })), placed);
+    const lines = fitted(state.lines), { signing } = state, laid = (which) => layOut(lines, lines.map((l) => (voiced(l) ? which(l).sound : null)), signing), placed = laid(voiceOf)
+    state.lines = lines.map((l, i) => ({ ...l, came: voiced(l) ? cameOf(l) : null, placed: voiced(l) ? { voice: { ...placed[i].voice, buffer: voiceOf(l).buffer, at: voiceOf(l).at }, quiet: placed[i].quiet, still: placed[i].still, late: placed[i].late } : null }))
+    state.quiet = totalQuiet(placed); state.tally = count(state.lines, laid(cameOf), placed);
     state.open = state.lines.filter((l) => l.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept).length; if (state.phase !== 'opening') settled = state
     for (const w of watchers) w(state)
   }
@@ -66,8 +82,9 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     try { await work(stopper.signal) } catch (e) { if (!ended(stopper.signal, e.code)) set({ problem: e.code ?? 'network' }) } finally { stopper = null; set({ busy: null, step: null }) }
   }
   const ended = (signal, code) => signal.aborted || code === 'stopped' // what a broken-off request reports is not a problem
-  const canSpread = (l) => Boolean(l?.take?.sound && piecesOf(l.take.sound, l.end - l.start, true).length > 1)
-  const roomy = (l) => Boolean(l.placed?.quiet.length && canSpread(l))
+  const canSpread = (l) => timesOf(l) > 1
+  /** The sentences that are still as fast as they came and could be slower. None as long as no voice leaves a silence; but once one is slower, the others would sound rushed next to it. */
+  const rushed = () => (state.lines.some((l) => l.placed && (l.wide || (l.placed.quiet.length && canSpread(l)))) ? state.lines.filter((l) => l.placed && !l.wide && canSpread(l)) : [])
   const once = (send) => async (...a) => { if (refused) throw refused; try { return await send(...a) } catch (e) { if (FINAL.includes(e.code)) refused ??= e; throw e } }
   const tools = (signal) => ({ speak: once((t, v) => speak(t, v, signal)), listen: once((b) => listen(b, { signal })) }), readOne = once((clip, signal) => readClip(clip, signal))
 
@@ -200,17 +217,17 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     },
     keep(id, yes = true) { edit(id, { kept: yes }) },
     spread(id, yes) { edit(id, (l) => ({ wide: yes && canSpread(l) })) },
-    /** The same for every sentence with a silence in it, in one press. */
-    spreadAll(yes) { set({ lines: state.lines.map((l) => ({ ...l, wide: yes ? l.wide || roomy(l) : false })) }) },
-    /** How many sentences have a silence that the voice could still be spread into. */
-    room: () => state.lines.filter((l) => !l.wide && roomy(l)).length,
+    /** The same for the whole film in one press, so that it is spoken at one pace. */
+    spreadAll(yes) { const more = rushed(); set({ lines: state.lines.map((l) => ({ ...l, wide: yes && (l.wide || more.includes(l)) })) }) },
+    /** How many sentences the voice can still be spread in. */
+    room: () => rushed().length,
     /** Could this line's voice be spread, and would it shorten the quiet part? */
     canSpread: (id) => canSpread(find(id)),
 
     captions: (kind) => (kind === 'srt' ? toSrt : toVtt)(state.lines.filter((l) => l.approved).map((l) => ({ ...l, text: l.text.trim() }))),
-    sheet: (when = new Date()) => report(state.lines.map((l) => ({ ...l, text: l.text.trim(), quiet: l.placed?.quiet })), { title: state.name, when: when.toISOString().slice(0, 10) }),
+    sheet: (when = new Date()) => report(state.lines.map((l) => ({ ...l, text: l.text.trim(), quiet: l.placed?.quiet, slowed: l.placed && l.wide ? l.take.calm.times : null })), { title: state.name, when: when.toISOString().slice(0, 10) }),
     /** The voice as the page laid it out, in one sound as long as the film. */
-    sound() { const parts = state.lines.flatMap((l) => (l.placed?.voice ? wholeTake(l.placed.voice.parts, l.take.buffer.duration).map((p) => ({ ...p, buffer: l.take.buffer })) : [])); return mix(parts, Math.max(state.seconds, ...parts.map((p) => p.at + p.to - p.from))) },
+    sound() { const voices = state.lines.flatMap(({ placed }) => (placed?.voice ? [{ at: Math.max(0, placed.voice.start - placed.voice.from), buffer: placed.voice.buffer }] : [])); return mix(voices, Math.max(state.seconds, ...voices.map((v) => v.at + v.buffer.duration))) },
     async film() { return film.withVoice(state.film, await studio.sound()) },
   }
   return studio

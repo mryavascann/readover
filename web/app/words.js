@@ -22,7 +22,7 @@ export const LIVE_MORE = 'Your own video can be up to 2 minutes long. Captions y
 export const AGAIN_MORE = 'Try again voices and checks this sentence again.'
 /** The first press in the recorded example: the second recording was made and checked on the same day. */
 export const AGAIN_TAPED = 'Recorded example: Try again opens a second recording of the same synthetic voice.'
-export const SPREAD_MORE = 'Spread makes the pauses longer. The words keep their speed.'
+export const SPREAD_MORE = 'Spread slows the voice down a little and cuts nothing. The checks heard it at its first speed.'
 
 /** Shorter silences are not counted, and whoever still sees one in the lines is told from where on they are. */
 export const NONE_LONG = `No silence over ${QUIET} seconds`
@@ -31,7 +31,7 @@ export const NONE_LONG = `No silence over ${QUIET} seconds`
 export const SCENE = {
   different: 'The voice said a different word.', lost: 'The voice left out a word.', added: 'The voice added a word.', silent: 'Neither check wrote a word.',
   ways: 'The two checks disagree.', part: 'This voice was not fully checked.', small: 'There is a small difference.', none: 'No difference found.', calm: `${NONE_LONG} now.`, all: 'Both checks wrote every important word you approved.',
-  quiet: 'The voice stopped. The signing went on.', kept: 'You kept this voice.', tight: 'These words run together, so there is no place for a longer pause.', spread: 'Now the silence is shorter.', pauses: 'The voice now has longer pauses.', gone: 'The extra word is gone.',
+  quiet: 'The voice stopped. The signing went on.', kept: 'You kept this voice.', tight: 'This voice already takes as long as the signing leaves room for.', spread: 'Now the silence is shorter.', pauses: 'The voice is slower now.', gone: 'The extra word is gone.',
 }
 /** Whoever comes here for the first time does not know who wrote the second row. `missed`: the approved words that neither of the two wrote; then what each of them wrote instead, when it is about one word. */
 export const neither = (missed, [one, two] = []) => {
@@ -46,7 +46,7 @@ export const nowSays = (word) => `Now the voice says “${word}”.`
 export const firstVoice = (now, first) => `This voice: ${now.toFixed(1)} seconds. The first one: ${first.toFixed(1)}.`
 /** The silences of one sentence, each with its own length: the same numbers that stand in the lines. */
 export const silences = (all) => { const t = all.map((s) => s.toFixed(1)); return t.length ? `No voice for ${[t.slice(0, -1).join(', '), t.at(-1)].filter(Boolean).join(' and ')} seconds.` : '' }
-/** How long nothing is said, and how long it was before the pauses grew. */
+/** How long nothing is said, and how long it was before the voice was spread. */
 export const noVoice = (s, before = null) => (before == null ? `No voice for ${s.toFixed(1)} seconds` : `Longest silence: ${s.toFixed(1)} s. Before: ${before.toFixed(1)} s`)
 /** While a recorded film is still on its way. */
 export const OPENING = 'Opening the film.'
@@ -79,7 +79,7 @@ export const lead = (what, n = 0, of = 0, more = false) => ({ again: n === 1 ? '
 export const HARDER = 'We chose this text because names like 802.11n are hard for a voice.'
 /** Once they are right: what still looks different in the rows, and why. */
 export const EITHER = 'Numbers and units written another way, like 5 GHz and 5.0Ghz, count as the same.'
-/** When every pause has grown and a long silence is still there. */
+/** When every voice is as slow as it may get and a long silence is still there. */
 export const STAYS = 'The signing takes longer than these words, so some silence stays.'
 /** What is good to know beside the second film, as it stands now. `still`: its longest silence. */
 export const harderNote = ({ wrong, room, still, tries }) => (wrong ? HARDER : !room && still >= QUIET ? STAYS : `${room && tries > 1 ? `It took up to ${tries} tries. ` : ''}${EITHER}`)

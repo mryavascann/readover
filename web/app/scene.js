@@ -62,7 +62,7 @@ function putRight(l) {
 }
 
 /**
- * @param {object} o `line`: the open sentence; `kind`: which finding of it, 'word' or 'quiet'; `lines`: all of them; `stops`: the order they are shown in, from `tour`; `was`: the quiet seconds before the pauses grew; `can`: is there a pause that can grow? `first`: how long the voice before this one was silent, when it was tried again; `compared`: this voice was seen spread already
+ * @param {object} o `line`: the open sentence; `kind`: which finding of it, 'word' or 'quiet'; `lines`: all of them; `stops`: the order they are shown in, from `tour`; `was`: the quiet seconds before the voice was spread; `can`: does the signing leave room for a slower voice? `first`: how long the voice before this one was silent, when it was tried again; `compared`: this voice was seen spread already
  * @returns `main`: the one button that is filled: again, spread or next. `next`: where that button leads, or null for the whole video. `prev`: the stop before this one, also when nothing is open there any more, or null on the first.
  */
 export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was = null, first = null, can = false, compared = false }) {

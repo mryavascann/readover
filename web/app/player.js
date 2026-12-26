@@ -3,7 +3,7 @@ import { everyFrame } from './ribbon.js'
 /** Plays the film with the voice laid under it. */
 export function createPlayer(video, studio, onTime = () => {}) {
   let audio, node = null, voiceOn = true, stopAt = null, made = null, key = '', follow = null, turn = 0, asked = 0
-  const signature = (s) => s.lines.map((l) => l.placed?.voice?.parts.map((p) => `${p.at}:${p.from}:${p.to}`).join() + `#${l.placed ? l.take.n : ''}`).join('|')
+  const signature = (s) => s.lines.map((l) => (l.placed?.voice ? `${l.placed.voice.start}:${l.placed.voice.end}#${l.take.n}` : '')).join('|')
 
   const spoken = () => studio.state.lines.some((l) => l.placed?.voice)
   /** The whole voice as one sound, rebuilt only when a line or its place changed. */

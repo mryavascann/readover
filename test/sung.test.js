@@ -19,10 +19,10 @@ test('a word that is missing keeps its place, also at the start and at the end, 
 })
 test('marks that lie over each other or come in the wrong order are never shown twice', () => { const a = 'one two three', all = pieces(a, [at(a, 'two three'), at(a, 'one'), at(a, 'three')]); assert.equal(all.map((p) => p.text).join(''), a); assert.deepEqual([...markOf(all)], [[0, 1], [1, 0], [2, 0]]) })
 
-const line = (id, take, parts) => ({ id, take, placed: { voice: { parts } } }), one = { n: 1 }
-test('a voice on its way from one piece to three: every sound of it is there once, and starts and ends where the page laid it', () => {
-  const was = [line(1, one, [{ at: 10, from: 0, to: 4 }])], now = [line(1, one, [{ at: 10, from: 0, to: 1 }, { at: 12, from: 1, to: 3 }, { at: 15.5, from: 3, to: 4 }])], parts = (k) => between(was, now, k)[0].placed.voice.parts
-  assert.deepEqual(parts(0).map((p) => p.at), [10, 11, 13]); assert.deepEqual(parts(1), now[0].placed.voice.parts); assert.deepEqual(parts(0.5).map((p) => p.at), [10, 11.5, 14.25]); for (const k of [0, 0.3, 0.9]) assert.equal(parts(k).reduce((n, p) => n + p.to - p.from, 0), 4)
-  assert.deepEqual(between(now, was, 0)[0].placed.voice.parts.map((p) => p.at), [10, 12, 15.5], 'and back')
+const line = (id, take, start, end) => ({ id, take, placed: { voice: { start, end, from: 0 } } }), one = { n: 1 }
+test('a voice that was made slower grows from its old length to its new one, and back', () => {
+  const was = [line(1, one, 10, 14)], now = [line(1, one, 10, 15.2)], at = (k, a = was, b = now) => between(a, b, k)[0].placed.voice
+  assert.deepEqual(at(1), now[0].placed.voice); assert.equal(at(0).end, 14); assert.ok(Math.abs(at(0.5).end - 14.6) < 1e-9); assert.equal(at(0, now, was).end, 15.2)
+  for (const k of [0, 0.3, 0.9]) assert.ok(Math.abs((at(k).end - at(k).start) * at(k).speed - 5.2) < 1e-9, 'all of the sound is there at every moment')
 })
-test('another voice, or one that is new, does not slide: it stands where it is', () => { const now = [line(1, { n: 2 }, [{ at: 3, from: 0, to: 1 }]), line(2, one, [{ at: 9, from: 0, to: 1 }]), { id: 3, take: null, placed: null }]; assert.deepEqual(between([line(1, one, [{ at: 1, from: 0, to: 1 }])], now, 0.2), now) })
+test('another voice, or one that is new, does not grow: it stands where it is', () => { const now = [line(1, { n: 2 }, 3, 4), line(2, one, 9, 10), { id: 3, take: null, placed: null }]; assert.deepEqual(between([line(1, one, 1, 2)], now, 0.2), now) })

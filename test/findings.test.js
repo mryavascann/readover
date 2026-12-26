@@ -46,6 +46,7 @@ test('every sentence at once: the recorded tries one after the other, and every 
   const studio = await opened('wifi'); assert.equal(studio.retry(), 3); assert.equal(studio.room(), 3); await studio.againAll(); assert.deepEqual(studio.state.tally.wrong, [3, 0]); assert.equal(studio.retry(), 0)
   studio.spreadAll(true); assert.equal(studio.room(), 0); assert.ok(studio.state.lines.every((l) => l.wide)); const [was, now] = studio.state.tally.still; assert.ok(now < was, `${now} after, ${was} before`); studio.spreadAll(false); assert.ok(studio.state.lines.every((l) => !l.wide)); assert.equal(studio.room(), 3)
   const pencil = await opened('pencil'); pencil.keep(3); assert.equal(pencil.retry(), 0, 'a voice that was kept is not tried again')
+  const quiet = pencil.state.lines.filter((l) => l.placed.quiet.length).length; assert.ok(quiet < 4); assert.equal(pencil.room(), 4, 'also the sentence without a long silence: next to the others it would sound rushed'); pencil.spread(3, true); assert.equal(pencil.room(), 3); pencil.spreadAll(true); assert.ok(pencil.state.lines.every((l) => l.wide && l.take.calm.times === 1.3))
 })
 test('a new voice is laid as it comes: what was spread was the old one', async () => {
   const tone = { duration: 2, sampleRate: 1000, getChannelData: () => new Float32Array(2000).fill(0.4) }, studio = await opened('pencil', { listen: async (b) => b.map(() => 'A.'), speak: async (t) => ({ bytes: [], buffer: { ...tone }, heard: t }) }); studio.agree()

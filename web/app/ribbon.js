@@ -13,18 +13,16 @@ export function levels(lines, seconds) {
   const out = new Float32Array(Math.ceil((seconds || 0) * LEVELS) + 1)
   for (const l of lines) {
     if (!l.placed?.voice) continue
-    const p = peaks(l.take.buffer), loud = Float32Array.from(p).sort()[Math.floor(p.length * 0.95)] || 1
-    for (const part of l.placed.voice.parts) for (let k = Math.ceil(part.at * LEVELS); k < Math.min(out.length, (part.at + part.to - part.from) * LEVELS); k++) { const a = Math.floor((part.from + k / LEVELS - part.at) * 100); out[k] = Math.min(1.3, ((p[a] ?? 0) + (p[a + 1] ?? p[a] ?? 0)) / 2 / loud) }
+    const v = l.placed.voice, p = peaks(v.buffer), loud = Float32Array.from(p).sort()[Math.floor(p.length * 0.95)] || 1
+    for (let k = Math.ceil(v.start * LEVELS); k < Math.min(out.length, v.end * LEVELS); k++) { const a = Math.floor((v.from + (k / LEVELS - v.start) * (v.speed ?? 1)) * 100); out[k] = Math.min(1.3, ((p[a] ?? 0) + (p[a + 1] ?? p[a] ?? 0)) / 2 / loud) }
   }
   return out
 }
-/** The voice on its way from where it was laid to where it lies now, for the same sound cut in other places. `k`: 0 at the start, 1 when it is there. A voice that is another one does not travel. */
+/** The voice on its way from the length it had to the length it has now, when it was made slower or put back. `k`: 0 at the start, 1 when it is there. A voice that is another one does not travel. */
 export function between(before, now, k) {
-  const at = (parts, t) => { const p = parts.find((x) => t < x.to) ?? parts.at(-1); return p.at + t - p.from }, whole = (parts) => parts.flatMap((p) => [p.from, p.to])
   return now.map((l) => {
-    const old = before.find((b) => b.id === l.id), was = l.take && old?.take === l.take && old.placed?.voice?.parts, is = l.placed?.voice?.parts; if (!was || !is || k >= 1) return l
-    const cuts = [...new Set([...whole(was), ...whole(is)])].sort((a, b) => a - b), parts = cuts.slice(1).map((to, i) => { const from = cuts[i], mid = (from + to) / 2, a = at(was, mid), b = at(is, mid); return { at: a + (b - a) * k - (to - from) / 2, from, to } })
-    return { ...l, placed: { ...l.placed, voice: { ...l.placed.voice, parts } } }
+    const old = before.find((b) => b.id === l.id), was = l.take && old?.take === l.take && old.placed?.voice, is = l.placed?.voice; if (!was || !is || k >= 1) return l
+    const go = (a, b) => a + (b - a) * k, start = go(was.start, is.start), end = go(was.end, is.end); return { ...l, placed: { ...l.placed, voice: { ...is, start, end, speed: (is.end - is.start) / (end - start) } } }
   })
 }
 /** The same without its edges: a word starts and stops at once, but a line that is pulled up at once has a corner in it. Reaches 0.16 seconds into the silence on both sides. */

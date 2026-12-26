@@ -64,12 +64,12 @@ export function regroup(raw, times, text) {
 }
 /**
  * The word that is heard at one moment of the film. In a silence it is none, also in one that lies inside what was timed as a word.
- * @param {{parts:{at:number,from:number,to:number}[],times:{start:number,end:number}[],pauses:{start:number,end:number}[]}} voice the placed voice, the times in its file, and the silences in its file
+ * @param {{voice:{start:number,end:number,from:number},times:{start:number,end:number}[],pauses:{start:number,end:number}[]}} o the placed voice, the times in its sound, and the silences in it
  * @returns {{on:number,past:number}} `on`: its number, or -1; `past`: how many words were said before this moment
  */
-export function sayingAt(t, { parts, times, pauses }) {
-  const now = parts.find((p) => t >= p.at && t < p.at + p.to - p.from), last = parts.filter((p) => p.at + p.to - p.from <= t).at(-1), file = now ? now.from + t - now.at : (last?.to ?? -1)
-  const quiet = !now || pauses.some((p) => file >= p.start && file < p.end), i = times.findIndex((w) => file >= w.start && file < w.end)
+export function sayingAt(t, { voice, times, pauses }) {
+  const file = voice.from + Math.min(t, voice.end) - voice.start
+  const quiet = t < voice.start || t >= voice.end || pauses.some((p) => file >= p.start && file < p.end), i = times.findIndex((w) => file >= w.start && file < w.end)
   if (!quiet && i >= 0) return { on: i, past: i }
   const until = pauses.find((p) => file >= p.start && file < p.end)?.start ?? file; return { on: -1, past: times.filter((w) => w.end <= file + 1e-6 || (quiet && w.start < until - 0.02)).length }
 }

@@ -131,7 +131,7 @@ export function createView(studio, act) {
   function paint(force) {
     const s = state; if (!s.seconds || !s.moves.length || !$('slide').clientWidth) return
     const room = $('slide').clientWidth, need = s.seconds * LEAST * rem(); rule.style.width = need > room ? `${Math.ceil(need)}px` : '100%'; dims.wide = rule.clientWidth; dims.slide = room
-    const mine = subject(), key = JSON.stringify([mine?.id, wide(), devicePixelRatio, s.moves.length, s.seconds, forced.matches, s.lines.map((l) => [l.placed?.voice?.parts, l.placed?.quiet, l.take?.recorded])]); if (key === painted && !force) return
+    const mine = subject(), key = JSON.stringify([mine?.id, wide(), devicePixelRatio, s.moves.length, s.seconds, forced.matches, s.lines.map((l) => [l.placed?.voice?.start, l.placed?.voice?.end, l.placed?.quiet, l.take?.recorded])]); if (key === painted && !force) return
     painted = key
     const hue = colours(forced.matches), px = wide() / s.seconds, env = voiced(), board = (id) => { const [g, w, h] = clean($(id)) ?? []; if (g && mine) { g.fillStyle = hue.lift; g.fillRect(mine.start * px, 0, (mine.end - mine.start) * px, h) } return [g, w, h] }
 
@@ -142,7 +142,7 @@ export function createView(studio, act) {
     { const [g, w] = board('voice'); if (g) slabs(g, hue, 0, px, 4 * rem(), 36 * rem()); if (g && s.lines.some((l) => l.placed?.voice)) strands(g, 0, w, { y: 22 * rem(), gap: 2.4 * rem(), high: 20 * rem(), most: 13 * rem(), wave: 46, thick: 1.5, colour: hue.voice, rise: (at) => lift(env, at / px) }) }
   }
   /** The pieces of the voice, as the page laid them: a soft field behind the lines, so that it can be seen how one piece becomes several. */
-  function slabs(g, hue, from, px, top, high) { if (forced.matches) return; g.fillStyle = hue.voice; g.globalAlpha = 0.17; for (const l of laid()) for (const p of l.placed?.voice?.parts ?? []) g.fillRect((p.at - from) * px, top, (p.to - p.from) * px, high); g.globalAlpha = 1 }
+  function slabs(g, hue, from, px, top, high) { if (forced.matches) return; g.fillStyle = hue.voice; g.globalAlpha = 0.17; for (const { placed } of laid()) if (placed?.voice) g.fillRect((placed.voice.start - from) * px, top, long(placed.voice) * px, high); g.globalAlpha = 1 }
   /** How much the picture moves, as a filled shape. `from`: the second at the left edge. */
   function moving(g, from, w, h, px) {
     const s = state, top = [...s.moves].sort((a, b) => a - b)[Math.floor(s.moves.length * 0.98)] || 1, v = (i) => s.moves[i] ?? 0, first = Math.max(0, Math.floor(from * s.hz)), last = Math.min(s.moves.length - 1, Math.ceil((from + w / px) * s.hz)), at = (i) => (i / s.hz - from) * px
@@ -154,7 +154,7 @@ export function createView(studio, act) {
   /** Both on the same scale, so that it can be seen where one goes on without the other. */
   function drawStrips(l, sc, force) {
     const on = mode === 'quiet'; show($('strips'), on); if (!on || !l) return; dims.strip = $('strip-voice').clientWidth; put($('strip-name'), words.laneName(state.source))
-    const key = JSON.stringify([l.id, l.start, l.end, dims.strip, devicePixelRatio, forced.matches, l.placed?.voice?.parts, l.take?.recorded]); if (key === striped && !force) return tellQuiet(); striped = key
+    const key = JSON.stringify([l.id, l.start, l.end, dims.strip, devicePixelRatio, forced.matches, l.placed?.voice?.start, l.placed?.voice?.end, l.take?.recorded]); if (key === striped && !force) return tellQuiet(); striped = key
     const px = dims.strip / long(l), hue = colours(forced.matches), a = clean($('strip-signing')), b = clean($('strip-voice')); if (a) { a[0].fillStyle = hue.ink; a[0].beginPath(); a[0].rect(0, 0, a[1], a[2]); a[0].clip(); moving(a[0], l.start, a[1], a[2], px) }
     if (b) { const [g, w, h] = b, list = voiced(); slabs(g, hue, l.start, px, h - 42 * rem(), 38 * rem()); if (l.placed?.voice) strands(g, 0, w, { y: h - 23 * rem(), gap: 3.6 * rem(), high: 26 * rem(), most: 15 * rem(), wave: 74, thick: 2, colour: hue.voice, rise: (at) => lift(list, l.start + at / px) }) }
     tellQuiet()
@@ -169,7 +169,7 @@ export function createView(studio, act) {
   }
   function needle() { const l = line(); if (mode !== 'quiet' || !l) return; const at = (now.t - l.start) / long(l), out = at < 0 || at > 1; if ($('needle').hidden !== out) $('needle').hidden = out; if (!out) $('needle').style.transform = `translateX(${at * dims.strip}px)` }
 
-  /** The pieces of a voice slide to where they lie now, all of them together, when it is spread or put back. */
+  /** A voice grows to the length it has now, all of them together, when it is spread or put back. */
   let slide = null
   const GLIDE = 900, laid = () => (slide ? between(slide.from, state.lines, slide.k) : state.lines)
   function glide() {
@@ -247,7 +247,7 @@ export function createView(studio, act) {
 
   // ---------- the film: called on every frame while it plays ----------
   /** The line that is heard at `t`, and how loud. */
-  const spoken = (t) => { for (const l of state.lines) for (const p of l.placed?.voice?.parts ?? []) if (t >= p.at && t < p.at + p.to - p.from) return [(peaks(l.take.buffer)[Math.floor((p.from + t - p.at) * 100)] ?? 0) * 1.6 || 0.05, l]; return [0, null] }
+  const spoken = (t) => { for (const l of state.lines) { const v = l.placed?.voice; if (v && t >= v.start && t < v.end) return [(peaks(v.buffer)[Math.floor((v.from + t - v.start) * 100)] ?? 0) * 1.6 || 0.05, l] } return [0, null] }
   let whole = false, told = -1, below = true // `whole`: the whole video plays, not one part of it; `told`: the place a screen reader was given last; `below`: the timeline is on the screen
   function time(t, playing) {
     const moved = t !== now.t, turned = playing !== now.playing; part = playing && (now.playing ? part : asked); now = { t, playing }; const s = state, total = s.seconds || 0; if (!total) return

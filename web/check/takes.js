@@ -54,6 +54,7 @@ export function report(lines, { title, when }) {
       const t = l.take, { both, alone } = tell({ split: [], ...t.result }, l.text, { quote }); out.push(`   Check 1: ${wrote(t.recorded)}`, `   Check 2: ${wrote(t.live)}`, `   ${SAYS[t.verdict]}${[...both, ...alone].map((x) => ` ${x}`).join('')}`)
       if (l.kept) out.push('   This voice was kept by choice.')
       if (t.say !== t.approved) out.push(`   Handed to the voice as: ${t.say}`)
+      if (l.slowed) out.push(`   Spread over the signing after these checks: the same voice, slowed down to ${l.slowed} times its length.`)
       for (const q of l.quiet ?? []) out.push(`   Quiet for ${(q.end - q.start).toFixed(1)} seconds while signing went on, from ${clock(q.start)}.`)
     }
     out.push('')
