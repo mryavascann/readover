@@ -167,7 +167,7 @@ export const LIMITS = 'This checks words and timing. It cannot judge tone, and t
 /** The notice before anything leaves the page. */
 export const NOTICE = {
   title: 'Before anything is sent',
-  film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. Each piece is deleted there after reading.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
+  film: ['Your video goes to Sign-Speak in short pieces, without sound, to be read. After reading, the site asks Sign-Speak to delete each piece, and asks again if that fails.', 'The English you approve goes to Sign-Speak to be voiced and checked.'],
   voice: ['The English you approved goes to Sign-Speak to be voiced and checked.', 'Your video is not sent for this. It stays in this page.'],
   example: (n) => [`The ${['', 'one', 'two', 'three', 'four'][n] ?? n} approved English lines go to Sign-Speak to be voiced and checked.`, 'The example film goes there in short pieces, to be read again. Your own video is not part of this.'],
   both: ['Sign-Speak keeps the text and may use what it receives to improve its AI.', 'This site does not store your video or your text. Close the page and your work is gone.'],

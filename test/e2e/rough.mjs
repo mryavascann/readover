@@ -98,6 +98,19 @@ await using(await page(), async (p) => {
   })
 })
 
+await using(await page({}, { width: 1280, height: 780 }), async (p) => {
+  await check('four lines pasted one right after the other: each lands in its own sentence, though the list has moved up under the pointer', async () => {
+    await own(p); await press(p, /^Write the English myself/); await p.wait(700); const start = Date.now() / 1000, made = []
+    for (let i = 1; i < 5; i++) {
+      const [x, y] = await p.eval(`(() => { const e = document.querySelector('#list li:nth-child(${i}) button'); e.scrollIntoView({ block: 'nearest', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`); made.push([x, y])
+      for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, timestamp: start + i * 0.15 }) // the presses say when they were made, so a slow machine does not make them late
+      await p.eval(`(() => { const t = document.querySelector('#text'); t.focus(); t.select() })()`); await p.send('Input.insertText', { text: `Line ${i} of my film.` })
+    }
+    assert.ok(made.some(([x, y], i) => i && Math.hypot(x - made[i - 1][0], y - made[i - 1][1]) < 32), `no two presses were near each other: ${JSON.stringify(made)}`)
+    assert.deepEqual(await p.eval(`[...document.querySelectorAll('#list .text')].map((e) => e.innerText.trim())`), [1, 2, 3, 4].map((i) => `Line ${i} of my film.`))
+  })
+})
+
 await using(await page({}, { width: 1366, height: 768 }), async (p) => {
   await check('a sentence picked far down the list is brought into sight', async () => { await p.click('button', /^Sentence 3 .+/); await p.eval(`document.querySelector('#line').scrollIntoView({ behavior: 'instant' }); scrollBy({ top: 200, behavior: 'instant' })`); await p.wait(300); await press(p, /^Sentence 4 .+/); await p.wait(900); const top = await p.eval(`document.querySelector('#line').getBoundingClientRect().top`); assert.ok(top > -20 && top < 500, `${top}`) })
   await check('Try again pressed twice runs once, and the page only names buttons that are there', async () => {

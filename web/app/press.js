@@ -21,6 +21,7 @@ export function oncePerPress(target = window) {
   const pointer = strays(), keys = strayKeys(), drop = (e) => { e.preventDefault(); e.stopImmediatePropagation() }, thing = (el) => el.closest?.('button, a, summary, label, input, textarea, video, [role=slider]') ?? null; let stray = false
   target.addEventListener('pointerdown', (e) => { stray = pointer({ x: e.clientX, y: e.clientY, at: e.timeStamp, on: thing(e.target) }); if (stray) drop(e) }, true)
   target.addEventListener('pointercancel', () => { pointer.forget(); stray = false }, true) // the finger moved the page
+  target.addEventListener('input', (e) => { if (e.inputType) pointer.forget() }, true) // words were written since: the first press did its work, and the next one is meant. A box that is ticked has no `inputType`
   for (const type of ['mousedown', 'click', 'dblclick']) target.addEventListener(type, (e) => { if (stray && e.isTrusted && e.detail) drop(e) }, true) // a click without a place comes from the keyboard
   target.addEventListener('keydown', (e) => { const on = document.activeElement; if (keys({ key: e.key, at: e.timeStamp, on, again: e.repeat, view: document.body.dataset.view }) && !on?.matches('input, textarea')) drop(e) }, true)
 }

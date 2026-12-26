@@ -32,3 +32,8 @@ test('a finger that moved the page has pressed nothing, so the next press counts
   oncePerPress(page); assert.equal(send('pointerdown', 0), false); page.on = sound; assert.equal(send('pointerdown', 200), true, 'without a move it is a second press')
   assert.equal(send('pointerdown', 2000), false); page.on = again; send('pointercancel', 2050); assert.equal(send('pointerdown', 2200), false)
 })
+test('words written after a press end its wait: the next press is meant, also where the list has moved up under the pointer; a ticked box ends nothing', () => {
+  const page = Object.assign(new EventTarget(), { on: see, closest: () => page.on }), send = (type, at, more = {}) => { const e = Object.defineProperties(new Event(type, { cancelable: true }), { timeStamp: { value: at }, clientX: { value: 100 }, clientY: { value: 100 }, ...more }); page.dispatchEvent(e); return e.defaultPrevented }
+  oncePerPress(page); send('pointerdown', 0); page.on = sound; send('input', 60); assert.equal(send('pointerdown', 120), true, 'a box that was ticked')
+  send('input', 180, { inputType: { value: 'insertFromPaste' } }); assert.equal(send('pointerdown', 240), false); page.on = again; assert.equal(send('pointerdown', 300), true, 'and that press has a wait of its own')
+})

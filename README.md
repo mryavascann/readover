@@ -53,7 +53,7 @@ IRIS 5 reads each sentence from its own short clip, so its English stays tied to
 ## Your video
 
 - Nothing is sent until you accept Sign-Speak's End User License Agreement and Privacy Policy.
-- Your video goes to Sign-Speak in short pieces, without sound. Each piece is deleted there after reading. Sign-Speak keeps the text and may use what it receives to improve its AI.
+- Your video goes to Sign-Speak in short pieces, without sound. After reading, the site asks Sign-Speak to delete each piece, and asks again if that fails. Sign-Speak keeps the text and may use what it receives to improve its AI.
 - This site does not store your video or your text. The finished video is put together in your browser.
 
 ## Your key
@@ -71,6 +71,8 @@ You need Node 22 or newer. There is nothing to install and nothing to build.
 npm run dev        # http://localhost:4173, the recorded example works without a key
 npm test
 ```
+
+If something else already uses port 4173, choose another one: `PORT=4180 npm run dev`, or in PowerShell `$env:PORT=4180; npm run dev`.
 
 For live use, enter your key in the page. If you would rather not be asked, put it in a file named `.env`:
 
