@@ -55,10 +55,12 @@ const missed = ({ verdict, result: r }, text) => (verdict === 'different' && r.c
 const instead = (r, text) => { const [d, ...more] = changes(r, text); return d?.text && !more.length ? (d.second === undefined ? [d.instead, d.instead] : [d.instead, d.second]) : [] }
 /** One little word that one of two checks wrote another way, and nothing else. */
 const last = ({ checks, small: [d, ...more] }) => (checks > 1 && d && !more.length && d.check != null && d.text && d.instead ? d : null)
+/** The voice this sentence had before, when its words came out wrong: before it was spread, or before it was tried again. */
+const wrongBefore = (l) => [l.plain?.take, l.before].find((t) => t?.result && t !== l.take && ['different', 'two-ways'].includes(t.verdict)) ?? null
 /** What was wrong before is right now: the word that came back, or nothing. */
 function putRight(l) {
-  if (!l.before?.result || l.before === l.take || !['none', 'small'].includes(l.take.verdict) || !['different', 'two-ways'].includes(l.before.verdict)) return null
-  const h = words.headline(l.before.result, l.before.approved ?? l.text); return h ? (h.was ? words.nowSays(h.was) : SCENE.gone) : null
+  const old = wrongBefore(l); if (!old || !['none', 'small'].includes(l.take.verdict)) return null
+  const h = words.headline(old.result, old.approved ?? l.text); return h ? (h.was ? words.nowSays(h.was) : SCENE.gone) : null
 }
 
 /**
@@ -70,11 +72,11 @@ export function sceneOf({ line: l, kind = 'word', lines = [l], stops = [], was =
   const base = { kind, count: at < 0 ? '' : words.thing(at + 1, stops.length), place: words.sentence(lines.indexOf(l) + 1, lines.length), next: on && { key: on, label: `Next: ${NEXT[kind === 'quiet' && kindOf(on) === 'quiet' ? 'more' : nameOf(on, lines)]}` }, prev: at > 0 ? { key: stops[at - 1], label: words.backTo(at, stops.length) } : null }
   if (kind === 'quiet') {
     const q = longest(l), s = q && long(q), wide = Boolean(l.wide) && was != null
-    return { ...base, state: wide ? 'spread' : q ? 'open' : 'clear', title: wide ? (was == null || (l.placed.still ?? s) < was ? SCENE.spread : SCENE.pauses) : q ? SCENE.quiet : SCENE.calm, text: q && !can ? SCENE.tight : q && !wide && first != null && first.toFixed(1) !== s.toFixed(1) ? words.firstVoice(s, first) : '', quiet: q, gap: wide ? words.noVoice(l.placed.still ?? s, was) : q ? words.noVoice(s) : '', main: q && can && !wide && !compared ? 'spread' : 'next' }
+    return { ...base, state: wide ? 'spread' : q ? 'open' : 'clear', title: wide ? (was == null || (l.placed.still ?? s) < was ? SCENE.spread : SCENE.pauses) : q ? SCENE.quiet : SCENE.calm, text: wide ? (l.plain ? SCENE.rested : SCENE.slowed) : q && !can ? SCENE.tight : q && first != null && first.toFixed(1) !== s.toFixed(1) ? words.firstVoice(s, first) : '', quiet: q, gap: wide ? words.noVoice(l.placed.still ?? s, was) : q ? words.noVoice(s) : '', main: q && can && !wide && !compared ? 'spread' : 'next' }
   }
   const rows = rowsOf(t, text), sort = sortOf(t, text), differs = words.differs(r, text, '', true), done = (state, title, more = '', main = 'next') => ({ ...base, ...rows, state, sort, title, text: more, main })
   if (l.kept) return done('kept', SCENE.kept)
-  if (t.verdict === 'none' || t.verdict === 'small') { const now = putRight(l), more = t.verdict === 'none' ? SCENE.all : now ? (last(r) ? words.smallLeft(last(r), words.headline(l.before.result, l.before.approved ?? l.text)?.was) : words.differs(r, text)) : `${differs} ${l.noneBetter ? words.noneBetter('small') : words.VERDICT.small.long}`; return now ? done('fixed', now, more) : done(t.verdict === 'none' ? 'clear' : 'small', SCENE[t.verdict], more) }
+  if (t.verdict === 'none' || t.verdict === 'small') { const now = putRight(l), more = t.verdict === 'none' ? SCENE.all : now ? (last(r) ? words.smallLeft(last(r), words.headline(wrongBefore(l).result, wrongBefore(l).approved ?? l.text)?.was) : words.differs(r, text)) : `${differs} ${l.noneBetter ? words.noneBetter('small') : words.VERDICT.small.long}`; return now ? done('fixed', now, more) : done(t.verdict === 'none' ? 'clear' : 'small', SCENE[t.verdict], more) }
   // Only one reading stands on the screen here. And once no try was better, nothing asks for another one: that button is gone.
   const lost = missed(t, text), more = [lost ? words.neither(lost.slice(0, 3), instead(r, text)) : '', sort === 'part' ? differs : sort === 'ways' ? words.differs(r, text, '', false, rows.from) : blank(r) ? 'The other check wrote nothing.' : '', l.noneBetter ? words.noneBetter(t.verdict) : sort === 'part' ? words.VERDICT[t.verdict].long : ''].filter(Boolean).join(' ')
   return done('open', SCENE[sort], more, l.noneBetter ? 'next' : 'again')

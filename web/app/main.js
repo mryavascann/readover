@@ -44,6 +44,8 @@ const view = createView(studio, {
   again: async (id) => { if (studio.state.lines.find((l) => l.id === id)?.again || (await keyed() && await consent('voice'))) await studio.again(id) },
   /** Every sentence that came out wrong, in one press. Only a new voice needs a key and an agreement; the recorded tries do not. */
   againAll: async () => { if (!studio.state.lines.some((l) => l.placed && ['different', 'two-ways'].includes(l.take.verdict) && !l.kept && !l.noneBetter && !l.again) || (await keyed() && await consent('voice'))) await studio.againAll() },
+  /** The voice over the whole of the signing, in one sentence or in all. New readings need a key and an agreement, like every new voice; what was recorded or found before does not. */
+  spread: async (id) => { if (!studio.asks(id) || (await keyed() && await consent('voice'))) await (id === undefined ? studio.spreadAll(true) : studio.spread(id, true)) },
   key: () => enterKey(),
   get: download,
   play: (from, to) => player.play(from, to), pause: () => player.pause(), seek: go,
@@ -101,7 +103,7 @@ async function sound(name) {
 /** The recorded films with all their sounds. Each is fetched once, however often it is asked for, unless that failed. */
 const fetched = {}
 const bring = (which) => (fetched[which] ??= (async () => {
-  const example = await (await get(FOLDER + FILMS[which])).json(), names = new Set(example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => t.audio))
+  const example = await (await get(FOLDER + FILMS[which])).json(), names = new Set(example.lines.flatMap((l) => [l.take, ...(l.again ?? []), ...(l.spread ? [l.spread] : [])]).map((t) => t.audio))
   return { example, sounds: Object.fromEntries(await Promise.all([...names].map(async (n) => [n, await sound(n)]))) }
 })().catch((e) => { delete fetched[which]; throw e }))
 /** Says whether that recorded film is open now. `asked`: by its button, so it is also what is shown. `quiet`: nobody is waiting for it. */

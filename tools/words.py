@@ -39,6 +39,6 @@ if __name__ == '__main__':
     else:
         path = sys.argv[1]; example = json.load(open(path, encoding='utf-8')); folder = os.path.dirname(path)
         for line in example['lines']:
-            for take in [line['take'], *line.get('again', [])]:
+            for take in [line['take'], *line.get('again', []), *filter(None, [line.get('spread')])]:
                 take['times'] = {k: times(os.path.join(folder, take['audio']), take[k]) for k in ('recorded', 'live') if take.get(k)}
         json.dump(example, open(path, 'w', encoding='utf-8'), ensure_ascii=False)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { slower, stretchFor, MOST } from '../web/check/slow.js'
+import { slower, stretchFor, restsIn, MOST } from '../web/check/slow.js'
+import { REST } from '../web/check/rests.js'
 
 const RATE = 24000
 const made = (...parts) => { let turn = 0; return Float32Array.from(parts.flatMap(([s, loud, hz = 180]) => Array.from({ length: Math.round(s * RATE) }, () => { turn += (2 * Math.PI * hz) / RATE; return loud * (Math.sin(turn) + 0.4 * Math.sin(2 * turn)) }))) }
@@ -28,3 +29,12 @@ test('only as slow as the signing leaves room for, and never slower than sounds 
   for (let room = 1; room < 12; room += 0.37) assert.ok(4 * stretchFor(4, room) <= Math.max(4, room))
 })
 test('a very short sound comes back unharmed', () => { for (const n of [0, 1, 100, 700]) assert.ok(slower(new Float32Array(n).fill(0.1), RATE, 1.3).samples.length >= n) })
+
+test('a rest inside a sentence grows less than the words around it, and never past 0.6 seconds', () => {
+  assert.equal(REST, 0.6)
+  for (const pause of [0.2, 0.35, 0.5, 0.55]) { const y = slower(made([1.5, 0.5], [pause, 0], [1.5, 0.5]), RATE, MOST).samples, [rest, ...more] = silent(y); assert.equal(more.length, 0); assert.ok(rest >= pause - 0.02 && rest <= REST, `${pause} became ${rest}`); near(y.length / RATE, (3 + pause) * MOST, 0.05) }
+  const long = silent(slower(made([1.5, 0.5], [0.9, 0], [1.5, 0.5]), RATE, MOST).samples); assert.ok(long[0] < 0.95, 'one that was longer already is left alone')
+})
+test('the rests of a voice are the silences between its words, not the ones around it', () => {
+  const all = restsIn(made([0.4, 0], [1, 0.5], [0.4, 0], [1, 0.5], [0.05, 0], [1, 0.5], [0.5, 0]), RATE); assert.equal(all.length, 1); near(all[0].start, 1.4, 0.02); near(all[0].end, 1.8, 0.02)
+})

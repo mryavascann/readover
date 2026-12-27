@@ -6,14 +6,14 @@ const RATE = 1000
 /** Two seconds of tone, so the words fill the whole file. */
 const sound = (text, seconds = 2) => { const data = new Float32Array(seconds * RATE); for (let i = 0; i < data.length; i++) data[i] = Math.sin(i / 3) * 0.3; return { duration: seconds, sampleRate: RATE, text, getChannelData: () => data } }
 const code = (c) => Object.assign(new Error(c), { code: c })
-function rig({ drafts = ['He invented a pencil.', 'Writing has changed.'], seconds = 12, says = {}, read, moves, no } = {}) {
+function rig({ drafts = ['He invented a pencil.', 'Writing has changed.'], seconds = 12, says = {}, read, moves, no, lasts = {} } = {}) { // `lasts`: how long the voice takes for a text, when not 2 seconds; several for one text are said in turn
   const calls = { read: 0, spoken: [], live: 0, mixed: null }
   const still = (n) => Array(n).fill(0.1), busy = (n) => Array(n).fill(8)
   const motion = moves ?? [...still(5), ...busy(50), ...still(10), ...busy(50), ...still(5)]
   const studio = createStudio({
     film: { look: async () => ({ seconds, width: 640, height: 480, hasSound: false }), signingIn: async (b, { onProgress }) => { onProgress(0.5); return { hz: 10, moves: motion } }, pieceOf: async (b, s, e) => ({ s, e }), withVoice: async (b, v) => ({ video: b, v }) },
     readClip: read ?? (async () => [{ start: 0, end: 1, text: drafts[calls.read++] }]),
-    speak: async (text, voice) => { calls.spoken.push(text); if (no && (no.code ?? typeof no === 'string')) throw code(no.code ?? no); return { bytes: new Uint8Array(1), buffer: sound(text), heard: (says[text] ?? [text])[0] } },
+    speak: async (text, voice) => { calls.spoken.push(text); if (no && (no.code ?? typeof no === 'string')) throw code(no.code ?? no); const all = [lasts[text] ?? 2].flat(), n = calls.spoken.filter((t) => t === text).length - 1; return { bytes: new Uint8Array(1), buffer: sound(text, all[Math.min(n, all.length - 1)]), heard: (says[text] ?? [text])[0] } },
     listen: async (buffers) => { calls.live++; return buffers.map((b) => (says[b.text] ?? [b.text, b.text])[1]) },
     mix: async (parts, s) => (calls.mixed = { parts, s }),
   })
@@ -194,22 +194,22 @@ test('checks that disagree wait for a decision too, like a different word', asyn
   const r = await open({ says: { 'He invented a pencil.': ['He invented a pencil.', 'He invented a stencil.'] } }); r.studio.agree(); await r.studio.read(); r.studio.approveAll(); await r.studio.voiceAll(); assert.equal(r.line(0).take.verdict, 'two-ways'); assert.equal(r.s.open, 1); r.studio.keep(r.line(0).id); assert.equal(r.s.open, 0)
 })
 test('spread is the same voice said more slowly, in one piece: the film gets it, the sheet says so, and it can be taken back', async () => {
-  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); const first = r.line(0).placed, { id } = r.line(0); assert.ok(r.studio.canSpread(id)); assert.ok(!r.studio.sheet().includes('slowed')); r.studio.spread(id, true)
+  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); const first = r.line(0).placed, { id } = r.line(0); assert.ok(r.studio.canSpread(id)); assert.ok(!r.studio.sheet().includes('slowed')); await r.studio.spread(id, true)
   const now = r.line(0).placed, long = (v) => v.end - v.start; assert.equal(r.line(0).wide, true); assert.equal(now.voice.start, first.voice.start); assert.ok(Math.abs(long(now.voice) / long(first.voice) - 1.3) < 0.03, `${long(now.voice)}`); assert.ok(now.still < first.still); assert.ok(now.voice.end <= r.line(0).end)
   await r.studio.sound(); assert.equal(r.calls.mixed.parts.length, 2); assert.equal(r.calls.mixed.parts[0].buffer, r.line(0).take.calm.buffer); assert.ok(Math.abs(r.calls.mixed.parts[0].buffer.duration - 2.6) < 0.05); assert.match(r.studio.sheet(), /1\. [\s\S]*the same voice, slowed down to 1\.3 times its length\.[\s\S]*2\. /)
-  r.studio.spread(id, false); assert.deepEqual(r.line(0).placed.voice, first.voice); await r.studio.sound(); assert.equal(r.calls.mixed.parts[0].buffer, r.line(0).take.buffer)
+  await r.studio.spread(id, false); assert.deepEqual(r.line(0).placed.voice, first.voice); await r.studio.sound(); assert.equal(r.calls.mixed.parts[0].buffer, r.line(0).take.buffer)
 })
 test('when a mark is moved, a slower voice follows the new length of its sentence, and gives up when there is no room left', async () => {
-  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.spreadAll(true); const { id, start } = r.line(0), to = (end) => r.studio.move([{ id, edge: 'end' }], start + end - r.line(0).end), long = () => r.line(0).placed.voice.end - r.line(0).placed.voice.start
+  const r = await drafted(); r.studio.approveAll(); await r.studio.voiceAll(); await r.studio.spreadAll(true); const { id, start } = r.line(0), to = (end) => r.studio.move([{ id, edge: 'end' }], start + end - r.line(0).end), long = () => r.line(0).placed.voice.end - r.line(0).placed.voice.start
   to(2.4); assert.equal(r.line(0).wide, true); assert.ok(long() <= 2.41 && long() > 2.2, `${long()}`); assert.equal(r.line(0).placed.voice.buffer, r.line(0).take.calm.buffer); assert.match(r.studio.sheet().split('2. ')[0], /slowed down to 1\.(1\d|2) times/)
   to(2.05); assert.equal(r.line(0).wide, false); assert.equal(r.line(0).placed.voice.buffer, r.line(0).take.buffer); assert.equal(r.studio.canSpread(id), false); assert.ok(!r.studio.sheet().split('2. ')[0].includes('slowed')); assert.equal(r.line(1).wide, true, 'the other one stays as it is')
 })
 test('a voice that has to wait for the one before it is only slowed down as far as its own signing still goes', async () => {
-  const still = (n) => Array(n).fill(0.1), r = await drafted({ moves: [...still(5), ...Array(16).fill(8), ...still(8), ...Array(24).fill(8), ...still(67)] }); r.studio.approveAll(); await r.studio.voiceAll(); r.studio.spreadAll(true)
+  const still = (n) => Array(n).fill(0.1), r = await drafted({ moves: [...still(5), ...Array(16).fill(8), ...still(8), ...Array(24).fill(8), ...still(67)] }); r.studio.approveAll(); await r.studio.voiceAll(); await r.studio.spreadAll(true)
   for (const l of r.s.lines) assert.ok(l.placed.voice.end <= Math.max(l.end, l.placed.voice.start + 2) + 0.02, JSON.stringify([l.start, l.end, l.placed.voice.start, l.placed.voice.end]))
 })
 test('a voice that already takes as long as the signing is not called spread', async () => {
-  const still = (n) => Array(n).fill(0.1), r = await drafted({ moves: [...still(5), ...Array(14).fill(8), ...still(44), ...Array(50).fill(8), ...still(7)] }); r.studio.approveAll(); await r.studio.voiceAll(); const { id } = r.line(0); assert.ok(r.line(0).end - r.line(0).start < 2.2, `${r.line(0).end - r.line(0).start}`); r.studio.spread(id, true); assert.equal(r.line(0).wide, false); assert.equal(r.studio.canSpread(id), false)
+  const still = (n) => Array(n).fill(0.1), r = await drafted({ moves: [...still(5), ...Array(14).fill(8), ...still(44), ...Array(50).fill(8), ...still(7)] }); r.studio.approveAll(); await r.studio.voiceAll(); const { id } = r.line(0); assert.ok(r.line(0).end - r.line(0).start < 2.2, `${r.line(0).end - r.line(0).start}`); await r.studio.spread(id, true); assert.equal(r.line(0).wide, false); assert.equal(r.studio.canSpread(id), false); assert.equal(r.calls.spoken.length, 2, 'nothing is said again for it')
 })
 
 test('run it live is one job from the first voice to the last reading: nothing in between looks finished, and a warning about the checks stays', async () => {
@@ -341,4 +341,58 @@ test('the same words typed again bring back what the voice was before, too', asy
 test('what only one check could read, or what the two disagree on, is counted as unclear and not as wrong', async () => {
   const r = await voicedRig({ says: { 'He invented a pencil.': ['He invented a stencil.', 'He invented a pencil.'] } }); assert.deepEqual(r.s.tally.wrong, [0, 0]); assert.equal(r.s.tally.unclear, 1)
   const none = await voicedRig({ says: { 'He invented a pencil.': ['', ''] } }); assert.deepEqual(none.s.tally.wrong, [0, 0]); assert.equal(none.s.tally.unclear, 1)
+})
+
+/** Two sentences of five seconds. The first one has a phrase end inside; said with a rest there, it takes longer. */
+const HOME = 'We wanted to go home but the last train had already left.', RESTED = 'We wanted to go home... but the last train had already left.', PENCIL = 'He invented a pencil.'
+const homeRig = (o) => voicedRig({ drafts: [HOME, PENCIL], says: { [RESTED]: [HOME, HOME] }, lasts: { [RESTED]: [2.5, 3.5, 3] }, ...o })
+const lasting = (l) => l.placed.voice.end - l.placed.voice.start
+
+test('spread has the same voice say the sentence again with short pauses; “As it came” brings the first voice back, and going to and fro costs nothing', async () => {
+  const r = await homeRig(), { id, take, placed } = r.line(0), n = r.calls.spoken.length; assert.equal(r.studio.asks(id), true); await r.studio.spread(id, true)
+  assert.deepEqual(r.calls.spoken.slice(n), [RESTED, RESTED, RESTED]); assert.equal(r.calls.live, 2, 'one more session, for the one that fits best'); let l = r.line(0)
+  assert.equal(l.wide, true); assert.equal(l.busy, null); assert.notEqual(l.take, take); assert.equal(l.take.say, RESTED); assert.equal(l.take.verdict, 'none'); assert.equal(l.take.buffer.duration, 3.5); assert.equal(l.plain.take, take); assert.equal(l.text, HOME)
+  assert.ok(Math.abs(lasting(l) - 3.5 * 1.3) < 0.08, `${lasting(l)}`); assert.ok(l.placed.voice.end <= l.placed.stop + 0.02); assert.ok(l.placed.still < placed.still); await r.studio.sound(); assert.equal(r.calls.mixed.parts[0].buffer, l.placed.voice.buffer); assert.match(r.studio.sheet(), /Handed to the voice as: We wanted to go home\.\.\. but[\s\S]*Said again with short pauses/)
+  await r.studio.spread(id, false); l = r.line(0); assert.equal(l.take, take); assert.equal(l.plain, null); assert.equal(l.wide, false); assert.deepEqual(l.placed.voice, placed.voice); assert.doesNotMatch(r.studio.sheet(), /Said again/)
+  assert.equal(r.studio.asks(id), false); await r.studio.spread(id, true); assert.equal(r.line(0).take.say, RESTED); assert.equal(r.calls.spoken.length, n + 3); assert.equal(r.calls.live, 2)
+})
+test('when no reading passes, the voice there is gets slower, no problem is shown, and it is not said again on the next press', async () => {
+  const r = await homeRig({ says: { [RESTED]: ['We wanted to go home but the last plane had already left.', HOME] } }), { id, take } = r.line(0), n = r.calls.spoken.length; await r.studio.spread(id, true); let l = r.line(0)
+  assert.equal(l.take, take); assert.equal(l.wide, true); assert.equal(l.plain, null); assert.ok(Math.abs(lasting(l) - 2.6) < 0.05); assert.equal(r.s.problem, null); assert.equal(r.s.trouble, null); assert.equal(r.calls.spoken.length, n + 3)
+  await r.studio.spread(id, false); assert.equal(r.studio.asks(id), false); await r.studio.spread(id, true); assert.equal(r.calls.spoken.length, n + 3); assert.equal(r.line(0).wide, true)
+})
+test('when the service does not answer, spread still makes the voice slower and says nothing is wrong; a later press may ask again', async () => {
+  const no = {}, r = await homeRig({ no }); no.code = 'out_of_credit'; const { id, take } = r.line(0); await r.studio.spread(id, true); assert.equal(r.line(0).take, take); assert.equal(r.line(0).wide, true); assert.equal(r.s.problem, null); assert.equal(r.s.trouble, null); assert.equal(r.s.busy, null)
+  await r.studio.spread(id, false); no.code = undefined; assert.equal(r.studio.asks(id), true); await r.studio.spread(id, true); assert.equal(r.line(0).take.say, RESTED)
+})
+test('while a sentence is said again the page can tell what is going on, and stopping leaves everything as it was', async () => {
+  const seen = [], r = await homeRig(), { id, take } = r.line(0), off = r.studio.subscribe((s) => { const l = s.lines[0], at = `${s.busy} ${l.busy} ${l.part}`; if (l.busy && seen.at(-1) !== at) seen.push(at) }); await r.studio.spread(id, true); off(); assert.deepEqual(seen, ['spreading spreading 1', 'spreading spreading 2'])
+  const q = await homeRig(), first = q.line(0).take; let n = 0; const end = q.studio.subscribe((s) => { if (s.busy === 'spreading' && !n++) queueMicrotask(() => q.studio.stop()) }); await q.studio.spread(q.line(0).id, true); end(); assert.equal(q.line(0).take, first); assert.equal(q.line(0).wide, false); assert.equal(q.line(0).busy, null); assert.equal(q.s.busy, null); assert.equal(q.s.problem, null); await q.studio.spread(q.line(0).id, true); assert.equal(q.line(0).wide, true, 'the button still does what it says'); assert.ok(take)
+})
+test('all sentences are spread in one press, one after the other, and those that were asked for already are not said again', async () => {
+  const r = await homeRig(); assert.equal(r.studio.asks(), true); await r.studio.spreadAll(true); assert.deepEqual(r.s.lines.map((l) => l.wide), [true, true]); assert.equal(r.line(0).take.say, RESTED); assert.equal(r.line(1).plain, null, 'the short one has no phrase end, so nothing new is asked for: the voice it had is slowed down'); const n = r.calls.spoken.length; assert.equal(n, 2 + 3); assert.equal(r.studio.asks(), false); assert.equal(r.studio.room(), 0)
+  await r.studio.spreadAll(false); assert.deepEqual(r.s.lines.map((l) => [l.wide, l.plain]), [[false, null], [false, null]]); await r.studio.spreadAll(true); assert.equal(r.calls.spoken.length, n); assert.deepEqual(r.s.lines.map((l) => l.wide), [true, true])
+})
+test('a calmer reading of a sentence that said a wrong word puts the word right; as it came, the wrong word is back and can still be tried again', async () => {
+  const r = await homeRig({ says: { [HOME]: ['We wanted to go home but the last plane had already left.', 'We wanted to go home but the last plane had already left.'], [RESTED]: [HOME, HOME] } }), { id } = r.line(0); assert.equal(r.studio.retry(), 1); assert.deepEqual(r.s.tally.wrong, [1, 1]); await r.studio.spread(id, true); assert.deepEqual(r.s.tally.wrong, [1, 0]); assert.equal(r.s.open, 0); assert.equal(r.studio.retry(), 0)
+  await r.studio.spread(id, false); assert.deepEqual(r.s.tally.wrong, [1, 1]); assert.equal(r.studio.retry(), 1); r.studio.keep(id); await r.studio.spread(id, true); assert.equal(r.line(0).kept, false, 'it was the other voice that was kept'); await r.studio.spread(id, false); assert.equal(r.line(0).kept, true)
+})
+test('when a mark is moved and the calmer reading has no room any more, the voice that came first is there again, slower if it can be', async () => {
+  const r = await homeRig(), { id, start, take } = r.line(0), to = (end) => r.studio.move([{ id, edge: 'end' }], start + end - r.line(0).end); await r.studio.spread(id, true)
+  to(3.8); assert.equal(r.line(0).take.say, RESTED); assert.ok(lasting(r.line(0)) <= 3.81); assert.equal(r.line(0).wide, true); to(3.55); assert.equal(r.line(0).take.say, RESTED, 'it still fits as it is'); assert.equal(r.line(0).wide, true); assert.ok(Math.abs(lasting(r.line(0)) - 3.5) < 0.03)
+  to(3); assert.equal(r.line(0).take, take); assert.equal(r.line(0).plain, null); assert.equal(r.line(0).wide, true); assert.ok(lasting(r.line(0)) <= 2.61); to(2); assert.equal(r.line(0).wide, false)
+})
+test('new words, another voice and a new try leave no calmer reading behind', async () => {
+  const r = await homeRig(), { id } = r.line(0); await r.studio.spread(id, true); const calm = r.line(0).take; r.studio.setText(id, 'Something else.'); assert.equal(r.line(0).take, null); assert.equal(r.line(0).plain, null); r.studio.setText(id, HOME); assert.equal(r.line(0).take, calm); assert.ok(r.line(0).plain); await r.studio.spread(id, false); assert.equal(r.line(0).take.say, HOME); await r.studio.spread(id, true)
+  await r.studio.revoice('default-male'); assert.equal(r.line(0).plain, null); assert.equal(r.line(0).wide, false); assert.equal(r.line(0).take.voice, 'default-male'); assert.equal(r.studio.asks(id), true)
+})
+test('the recorded example has its calmer readings with it: they open at once, without a key, a notice or a call, also after another recording was opened', async () => {
+  const t = (say, heard, audio) => ({ say, recorded: heard, live: heard, audio }), e = { ...recording(), seconds: 12, moves: Array(120).fill(8), lines: [{ start: 0, end: 6, draft: 'D', text: HOME, take: t(HOME, 'We wanted to go home but the last plane had already left.', 'a'), again: [t(HOME, HOME, 'b')], spread: { ...t(RESTED, HOME, 'c'), most: 1.12 } }, { start: 6, end: 12, draft: 'D', text: PENCIL, take: t(PENCIL, PENCIL, 'd') }] }, long = { a: 2, b: 2.2, c: 4, d: 2 }
+  const r = rig(); await r.studio.openExample(e, { blob: {}, sound: async (n) => ({ buffer: sound('', long[n]) }) }); const { id } = r.line(0); assert.equal(r.studio.agreed, false); assert.equal(r.studio.asks(id), false); await r.studio.spread(id, true); let l = r.line(0)
+  assert.equal(l.take.say, RESTED); assert.equal(l.take.verdict, 'none'); assert.ok(Math.abs(lasting(l) - 4 * 1.12) < 0.05, `${lasting(l)}: as slow as it was when it was chosen`); assert.equal(r.s.problem, null); await r.studio.spread(id, false); await r.studio.again(id); assert.equal(r.line(0).take.buffer.duration, 2.2); assert.equal(r.studio.asks(id), false); await r.studio.spread(id, true); assert.equal(r.line(0).take.say, RESTED)
+  await r.studio.spread(id, false); assert.equal(r.line(0).take.buffer.duration, 2.2); assert.deepEqual([r.calls.spoken.length, r.calls.live], [0, 0]); assert.equal(r.studio.asks(r.line(1).id), false, 'a sentence without a phrase end is only slowed down')
+})
+test('a voice is spread until the hands stop, not until the mark after them', async () => {
+  const still = (n) => Array(n).fill(0.1), t = { say: PENCIL, recorded: PENCIL, live: PENCIL, audio: 'x' }, e = { ...recording(), seconds: 8, moves: [...Array(24).fill(8), ...still(56)], lines: [{ start: 0, end: 6, draft: 'D', text: PENCIL, take: t, spread: t }] }
+  const r = rig(); await r.studio.openExample(e, taped()); await r.studio.spread(r.line(0).id, true); const { placed } = r.line(0); assert.ok(Math.abs(placed.stop - 2.4) < 0.11, `${placed.stop}`); assert.ok(placed.voice.end <= placed.stop + 0.02, `${placed.voice.end}`)
 })

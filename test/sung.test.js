@@ -26,3 +26,7 @@ test('a voice that was made slower grows from its old length to its new one, and
   for (const k of [0, 0.3, 0.9]) assert.ok(Math.abs((at(k).end - at(k).start) * at(k).speed - 5.2) < 1e-9, 'all of the sound is there at every moment')
 })
 test('another voice, or one that is new, does not grow: it stands where it is', () => { const now = [line(1, { n: 2 }, 3, 4), line(2, one, 9, 10), { id: 3, take: null, placed: null }]; assert.deepEqual(between([line(1, one, 1, 2)], now, 0.2), now) })
+
+test('a calmer reading grows out of the voice it was made for, and shrinks back into it', () => {
+  const calm = { ...line(1, { n: 2 }, 10, 16), plain: { take: one } }, first = line(1, one, 10, 14), half = between([first], [calm], 0.5)[0].placed.voice; assert.ok(Math.abs(half.end - 15) < 1e-9); assert.ok(Math.abs((half.end - half.start) * half.speed - 6) < 1e-9); assert.equal(between([calm], [first], 0)[0].placed.voice.end, 16)
+})

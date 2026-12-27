@@ -7,7 +7,7 @@ import { hurried, LONGEST } from '../check/lines.js'
 import { findings, tour, keyOf } from '../check/findings.js'
 import { unread } from './studio.js'
 import { sceneOf, wholeOf, stepsOf, rowOf, wordAt, longest, idOf, kindOf } from './scene.js'
-import { peaks, levels, eased, lift, clean, colours, strands, band, look, between } from './ribbon.js'
+import { peaks, levels, eased, lift, clean, colours, strands, band, look, between, rootOf } from './ribbon.js'
 import { write, createVerse } from './sung.js'
 import { oncePerPress } from './press.js'
 
@@ -47,11 +47,14 @@ function icon(kind) {
 /** Why something did not work, in words. In the example nothing has to be typed or read again. */
 const why = (code, s) => (s.source === 'example' && s.unread && s.unread === code ? words.notReread(code) : words.problem(code))
 
+/** Work on a sentence that has a voice already: it keeps that voice until the work is done. */
+const SAID_AGAIN = ['trying', 'spreading']
 /** Where a line stands, in words. */
 function standing(l, s) {
   if (s.phase === 'marking') return { short: `Sentence ${s.lines.indexOf(l) + 1} of ${s.lines.length}`, long: '' }
   if (l.busy === 'voicing') return { short: 'Making the voice', long: 'The first check runs right after it.' }
   if (l.busy === 'checking') return l.take && !l.take.result.checks ? { short: 'The voice is made', long: 'The first check could not run. The second one is running.' } : { short: 'One check done', long: 'The second check is running.' }
+  if (l.busy === 'spreading') return words.SPREADING[l.part - 1]
   if (l.busy === 'trying') return { short: 'Trying the voice again', long: l.tried.length ? `${count(l.tried.length, 'try', 'tries')} so far.` : 'Same English, same voice, said again.' }
   if (l.take) { const v = words.VERDICT[l.take.verdict], at = l.take.result; return { bars: l.take.verdict, short: v.short, long: l.kept ? [differs(at, l.text, '', true), 'You kept this voice.'].filter(Boolean).join(' ') : differs(at, l.text, l.noneBetter ? words.noneBetter(l.take.verdict) : v.long, true) } }
   if (l.read === 'waiting') return { short: 'Waiting to be read', long: 'Other parts are being read first.' }
@@ -84,7 +87,7 @@ function marked(el, text, marks) {
 
 /**
  * @param {ReturnType<import('./studio.js').createStudio>} studio
- * @param {object} act what needs the network, a file or the player: own, example, read, voice, live, again, get, play, pause, seek, sound, choose, harder
+ * @param {object} act what needs the network, a file or the player: own, example, read, voice, live, again, spread, get, play, pause, seek, sound, choose, harder
  */
 export function createView(studio, act) {
   const video = $('video'), lines = band([$('ribbon'), $('ribbon-2')]), slow = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)'), forced = matchMedia('(forced-colors: active)')
@@ -99,8 +102,8 @@ export function createView(studio, act) {
   const kindFor = (id) => { const mine = stops.filter((k) => idOf(k) === String(id)), now = openNow(); return kindOf(mine.find((k) => now.includes(k)) ?? mine[0] ?? now.find((k) => idOf(k) === String(id)) ?? `${id}:word`) }
   /** The film starts a little before the voice: the first word of a sentence is over before the eye has found its row. Not so early that the sentence before it is heard. */
   const LEAD = 0.5
-  /** What the button under the film plays: the whole sentence, so that its words are seen to end while the hands go on. */
-  const target = () => { const l = line(); if (!l) return [0, undefined]; const v = l.placed?.voice, free = Math.max(0, ...state.lines.slice(0, state.lines.indexOf(l)).map((k) => k.placed?.voice?.end ?? 0)); return v ? [Math.max(free, Math.min(l.start, v.start - LEAD)), Math.max(l.end, v.end)] : [l.start, l.end] }
+  /** What the button under the film plays: the whole sentence, so that its words are seen to end while the hands go on. It ends when both have stopped: hands at rest are not counted as silence, and nobody should wait through them. */
+  const target = () => { const l = line(); if (!l) return [0, undefined]; const v = l.placed?.voice, free = Math.max(0, ...state.lines.slice(0, state.lines.indexOf(l)).map((k) => k.placed?.voice?.end ?? 0)); return v ? [Math.max(free, Math.min(l.start, v.start - LEAD)), Math.max(l.placed.stop, v.end)] : [l.start, l.end] }
   const spokenAll = () => state.lines.some((l) => l.placed)
   /** Nobody has said yet whether they want the voice with its sound. Until then that is the one thing to press. */
   const asking = () => act.sound() === null && Boolean(watching ? spokenAll() : line()?.placed)
@@ -382,11 +385,11 @@ export function createView(studio, act) {
       scene = null; const some = spokenAll(), sum = some ? wholeOf({ tally: s.tally, retry: studio.retry(), room: studio.room(), harder: s.source === 'example' && !act.isHarder(), source: s.source }) : null, back = MOMENT.back(s.lines.indexOf(l) + 1), led = drawWay(null), turned = drawMoments()
       name(sum?.title ?? MOMENT.title, turned); put($('line-long'), sum?.text ?? ''); put($('line-count'), ''); put($('line-at'), ''); show($('prev'), some && !(led && stops.includes(`${l.id}:${kind}`))); $('prev').setAttribute('aria-label', back)
       show($('lead'), sum); if (sum) { $('lead').dataset.what = sum.main; put($('lead'), words.lead(sum.main, sum.main === 'spread' ? studio.room() : studio.retry(), s.tally.sentences, s.lines.some((k) => k.wide))); $('lead').classList.toggle('solid', !asking()); $('lead').disabled = Boolean(s.busy) && sum.main !== 'finish' } put($('next'), back); $('next').classList.add('solid'); show($('to-files'), sum && ['harder', 'own'].includes(sum.main)); put($('to-files'), words.lead('finish')); $('to-files').classList.remove('solid')
-      const note = s.source === 'example' && act.isHarder(); show($('harder-more'), note); if (note) put($('harder-more'), [words.harderNote({ wrong: s.tally.wrong[1], room: studio.room(), still: s.tally.still[1], tries: Math.max(0, ...s.lines.map((k) => k.tried?.length ?? 0)) }), s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
+      const ask = sum?.main === 'spread' && studio.asks(), note = ask || (s.source === 'example' && act.isHarder()); show($('harder-more'), note); if (note) put($('harder-more'), ask ? words.spreadMore({ asks: true, all: true }) : [words.harderNote({ wrong: s.tally.wrong[1], room: studio.room(), still: s.tally.still[1], tries: Math.max(0, ...s.lines.map((k) => k.tried?.length ?? 0)) }), s.recorded ? words.exampleLabel(s.recorded) : ''].filter(Boolean).join(' ')); drawSound(); drawPlay(); return size()
     }
     show($('lead'), false); show($('to-files'), false); show($('harder-more'), false); drawMoments()
-    const q = longest(l), seen_ = Boolean(t) && (l.wide || compared.has(t))
-    scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(t)?.long || null : null, first: quietWas.get(l.before)?.long || null, can, compared: seen_ }) : null
+    const q = longest(l), seen_ = Boolean(t) && (l.wide || compared.has(rootOf(l)))
+    scene = !mark && t && l.placed && !l.busy ? sceneOf({ line: l, kind, lines: s.lines, stops, was: l.wide ? quietWas.get(rootOf(l))?.long || null : null, first: quietWas.get(l.before)?.long || null, can, compared: seen_ }) : null
     const sc = scene, waits = s.busy === 'voicing', row = mode === 'word' ? sc ?? (l.busy ? rowOf(l) : null) : mode === 'quiet' ? rowFor(l) : null, key = `${l.id}:${kind}`, led = drawWay(waits ? '' : key)
     put($('line-count'), sc && !waits && !led ? sc.count : ''); put($('line-at'), mark ? '' : words.sentence(s.lines.indexOf(l) + 1, s.lines.length)); $('line-at').classList.toggle('vh', led ? stops.includes(key) && !act.isHarder() : Boolean($('line-count').textContent)) // one count at a time is enough to look at
     show($('prev'), sc?.prev && !waits && !led); if (sc?.prev) $('prev').setAttribute('aria-label', sc.prev.label)
@@ -406,8 +409,8 @@ export function createView(studio, act) {
     show($('approve'), !mark && !(t && l.approved) && !l.busy); solid('approve', ask); put($('approve'), l.approved ? 'Undo approval' : 'Approve'); $('approve').disabled = !l.text.trim()
     show($('again'), sc && word && t.verdict !== 'none' && !l.noneBetter && !l.kept && (!s.recorded || l.again)); solid('again', main === 'again'); show($('again-more'), !$('again').hidden && s.source === 'example'); put($('again-more'), s.recorded ? words.AGAIN_TAPED : words.AGAIN_MORE); $('again').disabled = Boolean(s.busy) // what was recorded can be used once
     show($('keep'), sc && word && DECIDE.includes(t.verdict)); put($('keep'), l.kept ? 'Undo keep' : 'Keep this voice'); $('keep').classList.toggle('link', l.kept)
-    const two = sc && !word && can && seen_, sum = (map) => words.longestIs(map.get(t)?.still ?? 0); show($('spread'), sc && !word && can && (two || q)); solid('spread', main === 'spread'); show($('came'), two); $('both').classList.toggle('versus', Boolean(two)); put($('spread-word'), two ? words.WAYS.wide : 'Spread the voice')
-    put($('came-quiet'), two ? sum(quietWas) : ''); put($('spread-quiet'), two ? sum(quietWide) : ''); for (const [id, yes] of [['came', !l.wide], ['spread', l.wide]]) if (two) $(id).setAttribute('aria-pressed', String(yes)); else $(id).removeAttribute('aria-pressed'); show($('spread-more'), !$('spread').hidden && !two); put($('spread-more'), words.SPREAD_MORE)
+    const two = sc && !word && can && seen_, sum = (map) => words.silentFor(map.get(rootOf(l))?.still ?? 0), live = studio.asks(l.id); show($('spread'), sc && !word && can && (two || q)); solid('spread', main === 'spread'); show($('came'), two); $('both').classList.toggle('versus', Boolean(two)); put($('spread-word'), two ? words.WAYS.wide : 'Spread the voice')
+    put($('came-quiet'), two ? sum(quietWas) : ''); put($('spread-quiet'), two ? sum(quietWide) : ''); for (const [id, yes] of [['came', !l.wide], ['spread', l.wide]]) if (two) $(id).setAttribute('aria-pressed', String(yes)); else $(id).removeAttribute('aria-pressed'); $('spread').disabled = Boolean(s.busy) && live; show($('spread-more'), !$('spread').hidden && !two); put($('spread-more'), words.spreadMore({ asks: live, taped: rootOf(l)?.rested?.taped }))
     show($('next'), sc && !waits); solid('next', main === 'next'); put($('next'), sc?.next ? sc.next.label : words.WHOLE)
     show($('voice-one'), !mark && l.approved && !t && !s.busy && !chosen && // while another voice is chosen, every sentence is made in it, together
       (l.unsaid || s.lines.some((k) => k.placed)))
@@ -485,7 +488,7 @@ export function createView(studio, act) {
     // what is happening right now
     const left = undone(s); show($('job'), s.busy || building || opening)
     if (opening) put($('job-text'), words.OPENING)
-    if (s.busy || building) put($('job-text'), building ? 'Putting the voice into your video. Keep this page open.' : stopping ? 'Stopping. This can take a few seconds.' : `${s.step ? `Step ${s.step} of 2. ` : ''}${{ reading: 'Reading the signing', voicing: 'Making the voice and checking it twice', trying: 'Trying the voice of this sentence again' }[s.busy] ?? ''}. ${s.busy === 'trying' ? '' : `${count(left, 'sentence')} left. `}${clock((Date.now() - since) / 1000)} so far.`); show($('stop'), s.busy); put($('job-warn'), s.busy && s.trouble ? noSecond(s.trouble) : '')
+    if (s.busy || building) put($('job-text'), building ? 'Putting the voice into your video. Keep this page open.' : stopping ? 'Stopping. This can take a few seconds.' : `${s.step ? `Step ${s.step} of 2. ` : ''}${{ reading: 'Reading the signing', voicing: 'Making the voice and checking it twice', trying: 'Trying the voice of this sentence again', spreading: 'Saying this sentence again, with short pauses, and checking it' }[s.busy] ?? ''}. ${SAID_AGAIN.includes(s.busy) ? '' : `${count(left, 'sentence')} left. `}${clock((Date.now() - since) / 1000)} so far.`); show($('stop'), s.busy); put($('job-warn'), s.busy && s.trouble ? noSecond(s.trouble) : '')
 
     // before there are lines
     const intro = { opening: ['Opening your video', 'Readover looks for where your signing starts and stops. It does this inside the page, and nothing is sent.'], marking: ['Mark your sentences', `${s.signing.length ? `${count(s.lines.length, 'part')} with signing found` : s.seconds > LONGEST ? `The first ${LONGEST} seconds are one part for now` : 'The whole video is one part for now'}. Each one should hold one sentence. If a mark is wrong, move it, join two parts, or press “End a sentence here”.${s.hasSound ? ' The film’s own sound stays off here.' : ''}`], empty: ['Start with a video', 'Open one of yours, or go back to the recorded example. Your video stays in this page until you agree to have it read.'] }[loading && s.phase === 'empty' ? '' : s.phase] ?? (loading && s.phase === 'empty' ? ['Opening the recorded example…', ''] : null)
@@ -547,9 +550,9 @@ export function createView(studio, act) {
   function draw(s) {
     before = state; state = s; if (s.lines !== before.lines) rushed = hurried(s.lines)
     if (s.trouble !== before.trouble) quietTrouble = null
-    for (const l of s.lines) if (l.take && l.placed) { const q = longest(l); (l.wide ? quietWide : quietWas).set(l.take, { long: q ? long(q) : 0, still: l.placed.still }) }
-    if (s.film !== before.film) slide = null; else if (!slow.matches && s.lines.some((l) => { const o = before.lines.find((k) => k.id === l.id); return o && l.take && o.take === l.take && o.wide !== l.wide })) { const runs_ = Boolean(slide); slide = { from: slide ? between(slide.from, before.lines, slide.k) : before.lines, t0: performance.now(), k: 0, list: null }; if (!runs_) requestAnimationFrame(glide) }
-    const runs = now.playing && !video.paused; if (s.film !== before.film || s.phase !== before.phase) watching = s.source === 'example' && s.phase === 'editing' && act.isHarder(); else if (s.busy && s.busy !== 'trying' && !before.busy && !runs) watching = false // the second film is looked at as a whole from the start
+    for (const l of s.lines) if (l.take && l.placed) { const q = longest(l); (l.wide ? quietWide : quietWas).set(rootOf(l), { long: q ? long(q) : 0, still: l.placed.still }) }
+    if (s.film !== before.film) slide = null; else if (!slow.matches && s.lines.some((l) => { const o = before.lines.find((k) => k.id === l.id); return o && l.take && rootOf(o) === rootOf(l) && o.wide !== l.wide })) { const runs_ = Boolean(slide); slide = { from: slide ? between(slide.from, before.lines, slide.k) : before.lines, t0: performance.now(), k: 0, list: null }; if (!runs_) requestAnimationFrame(glide) }
+    const runs = now.playing && !video.paused; if (s.film !== before.film || s.phase !== before.phase) watching = s.source === 'example' && s.phase === 'editing' && act.isHarder(); else if (s.busy && !SAID_AGAIN.includes(s.busy) && !before.busy && !runs) watching = false // the second film is looked at as a whole from the start
     if ((s.problem && s.problem !== before.problem) || (s.trouble && s.trouble !== before.trouble)) local = null // what went wrong last is what is said
     if (before.phase === 'marking' && s.phase === 'editing') $('marks').open = false
     if (s.film !== before.film) local = null; if (s.film !== before.film || s.phase === 'empty') { painted = ''; way = chosen = null; noFilm = false }
@@ -582,17 +585,17 @@ export function createView(studio, act) {
     if (a.film !== s.film) return
     if (a.phase === s.phase && s.recorded && !a.recorded) return say('The recorded example is back.')
     if (s.busy === 'reading' && undone(s) && (!undone(a) || a.busy !== s.busy)) round = s.lines.filter((l) => ['waiting', 'reading'].includes(l.read)).map((l) => l.id)
-    if (s.busy && undone(s) && (!undone(a) || a.busy !== s.busy)) { const n = undone(s), { busy } = s; say({ reading: `Reading the signing, ${count(n, 'part')}.`, voicing: `Making the voice, ${count(n, 'sentence')}. Each one is checked twice.`, trying: 'Trying the voice of this sentence again.' }[busy], NOTE, () => state.busy === busy) }
+    if (s.busy && undone(s) && (!undone(a) || a.busy !== s.busy)) { const n = undone(s), { busy } = s; say({ reading: `Reading the signing, ${count(n, 'part')}.`, voicing: `Making the voice, ${count(n, 'sentence')}. Each one is checked twice.`, trying: 'Trying the voice of this sentence again.', spreading: 'Saying this sentence again, with short pauses. Then it is checked.' }[busy], NOTE, () => state.busy === busy) }
     if (a.phase !== s.phase) return
-    if (s.busy === 'trying' && a.busy !== s.busy) trial = s.lines.map((l) => l.take)
+    if (SAID_AGAIN.includes(s.busy) && a.busy !== s.busy) trial = s.lines.map((l) => l.take)
     const toCheck = s.lines.filter((l) => l.text && !l.approved).length, got = s.lines.some((l) => round.includes(l.id) && l.read === 'done')
-    if (a.busy && a.busy !== s.busy) say({ reading: [stopped ? 'Stopped.' : '', 'Reading ended.', got ? '' : 'Nothing was read.', toCheck ? `${count(toCheck, 'sentence')} to check.` : ''].filter(Boolean).join(' '), voicing: s.back ? `${stopped ? 'Stopped. ' : ''}${s.recorded ? '' : BACK}`.trim() : words.outcome(s.lines, stopped), trying: stopped ? 'Stopped.' : '' }[a.busy], END)
-    const spread = s.lines.filter((l) => { const o = a.lines.find((k) => k.id === l.id); return o && l.wide !== o.wide && l.take === o.take }); if (spread.length > 1) say(words.silence(s.tally.still))
+    if (a.busy && a.busy !== s.busy) say({ reading: [stopped ? 'Stopped.' : '', 'Reading ended.', got ? '' : 'Nothing was read.', toCheck ? `${count(toCheck, 'sentence')} to check.` : ''].filter(Boolean).join(' '), voicing: s.back ? `${stopped ? 'Stopped. ' : ''}${s.recorded ? '' : BACK}`.trim() : words.outcome(s.lines, stopped), trying: stopped ? 'Stopped.' : '', spreading: stopped ? 'Stopped.' : '' }[a.busy], END)
+    const turned = (l, o) => Boolean(o && l.take) && l.wide !== o.wide && rootOf(l) === rootOf(o), spread = s.lines.filter((l) => turned(l, a.lines.find((k) => k.id === l.id))); if (spread.length > 1) say(words.silence(s.tally.still))
     for (const l of s.lines) {
       const o = a.lines.find((k) => k.id === l.id); if (!o) continue; const where = `${words.sentence(s.lines.indexOf(l) + 1)}:`
       if (l.read !== o.read && ['done', 'failed', 'empty'].includes(l.read)) say(l.take ? (l.read === 'done' ? `${where} read again.` : '') : l.beside && l.read === 'done' ? `${where} read. Your own words stay, and the draft is below them.` : `${where} ${standing(l, s).short}.`)
       if (s.back && !a.back) continue // what was there before is not news
-      if (l.take && !l.busy && (l.take !== o.take || (o.busy && !(o.busy === 'trying' && trial.includes(l.take))))) { const st = l.id === open && scene ? { short: scene.title.replace(/\.$/, ''), long: scene.text } : standing(l, s); say(l.take.verdict === 'none' ? `${where} ${st.short}.` : `${where} ${st.short}. ${st.long}`, l.take.verdict === 'none' ? NOTE : ACT) } else if (l.noneBetter && !o.noneBetter) say(`${where} ${words.noneBetter(l.take?.verdict)}`, ACT)
+      if (l.take && !l.busy && (turned(l, o) ? l.take.verdict !== o.take.verdict : l.take !== o.take || (o.busy && !(SAID_AGAIN.includes(o.busy) && trial.includes(l.take))))) { const st = l.id === open && scene ? { short: scene.title.replace(/\.$/, ''), long: scene.text } : standing(l, s); say(l.take.verdict === 'none' ? `${where} ${st.short}.` : `${where} ${st.short}. ${st.long}`, l.take.verdict === 'none' ? NOTE : ACT) } else if (l.noneBetter && !o.noneBetter) say(`${where} ${words.noneBetter(l.take?.verdict)}`, ACT)
       else if (l.kept !== o.kept && l.take && l.take === o.take) say(l.kept ? `${where} You kept this voice.` : `${where} Not kept.`)
       if (o.take && !l.take && !l.busy && l.text !== o.text) say(`${where} The words changed, so this sentence has no voice now.`); else if (l.take && !o.take && !o.busy && l.text !== o.text) say(`${where} The same words again, so the voice is back.`)
       if (spread.length === 1 && spread[0] === l) say(`Longest silence in this sentence now: ${seconds(l.placed.still)}.`)
@@ -656,13 +659,13 @@ export function createView(studio, act) {
   on('lead', async () => {
     if (twice('lead')) return; const { what } = $('lead').dataset, was = state.lines, { film } = state
     if (what === 'own') return void (state.busy ? fail('working') : $('file').click()); if (what === 'harder') return void act.harder(); if (what === 'finish') return toFiles()
-    if (what === 'again') await act.againAll(); else { for (const l of state.lines) if (l.take) compared.add(l.take); studio.spreadAll(true) }
-    const first = what === 'again' ? state.lines.find((l) => l.take !== was.find((o) => o.id === l.id)?.take) : state.lines[0]; if (!first || !watching || state.film !== film || state.busy) return
+    if (what === 'again') await act.againAll(); else { await act.spread(); for (const l of state.lines) if (l.wide) compared.add(rootOf(l)) }
+    const first = what === 'again' ? state.lines.find((l) => l.take !== was.find((o) => o.id === l.id)?.take) : state.lines.some((l) => l.wide && !was.find((o) => o.id === l.id)?.wide) ? state.lines[0] : null; if (!first || !watching || state.film !== film || state.busy) return
     resume = false; reveal($('line')); if (act.sound()) play(Math.max(0, first.start - LEAD))
   })
   on('prev', () => { if (twice('prev')) return; if (watching) back(); else if (scene?.prev) visit(scene.prev.key) })
   // The answer to Keep stands in the large words, so those have to be in sight.
-  on('keep', () => { if (twice(`keep${open}`)) return; studio.keep(open, !line().kept); if (away($('line-title'))) reveal($('line')) }); on('go-open', () => { const l = state.lines.find(undecided); if (l) { pick(l.id, { kind: 'word', seek: true }); heading().focus({ preventScroll: true }); reveal($('line')) } }); for (const [id, yes] of [['came', false], ['spread', true]]) on(id, () => { if (twice(`${id}${open}`)) return; const { take } = line(); if (yes) compared.add(take); studio.spread(open, yes); reveal($('line')); replay() }); on('voice-one', () => act.voice(open))
+  on('keep', () => { if (twice(`keep${open}`)) return; studio.keep(open, !line().kept); if (away($('line-title'))) reveal($('line')) }); on('go-open', () => { const l = state.lines.find(undecided); if (l) { pick(l.id, { kind: 'word', seek: true }); heading().focus({ preventScroll: true }); reveal($('line')) } }); for (const [id, yes] of [['came', false], ['spread', true]]) on(id, async () => { const mine = open; if (twice(`${id}${mine}`)) return; await (yes ? act.spread(mine) : studio.spread(mine, false)); const l = line(); if (l?.wide) compared.add(rootOf(l)); if (open !== mine || l.wide !== yes || watching || scrub.held) return; reveal($('line')); replay() }); on('voice-one', () => act.voice(open))
   on('marks', () => draw(state), 'toggle')
   const step = (edge, by) => { const m = marksOf(state.lines).find((k) => k.parts.some((p) => p.id === line().id && p.edge === edge)); nudge(m.parts, by); act.seek(placeOf(m.parts)); say(`${edge === 'start' ? 'Starts' : 'Ends'} ${exact(placeOf(m.parts))}.`) }
   on('from-less', () => step('start', -0.1)); on('from-more', () => step('start', 0.1)); on('to-less', () => step('end', -0.1)); on('to-more', () => step('end', 0.1))

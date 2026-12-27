@@ -21,6 +21,10 @@ wifi-*.mp3
   Synthetic English voice made with the Sign-Speak API on 25 December 2026. It is not the signer's voice.
   This text was chosen because it is hard for a voice: it is full of names such as 802.11n. It was voiced four times that day, three sentences each time. In all twelve, at least one check wrote something other than the approved words.
   The example shows the first of those runs that was made together with the film. "Try again" was then pressed once on each of its three sentences, with the code of this repository; those tries are the files with "try" in their name, up to the one the page picks.
+line-*-spread.mp3, wifi-*-spread.mp3
+  The same synthetic voice, made with the Sign-Speak API on 27 December 2026, for the button "Spread". Each says its sentence with short pauses; they are asked for in the text that was sent ("say" in the two .json files). Both checks of each file were recorded the same day.
+  Line 4 of the pencil film and lines 1 and 3 of the other one: three readings each, with the text this page writes, chosen the way the page chooses.
+  Lines 1 to 3 of the pencil film and line 2 of the other one: made while this was being worked out, with several ways to write the pauses, 18 to 34 readings of each sentence. One was chosen by the same rules and by how it sounds. Lines 2 and 3 of the pencil film have commas that the page would not write.
 times in pencil.json and wifi.json
   When each written word is heard. Worked out on our own computer by tools/words.py, which lays the words a check wrote along the sound.
 pencil.mp4, pencil.jpg, wifi.mp4, wifi.jpg, any film exported from them, and the sentences stay under CC BY-SA 4.0.

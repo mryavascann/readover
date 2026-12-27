@@ -4,7 +4,10 @@
  */
 import { compare, verdict } from './heard.js'
 import { tell } from './tell.js'
-import { waysToSay } from './ways.js'
+import { waysToSay, asSaid } from './ways.js'
+import { withRests, REST } from './rests.js'
+import { restsIn } from './slow.js'
+import { audible } from './timing.js'
 
 const judge = (take) => { const result = compare(take.approved, [take.recorded, take.live].filter((t) => t != null)); return Object.assign(take, { result, verdict: verdict(result) }) }
 async function take(approved, say, voice, speak) {
@@ -37,6 +40,29 @@ export async function tryAgain(old, { speak, listen, onTry = () => {} }) {
   return { best: bestOf(tried, old), tried, trouble, failed }
 }
 
+/** How often a sentence is said again for a calmer reading. The same text comes out a little different every time. */
+export const READINGS = 3
+/** Is there a phrase end in it where a pause can be asked for? Without one, a new reading would be the same sentence once more. */
+export const canRest = (approved) => withRests(asSaid(approved)) !== asSaid(approved)
+/**
+ * The same line said again with a short rest at the end of every phrase, so that the voice stays with the signing for longer.
+ * Of a few readings the longest that fits is checked a second time, and only one that passes is offered; the next one is checked only when it did not.
+ * @param {object} old the voice there is · `room`: seconds until the hands stop · `onStep`: called with 2 when the second check begins
+ * @returns `best`: null when none can be used; `failed`, `trouble`: as in `tryAgain`
+ */
+export async function sayWithRests(old, { speak, listen, room, onStep = () => {} }) {
+  let failed = null, trouble = null, small = null; const say = withRests(asSaid(old.approved)), wrong = ['different', 'two-ways'].includes(old.verdict)
+  const long = ({ buffer }) => { const { from, to } = audible(buffer.getChannelData(0), buffer.sampleRate); return to - from }, calm = ({ buffer }) => restsIn(buffer.getChannelData(0), buffer.sampleRate).every((r) => r.end - r.start <= REST), least = wrong ? 0 : long(old)
+  const all = await pool(Array(READINGS).fill(say), READINGS, (text) => take(old.approved, text, old.voice, speak).catch((e) => { failed ??= e.code ?? 'network'; return null }))
+  const fit = all.filter((t) => t?.result.checks && t.result.different.every((d) => d.cut) && calm(t)).map((t) => ({ t, seconds: long(t) })).filter(({ seconds }) => seconds > least && seconds <= room).sort((a, b) => b.seconds - a.seconds)
+  if (fit.length) onStep(2)
+  for (const { t } of fit) {
+    trouble = await second([t], listen, () => {}); if (trouble) break
+    if (t.verdict === 'none') return { best: t, trouble, failed }; if (bestOf([t], {})) small ??= t
+  }
+  return { best: small, trouble, failed }
+}
+
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const SAYS = { none: 'No difference found.', small: 'Small differences only.', 'two-ways': 'The two checks disagree.', different: 'Different words.', 'one-check': 'Only one check ran.', unchecked: 'Not checked.' }
 const wrote = (t) => (t == null ? 'did not run' : t.trim() || 'wrote nothing')
@@ -54,7 +80,8 @@ export function report(lines, { title, when }) {
       const t = l.take, { both, alone } = tell({ split: [], ...t.result }, l.text, { quote }); out.push(`   Check 1: ${wrote(t.recorded)}`, `   Check 2: ${wrote(t.live)}`, `   ${SAYS[t.verdict]}${[...both, ...alone].map((x) => ` ${x}`).join('')}`)
       if (l.kept) out.push('   This voice was kept by choice.')
       if (t.say !== t.approved) out.push(`   Handed to the voice as: ${t.say}`)
-      if (l.slowed) out.push(`   Spread over the signing after these checks: the same voice, slowed down to ${l.slowed} times its length.`)
+      if (l.rested) out.push('   Said again with short pauses, to spread it over the signing.')
+      if (l.slowed) out.push(`   ${l.rested ? 'After these checks the same voice was' : 'Spread over the signing after these checks: the same voice,'} slowed down to ${l.slowed} times its length.`)
       for (const q of l.quiet ?? []) out.push(`   Quiet for ${(q.end - q.start).toFixed(1)} seconds while signing went on, from ${clock(q.start)}.`)
     }
     out.push('')

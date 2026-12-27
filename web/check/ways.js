@@ -34,6 +34,8 @@ function spellOut(text, code = (a, b, c) => `${digits(a)} point ${digits(b)} ${c
 }
 /** A code the way people say it: "eight oh two dot eleven N". */
 const aloud = (a, b, c) => `${digits(a).replaceAll('zero', 'oh')} dot ${/^[1-9]\d$/.test(b) ? inWords(Number(b)) : digits(b).replaceAll('zero', 'oh')} ${c}`
+/** The whole text with its codes, fractions and units the way people say them. */
+export const asSaid = (text) => spellOut(text, aloud)
 /** Plain whole numbers in words; money, years, decimals and ordinals are left as written. */
 function numbersInWords(text) {
   let out = text

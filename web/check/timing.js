@@ -40,10 +40,10 @@ function silences(line, spoken, signing) {
 export const totalQuiet = (placed) => round(placed.flatMap((p) => p.quiet).reduce((n, q) => n + Number((q.end - q.start).toFixed(1)), 0))
 
 /** Silent stretches inside a voiced line. */
-export function pausesIn(samples, rate, { shortest = 0.09, step = 0.01 } = {}) {
+export function pausesIn(samples, rate, { shortest = 0.09, step = 0.01, below = 0.04 } = {}) { // `below`: this share of a loud word still counts as silence
   const n = Math.floor(rate * step), level = []
   for (let i = 0; i + n <= samples.length; i += n) { let sum = 0; for (let k = i; k < i + n; k++) sum += samples[k] ** 2; level.push(Math.sqrt(sum / n)) }
-  const loud = [...level].sort((a, b) => a - b)[Math.floor(level.length * 0.95)] ?? 0, limit = Math.max(loud * 0.04, 1e-4), out = []
+  const loud = [...level].sort((a, b) => a - b)[Math.floor(level.length * 0.95)] ?? 0, limit = Math.max(loud * below, 1e-4), out = []
   let from = -1, spoke = false
   level.forEach((v, i) => {
     if (v > limit) { if (spoke && from >= 0 && (i - from) * step >= shortest) out.push({ start: round(from * step), end: round(i * step) }); spoke = true; from = -1 } else if (from < 0) from = i

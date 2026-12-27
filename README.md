@@ -16,9 +16,9 @@ The first four rows need no key, no account and no video of your own: two finish
 | What we say | What you press | What you see |
 |---|---|---|
 | The voice can say a word you did not approve, and you can read that. | **See it catch a wrong word**, or **Watch without sound** | You approved "People". One check wrote "Gibel", the other "Gi". **Try again**, and the voice says "People". |
-| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | In this one sentence, "No voice for 3.9 seconds" becomes "Longest silence: 2.6 s": the same voice now speaks more slowly, and stays with the signing longer. |
-| It holds for a whole film. | **See the whole video**, then **Spread the voice in 3 more sentences** | 1 of 4 sentences came out wrong, now none. The longest silence in the whole film was 4.2 seconds at first, now it is 2.6. |
-| Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none, after up to 3 tries each. With **Spread the voice in all 3 sentences** as well, the longest silence goes from 11.6 seconds to 7.0: the signing takes longer than these words. |
+| The voice can stop while the signing goes on. | **Next: where the voice stopped**, then **Spread the voice** | In this one sentence, "No voice for 3.9 seconds while signing" becomes "Longest silence while signing: 1.9 s": the same voice says it again, with short pauses and a little slower, and stays with the signing longer. |
+| It holds for a whole film. | **See the whole video**, then **Spread the voice in 3 more sentences** | 1 of 4 sentences came out wrong, now none. The longest silence while signing was 4.2 seconds in the whole film at first, now it is 1.9. |
+| Some films go wrong everywhere. | **Next: a film with more wrong words**, then **Try all 3 again** | A text full of names like "802.11n": all 3 sentences came out wrong, then none, after up to 3 tries each. With **Spread the voice in all 3 sentences** as well, the longest silence while signing goes from 11.6 seconds to 3.2: the signing takes longer than these words. |
 | The same checks run live, *on your key*. | **Run this example live** at the bottom of the page | The same film with a new voice, two new checks and a new IRIS 5 reading. |
 | It works on your video. *The draft and the voice need your key.* | **Use my own video**, up to 2 minutes of ASL | Readover marks where you sign. Sign-Speak drafts the English once you accept its terms, or you write it yourself and take the captions, without a key. |
 
@@ -30,7 +30,12 @@ Readover is built on the API of [Sign-Speak](https://www.sign-speak.com/), a com
 2. **Sign-Speak drafts the English**, sentence by sentence, next to your own signing. It is a draft. You edit it and approve each sentence.
 3. **Choose captions only, or add an English voice.** Both are finished results.
 4. **Two separate speech-to-text checks write down what the voice said.** One reads the finished sound file, the other listens to the voice live. A single check can mishear a word that was said right, so only a word that neither one wrote is called different, and it is marked next to the word you approved. If just one of them wrote something else, you see that too, down to a little word like "may" for "must". **How it was checked** opens what each check wrote, and what IRIS 5 had drafted.
-5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Leave it, or **spread the voice**: Readover slows the same voice down in your browser, at most 1.3 times, and never past the end of the signing. The pitch stays, no word is cut, and nothing is put between the words. The checks heard it at its first speed; the text file you download says so too.
+5. **The quiet parts are marked too**: where you are still signing and the voice has already stopped, and for how long. Hands at rest are not counted. Leave it, or **spread the voice** over the signing:
+   - The same voice says the sentence three more times, with short pauses. They are asked for where a phrase ends, never between a subject and its verb, and a reading with a pause longer than 0.6 seconds is not used. A sentence with no such place is only slowed down.
+   - Readover takes the longest reading that ends before your signing does and passes both checks. Your browser then slows it down a little, at most 1.3 times. The pitch stays and no word is cut.
+   - If none of the three passes, the voice you had is slowed down instead. **As it came** brings it back at any time.
+   - One press uses your credit for three voices, a first check of each, and one live check, at most three. Readover does this once for a voice and keeps what it found. In the examples this was recorded, so there it costs nothing.
+   - The checks heard the voice at its first speed; the text file you download says so too.
 6. **Try again** has the same voice say the sentence again and checks it twice too. The new one takes over only when both checks wrote your words, small differences aside. **Keep this voice** keeps the one you have.
 7. **Every word lights up as it is said**, and none does while the voice is silent. So the page shows with the eye what the sound does. The times come from the sound itself: the API gives none for single words.
 8. **Download** the video with its voice, the captions (VTT and SRT), and a text file with what both checks wrote.
@@ -100,7 +105,7 @@ CHROME="/path/to/chrome" node test/e2e/film.mjs web/example/pencil.mp4  # cuts a
 
 | Folder | What it does |
 |---|---|
-| `web/check/` | Comparing words ("illegal" is never taken for "legal"), finding quiet parts, slowing a voice down, when each word is heard, splitting sentences, writing captions |
+| `web/check/` | Comparing words ("illegal" is never taken for "legal"), finding quiet parts, where a voice may pause, slowing it down, when each word is heard, splitting sentences, writing captions |
 | `web/media/` | Opening, cutting and voicing video in the browser |
 | `web/app/` | The page |
 | `server/`, `api/` | The routes between the page and Sign-Speak: whose key a request runs on, and the limits |
@@ -112,8 +117,8 @@ In 2025, a team of nine Deaf and hard of hearing people and one hearing colleagu
 
 ## Credits
 
-- Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's. The voice and both checks in the example were recorded with the Sign-Speak API on 23 December 2026.
-- Second example film: three more clips from the same dataset, under the same licence. Changed: joined, cropped, trimmed at rest, turned from HDR into ordinary colours. Its sentences are from Wikinews. Voice and checks were recorded on 25 December 2026. We chose this text because names like "802.11n" are hard for a voice; `web/example/CREDITS.txt` says how often we voiced it.
+- Example film: four clips from [2M-Flores-ASL](https://huggingface.co/datasets/facebook/2M-Flores-ASL) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: joined, cropped to 4:3, trimmed at rest. The film in this repository stays under the same licence. The voice on it is synthetic, not the signer's. The voice and both checks in the example were recorded with the Sign-Speak API on 23 December 2026, the voices behind **Spread** on 27 December.
+- Second example film: three more clips from the same dataset, under the same licence. Changed: joined, cropped, trimmed at rest, turned from HDR into ordinary colours. Its sentences are from Wikinews. Voice and checks were recorded on 25 December 2026, the voices behind **Spread** on 27 December. We chose this text because names like "802.11n" are hard for a voice; `web/example/CREDITS.txt` says how often we voiced it, and how the voices behind **Spread** were chosen.
 - Test sentences: 40 sentences from [FLORES-200](https://github.com/facebookresearch/flores) (Meta), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), in `test/fixtures/`, with what the checks wrote.
 - Signing, speech and transcription: [Sign-Speak](https://www.sign-speak.com/). Readover is an independent entry to the IRIS 5 Hackathon, not a Sign-Speak product.
 - Video files in the browser: [Mediabunny](https://mediabunny.dev/) (MPL-2.0), unchanged, in `web/vendor/`.

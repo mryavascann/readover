@@ -18,10 +18,12 @@ export function levels(lines, seconds) {
   }
   return out
 }
+/** The voice a sentence had before it was spread, or the one it has: what stays the same while it is spread and put back. */
+export const rootOf = (l) => l?.plain?.take ?? l?.take ?? null
 /** The voice on its way from the length it had to the length it has now, when it was made slower or put back. `k`: 0 at the start, 1 when it is there. A voice that is another one does not travel. */
 export function between(before, now, k) {
   return now.map((l) => {
-    const old = before.find((b) => b.id === l.id), was = l.take && old?.take === l.take && old.placed?.voice, is = l.placed?.voice; if (!was || !is || k >= 1) return l
+    const old = before.find((b) => b.id === l.id), was = l.take && old && rootOf(old) === rootOf(l) && old.placed?.voice, is = l.placed?.voice; if (!was || !is || k >= 1) return l
     const go = (a, b) => a + (b - a) * k, start = go(was.start, is.start), end = go(was.end, is.end); return { ...l, placed: { ...l.placed, voice: { ...is, start, end, speed: (is.end - is.start) / (end - start) } } }
   })
 }

@@ -33,7 +33,7 @@ test('a place that is not on the tour has no number', () => assert.equal(step(['
 
 /** The studio with an example in it, without a browser: each sound is loud in its words and falls off between them. */
 async function opened(name, tools = {}) {
-  const example = JSON.parse(readFileSync(new URL(`../web/example/${name}.json`, import.meta.url), 'utf8')), of = Object.fromEntries(example.lines.flatMap((l) => [l.take, ...(l.again ?? [])]).map((t) => [t.audio, t.times.recorded]))
+  const example = JSON.parse(readFileSync(new URL(`../web/example/${name}.json`, import.meta.url), 'utf8')), of = Object.fromEntries(example.lines.flatMap((l) => [l.take, ...(l.again ?? []), l.spread]).map((t) => [t.audio, t.times.recorded]))
   const studio = createStudio({ film: {}, ...tools }); await studio.openExample(example, { blob: {}, sound: async (n) => { const rate = 1000, data = new Float32Array(Math.ceil(of[n].at(-1)[1] * rate)); for (const [from, to] of of[n]) data.fill(0.5, from * rate, to * rate - 40); return { buffer: { getChannelData: () => data, sampleRate: rate, duration: data.length / rate } } } }); return studio
 }
 test('what the whole film comes to: as it first came, and as it stands now', async () => {
@@ -44,11 +44,11 @@ test('what the whole film comes to: as it first came, and as it stands now', asy
 test('a longer silence that turns up later does not add a second stop for silence, and a first one is added', () => { assert.deepEqual(tour(['3:word', '3:quiet'], [line(1, 'none', [[13, 18]]), line(3, 'small', [[33, 36]])]), ['3:word', '3:quiet']); assert.deepEqual(tour(['3:word'], [line(1, 'none', [[13, 18]]), line(3, 'small', [[33, 36]])]), ['3:word', '1:quiet']) })
 test('every sentence at once: the recorded tries one after the other, and every silence with room in it', async () => {
   const studio = await opened('wifi'); assert.equal(studio.retry(), 3); assert.equal(studio.room(), 3); await studio.againAll(); assert.deepEqual(studio.state.tally.wrong, [3, 0]); assert.equal(studio.retry(), 0)
-  studio.spreadAll(true); assert.equal(studio.room(), 0); assert.ok(studio.state.lines.every((l) => l.wide)); const [was, now] = studio.state.tally.still; assert.ok(now < was, `${now} after, ${was} before`); studio.spreadAll(false); assert.ok(studio.state.lines.every((l) => !l.wide)); assert.equal(studio.room(), 3)
+  await studio.spreadAll(true); assert.equal(studio.room(), 0); assert.ok(studio.state.lines.every((l) => l.wide)); const [was, now] = studio.state.tally.still; assert.ok(now < was, `${now} after, ${was} before`); await studio.spreadAll(false); assert.ok(studio.state.lines.every((l) => !l.wide)); assert.equal(studio.room(), 3)
   const pencil = await opened('pencil'); pencil.keep(3); assert.equal(pencil.retry(), 0, 'a voice that was kept is not tried again')
-  const quiet = pencil.state.lines.filter((l) => l.placed.quiet.length).length; assert.ok(quiet < 4); assert.equal(pencil.room(), 4, 'also the sentence without a long silence: next to the others it would sound rushed'); pencil.spread(3, true); assert.equal(pencil.room(), 3); pencil.spreadAll(true); assert.ok(pencil.state.lines.every((l) => l.wide && l.take.calm.times === 1.3))
+  const quiet = pencil.state.lines.filter((l) => l.placed.quiet.length).length; assert.ok(quiet < 4); assert.equal(pencil.room(), 4, 'also the sentence without a long silence: next to the others it would sound rushed'); await pencil.spread(3, true); assert.equal(pencil.room(), 3); await pencil.spreadAll(true); assert.ok(pencil.state.lines.every((l) => l.wide && l.plain && l.pace > 1 && l.pace <= 1.3))
 })
 test('a new voice is laid as it comes: what was spread was the old one', async () => {
   const tone = { duration: 2, sampleRate: 1000, getChannelData: () => new Float32Array(2000).fill(0.4) }, studio = await opened('pencil', { listen: async (b) => b.map(() => 'A.'), speak: async (t) => ({ bytes: [], buffer: { ...tone }, heard: t }) }); studio.agree()
-  studio.spreadAll(true); assert.ok(studio.state.lines.some((l) => l.wide)); await studio.revoice('default-male'); assert.ok(studio.state.lines.every((l) => l.take.voice === 'default-male' && !l.wide), JSON.stringify(studio.state.lines.map((l) => [l.take.voice, l.wide])))
+  await studio.spreadAll(true); assert.ok(studio.state.lines.some((l) => l.wide)); await studio.revoice('default-male'); assert.ok(studio.state.lines.every((l) => l.take.voice === 'default-male' && !l.wide), JSON.stringify(studio.state.lines.map((l) => [l.take.voice, l.wide])))
 })

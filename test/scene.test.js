@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { sceneOf, wholeOf, stepsOf, longest, rowOf, wordAt } from '../web/app/scene.js'
+import { READINGS } from '../web/check/takes.js'
 import * as words from '../web/app/words.js'
 import { compare, verdict } from '../web/check/heard.js'
 import { tour } from '../web/check/findings.js'
@@ -65,10 +66,11 @@ test('after Try again the word that came back is named, nothing is marked, and t
 test('no try was better: the page says so, and does not offer the same press again', () => { const s = at(example({ noneBetter: true }), 3, 'word'); assert.match(s.text, /No new try passed both checks/); assert.equal(s.main, 'next'); assert.equal(s.title, 'The voice said a different word.') })
 test('a voice someone kept is told as kept, with its difference still marked', () => { const s = at(example({ kept: true }), 3, 'word'); assert.equal(s.title, 'You kept this voice.'); assert.equal(s.main, 'next'); assert.deepEqual(marked(s), ['Gibel']) })
 test('the quiet part has its length in words, and what became of it when the voice is spread', () => {
-  const lines = example(); assert.equal(at(lines, 3, 'quiet').gap, 'No voice for 4.2 seconds'); assert.equal(at(lines, 3, 'quiet').main, 'spread'); assert.equal(at(lines, 3, 'quiet', { can: false }).main, 'next'); assert.equal(at(lines, 3, 'quiet', { can: false }).text, 'This voice already takes as long as the signing leaves room for.')
+  const lines = example(); assert.equal(at(lines, 3, 'quiet').gap, 'No voice for 4.2 seconds while signing'); assert.equal(at(lines, 3, 'quiet').main, 'spread'); assert.equal(at(lines, 3, 'quiet', { can: false }).main, 'next'); assert.equal(at(lines, 3, 'quiet', { can: false }).text, 'This voice already takes as long as the signing leaves room for.')
   assert.equal(at(lines, 3, 'quiet', { compared: true }).main, 'next', 'whoever saw it spread, and looks at how it came, is led on')
-  lines[2] = { ...lines[2], wide: true, placed: { quiet: [{ start: 22, end: 24.7 }], still: 2.7 } }; const s = at(lines, 3, 'quiet', { was: 4.2, stops: ['3:word', '3:quiet', '1:quiet'] }); assert.equal(s.title, 'Now the silence is shorter.'); assert.equal(s.gap, 'Longest silence: 2.7 s. Before: 4.2 s'); assert.equal(s.main, 'next')
-  lines[2].placed = { quiet: [], still: 1.86 }; assert.equal(at(lines, 3, 'quiet', { was: 4.2 }).gap, 'Longest silence: 1.9 s. Before: 4.2 s')
+  lines[2] = { ...lines[2], wide: true, placed: { quiet: [{ start: 22, end: 24.7 }], still: 2.7 } }; const s = at(lines, 3, 'quiet', { was: 4.2, stops: ['3:word', '3:quiet', '1:quiet'] }); assert.equal(s.title, 'Now the silence is shorter.'); assert.equal(s.gap, 'Longest silence while signing: 2.7 s. Before: 4.2 s'); assert.equal(s.main, 'next'); assert.equal(s.text, 'This is the voice you had, a little slower.')
+  assert.equal(at([lines[0], lines[1], { ...lines[2], plain: { take: lines[2].take } }], 3, 'quiet', { was: 4.2 }).text, 'The same voice said it again, with short pauses, a little slower.')
+  lines[2].placed = { quiet: [], still: 1.86 }; assert.equal(at(lines, 3, 'quiet', { was: 4.2 }).gap, 'Longest silence while signing: 1.9 s. Before: 4.2 s')
   lines[2].placed = { quiet: [{ start: 22, end: 26.2 }], still: 4.2 }; assert.equal(at(lines, 3, 'quiet', { was: 4.2 }).title, 'The voice is slower now.', 'not shorter: then it is not said')
 })
 test('a sentence with nothing to look at is not counted, and never called right', () => { const s = at(example(), 4, 'word'); assert.equal(s.title, 'No difference found.'); assert.equal(s.count, ''); assert.equal(s.text, 'Both checks wrote every important word you approved.'); assert.equal(s.next.key, '3:word'); assert.equal(sceneOf({ line: line(1, A, ['We signed the least on Monday.', 'We signed the least on Monday.']), stops: ['1:word'] }).count, '1 thing to look at') })
@@ -133,7 +135,7 @@ test('the whole video: how many sentences came out wrong and how long nothing wa
 test('the silence has one measure everywhere: the longest one, as it came and now', () => { assert.equal(words.silence([4.2, 2.9]), 'Longest silence while signing: 2.9 s. At first: 4.2 s.'); assert.equal(words.silence([4.2, 4.21]), 'Longest silence while signing: 4.2 s.', 'the same when it is shown as the same'); assert.equal(words.silence([0, 0]), '') })
 test('the one thing to press in the whole video has its own words, and names how many sentences it is about', () => {
   assert.deepEqual([words.lead('again', 3), words.lead('again', 1), words.lead('spread', 3, 3), words.lead('spread', 2, 4), words.lead('spread', 1, 4), words.lead('harder'), words.lead('own'), words.lead('finish')], ['Try all 3 again', 'Try it again', 'Spread the voice in all 3 sentences', 'Spread the voice in 2 sentences', 'Spread the voice in 1 sentence', 'Next: a film with more wrong words', 'Use my own video', 'Get the video and captions'])
-  assert.equal(words.counted(2.34), 'No voice: 2.3 s'); assert.equal(words.longestIs(1.86), 'Longest silence 1.9 s')
+  assert.equal(words.counted(2.34), 'No voice: 2.3 s'); assert.equal(words.longestIs(1.86), 'Longest silence while signing 1.9 s')
   for (const w of [words.SOUND, words.WAYS, words.HARDER, words.EITHER]) assert.doesNotMatch(JSON.stringify(w), /listen|you can hear|correct|accurate|verified/i)
 })
 test('a code that a check wrote with a hyphen is one thing that is marked, and codes in a list stay apart', () => {
@@ -154,6 +156,17 @@ test('the note of the second film says what each state needs: why this text, how
 test('the list names every silence of a sentence, as the lines above it do', () => { assert.equal(words.silences([3.9]), 'No voice for 3.9 seconds.'); assert.equal(words.silences([3.5, 2.4]), 'No voice for 3.5 and 2.4 seconds.'); assert.equal(words.silences([3.5, 2.4, 2]), 'No voice for 3.5, 2.4 and 2.0 seconds.'); assert.equal(words.silences([]), '') })
 test('where the voice stopped: whoever tried again reads there how long the first voice was silent, so that the number of the whole film can be found', () => {
   const l = { ...example()[2] }, of = (more) => sceneOf({ line: l, kind: 'quiet', lines: example(), can: true, ...more }), now = longest(l), s = now.end - now.start
-  assert.equal(of({}).text, ''); assert.equal(of({ first: s + 0.3 }).text, `This voice: ${s.toFixed(1)} seconds. The first one: ${(s + 0.3).toFixed(1)}.`); assert.equal(of({ first: s }).text, '', 'the same length is not told twice'); assert.equal(of({ line: { ...l, wide: true }, first: s + 0.3, was: s }).text, '', 'once it is spread, the lines compare it with what was there before')
+  assert.equal(of({}).text, ''); assert.equal(of({ first: s + 0.3 }).text, `This voice: ${s.toFixed(1)} seconds. The first one: ${(s + 0.3).toFixed(1)}.`); assert.equal(of({ first: s }).text, '', 'the same length is not told twice'); assert.equal(of({ line: { ...l, wide: true }, first: s + 0.3, was: s }).text, 'This is the voice you had, a little slower.', 'once it is spread, the lines compare it with what was there before')
 })
 test('the button that spreads says how many sentences are left to spread', () => { assert.equal(words.lead('spread', 2, 4), 'Spread the voice in 2 sentences'); assert.equal(words.lead('spread', 2, 4, true), 'Spread the voice in 2 more sentences'); assert.equal(words.lead('spread', 1, 4, true), 'Spread the voice in 1 more sentence'); assert.equal(words.lead('spread', 3, 3), 'Spread the voice in all 3 sentences') })
+
+test('a calmer reading that says the right word again is told as put right, and so is one that was tried again before', () => {
+  const lines = example(), bad = lines[2].take; lines[2] = { ...lines[2], take: take(PEOPLE, PEOPLE, PEOPLE), wide: true, plain: { take: bad } }; const s = at(lines, 3, 'word'); assert.equal(s.state, 'fixed'); assert.equal(s.title, 'Now the voice says “People”.')
+  const second = take(PEOPLE, PEOPLE, PEOPLE); lines[2] = { ...lines[2], before: bad, plain: { take: second } }; assert.equal(at(lines, 3, 'word').title, 'Now the voice says “People”.')
+})
+test('before Spread is pressed the page says what it does: new readings and how many, a recording, or only a slower voice', () => {
+  assert.equal(words.spreadMore({ asks: true }), 'Spread has the same voice say this three more times, with short pauses. The one that fits best and passes both checks is used, a little slower.')
+  assert.equal(words.spreadMore({ asks: true, all: true }), 'Spread has the same voice say each sentence three more times, with short pauses. The one that fits best and passes both checks is used, a little slower.')
+  assert.equal(words.spreadMore({ taped: true }), 'Recorded example: Spread opens another recording of the same synthetic voice, with short pauses, a little slower. The checks heard it at its first speed.')
+  assert.equal(words.spreadMore({}), 'Spread slows this voice down a little and cuts nothing.'); assert.equal(READINGS, 3, 'the number in these words')
+})
