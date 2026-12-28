@@ -171,18 +171,17 @@ test('a stop is a stop, whatever the broken-off request reports', async () => {
   await s.openExample(recording(), { blob: {}, sound: async () => ({ buffer: sound('') }) }); s.agree(); const again = s.revoice('default-male'); await tick(); s.stop(); await again; assert.equal(s.state.trouble, null); assert.equal(s.state.problem, null)
 })
 const taped = () => ({ blob: {}, sound: async () => ({ buffer: sound('') }) })
-test('run it live makes the voice first, then has the signing read again, and keeps the approved English', async () => {
-  const order = [], r = rig({ read: async () => { order.push('read'); return [{ text: `Read just now, ${order.filter((o) => o === 'read').length}.` }] } }); await r.studio.openExample(recording(), taped()); r.studio.agree()
-  r.studio.subscribe((s) => { if (s.busy && order.at(-1) !== s.busy && s.busy !== 'reading') order.push(s.busy) }); await r.studio.runLive()
-  assert.deepEqual(order, ['voicing', 'read', 'read']); assert.deepEqual(r.s.lines.map((l) => [l.text, l.approved, l.draft, l.readNow, l.take.verdict]), [['A.', true, 'Read just now, 1.', true, 'none'], ['A.', true, 'Read just now, 2.', true, 'none']]); assert.equal(r.s.live, true); assert.equal(r.s.recorded, null)
+test('run it live makes new voices and checks them, and sends no picture: the approved English and the recorded drafts stay', async () => {
+  const busy = [], r = rig({ read: async () => { throw new Error('the example film must not be read') } }); await r.studio.openExample(recording(), taped()); r.studio.agree(); const drafts = r.s.lines.map((l) => l.draft)
+  r.studio.subscribe((s) => { if (s.busy && busy.at(-1) !== s.busy) busy.push(s.busy) }); await r.studio.runLive()
+  assert.deepEqual(busy, ['voicing']); assert.equal(r.calls.read, 0); assert.deepEqual(r.s.lines.map((l) => [l.text, l.approved, l.draft, l.readNow, l.take.verdict]), drafts.map((d) => ['A.', true, d, false, 'none'])); assert.equal(r.s.live, true); assert.equal(r.s.recorded, null); assert.equal(r.s.problem, null)
 })
-test('run it live: a refused reading or a stop keeps the voices that were made, and old drafts are never called new', async () => {
-  const no = rig({ read: async () => { throw code('daily_limit') } }); await no.studio.openExample(recording(), taped()); no.studio.agree(); const old = no.s.lines.map((l) => l.draft); await no.studio.runLive()
-  assert.equal(no.s.problem, 'daily_limit'); assert.deepEqual(no.s.lines.map((l) => [l.take.verdict, l.draft, Boolean(l.readNow)]), old.map((d) => ['none', d, false]))
-  const st = rig({ read: (c, signal) => new Promise((ok, x) => signal.addEventListener('abort', () => x(code('stopped')))) }); await st.studio.openExample(recording(), taped()); st.studio.agree(); const job = st.studio.runLive(); while (st.s.busy !== 'reading') await tick(); st.studio.stop(); await job
-  assert.equal(st.s.problem, null); assert.equal(st.s.busy, null); assert.ok(st.line(0).take); assert.ok(!st.line(0).readNow)
+test('the film of an example is never handed over to be read, whoever asks; a film of your own is', async () => {
+  const cut = [], s = createStudio({ film: { look: async () => ({ seconds: 6 }), signingIn: async () => ({ hz: 10, moves: Array(60).fill(8) }), pieceOf: async () => { cut.push(s.state.source); return {} } }, readClip: async () => [{ text: 'Read.' }], speak: async (t) => ({ bytes: [], buffer: sound(t), heard: t }), listen: async (b) => b.map(() => 'A.') })
+  await s.openExample(recording(), taped()); s.agree(); const before = s.state.lines; await s.read(); await s.read(before[0].id); await s.read(before.map((l) => l.id)); assert.deepEqual(cut, []); assert.deepEqual(s.state.lines.map((l) => [l.read, l.draft]), before.map((l) => [l.read, l.draft])); assert.equal(s.state.busy, null)
+  await s.openFile({ name: 'mine.mp4', size: 1000 }); s.agree(); await s.read(); assert.deepEqual([...new Set(cut)], ['own'])
 })
-test('run it live: a stop while the voice is made does not go on to the reading, and a refused voice brings the recording back', async () => {
+test('run it live: a stop while the voice is made, like a refused voice, brings the recording back', async () => {
   const calls = { read: 0 }, s = createStudio({ film: { pieceOf: async () => ({}) }, readClip: async () => { calls.read++; return [] }, speak: (t, v, signal) => new Promise((ok, no) => signal.addEventListener('abort', () => no(code('network')))), listen: async () => [] })
   await s.openExample(recording(), taped()); s.agree(); const job = s.runLive(); await tick(); s.stop(); await job; assert.equal(calls.read, 0); assert.equal(s.state.recorded, '23 December 2026'); assert.equal(s.state.problem, null); assert.ok(s.state.lines[0].take)
   const no = rig({ no: 'out_of_credit' }); await no.studio.openExample(recording(), taped()); no.studio.agree(); await no.studio.runLive(); assert.equal(no.calls.read, 0); assert.equal(no.s.problem, 'out_of_credit'); assert.equal(no.s.recorded, '23 December 2026')
@@ -212,11 +211,10 @@ test('a voice that already takes as long as the signing is not called spread', a
   const still = (n) => Array(n).fill(0.1), r = await drafted({ moves: [...still(5), ...Array(14).fill(8), ...still(44), ...Array(50).fill(8), ...still(7)] }); r.studio.approveAll(); await r.studio.voiceAll(); const { id } = r.line(0); assert.ok(r.line(0).end - r.line(0).start < 2.2, `${r.line(0).end - r.line(0).start}`); await r.studio.spread(id, true); assert.equal(r.line(0).wide, false); assert.equal(r.studio.canSpread(id), false); assert.equal(r.calls.spoken.length, 2, 'nothing is said again for it')
 })
 
-test('run it live is one job from the first voice to the last reading: nothing in between looks finished, and a warning about the checks stays', async () => {
-  const seen = [], s = createStudio({ film: { pieceOf: async () => ({}) }, readClip: async () => [{ text: 'Read.' }], speak: async (t) => ({ bytes: [], buffer: sound(t), heard: t }), listen: async () => { throw code('no_second_check') } })
-  await s.openExample(recording(), taped()); s.agree(); s.subscribe((x) => seen.push([x.busy, x.step, x.trouble])); await s.runLive(); const from = seen.findIndex(([b]) => b), to = seen.findLastIndex(([b]) => b)
-  assert.ok(seen.slice(from, to).every(([b]) => b), 'busy all the way'); assert.deepEqual([...new Set(seen.filter(([b]) => b).map(([b, n]) => `${b} ${n}`))], ['voicing 1', 'reading 2']); assert.equal(seen.at(-1)[1], null)
-  assert.ok(seen.filter(([b, , t]) => b === 'reading').every(([, , t]) => t === 'no_second_check')); assert.equal(s.state.trouble, 'no_second_check')
+test('run it live is one job from the first voice to the last check: nothing in between looks finished, and a warning about the checks stays', async () => {
+  const seen = [], s = createStudio({ film: {}, readClip: async () => { throw new Error('the example film must not be read') }, speak: async (t) => ({ bytes: [], buffer: sound(t), heard: t }), listen: async () => { throw code('no_second_check') } })
+  await s.openExample(recording(), taped()); s.agree(); s.subscribe((x) => seen.push([x.busy, x.step])); await s.runLive(); const from = seen.findIndex(([b]) => b), to = seen.findLastIndex(([b]) => b)
+  assert.ok(seen.slice(from, to).every(([b]) => b), 'busy all the way'); assert.deepEqual([...new Set(seen.filter(([b]) => b).map(([b, n]) => `${b} ${n}`))], ['voicing null'], 'one step, so no steps are counted'); assert.equal(s.state.trouble, 'no_second_check')
 })
 test('try again that could not even start says why, and can be pressed again', async () => {
   const text = 'People now write.', no = {}, r = await drafted({ drafts: [text, 'Fine.'], says: { [text]: ['Gibel now write.', 'Gi now write.'] }, no }); r.studio.approveAll(); await r.studio.voiceAll(); no.code = 'out_of_credit'; await r.studio.again(r.line(0).id)

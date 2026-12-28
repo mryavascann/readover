@@ -63,14 +63,14 @@ await using(await page({ fail: (kind) => (kind === 'voice' ? refuse : kind === '
 })
 
 await using(await page({ fail: (kind) => (kind === 'read' ? 'unreadable' : undefined) }), async (p) => {
-  await check('the example could not be read again: the page names no button that is not there', async () => {
-    await press(p, /^Run this example live/); await agree(p); await p.wait(400); await p.until(idle, 60); const all = `${await words(p, '#line')} ${await p.eval(`document.querySelector('#alarm').checkVisibility() ? document.querySelector('#alarm-text').innerText : ''`)} ${await said(p)}`
-    assert.match(all, /The voice and its checks are not affected/); assert.ok(!/read it again|type the English/.test(all), all)
+  await check('the example run live sends words and sound, never the picture: a service that cannot read is not even asked', async () => {
+    await press(p, /^Run this example live/); await p.wait(300); const notice = await words(p, '#notice'); assert.match(notice, /No video is sent for this/); assert.ok(!/short pieces/.test(notice), notice); await agree(p); await p.wait(400); await p.until(idle, 60); assert.deepEqual([...new Set(p.sent.map((s) => s.kind))].sort(), ['session', 'voice'])
+    assert.equal(await p.eval(seen('#alarm')), false); assert.doesNotMatch(await words(p, '#line'), /could not be read|Read live|read just now/)
   })
 })
 await using(await page({ two: false, handlers: {} }), async (p) => {
-  await check('a warning that was closed stays closed, while the work runs and after it', async () => {
-    await press(p, /^Run this example live/); await agree(p); await p.until(seen('#alarm'), 30); await p.click('button', /^Close/); await p.wait(1500); assert.equal(await p.eval(seen('#alarm')), false, 'while the reading runs'); await p.until(idle, 60); await p.wait(300); assert.equal(await p.eval(seen('#alarm')), false, 'after it'); await p.click('button', /^Play with sound/); await p.wait(200); assert.equal(await p.eval(seen('#alarm')), false, 'after another button')
+  await check('a warning that was closed stays closed', async () => {
+    await press(p, /^Run this example live/); await agree(p); await p.until(seen('#alarm'), 30); await p.click('button', /^Close/); await p.until(idle, 60); await p.wait(300); assert.equal(await p.eval(seen('#alarm')), false, 'after the work'); await p.click('button', /^Play with sound/); await p.wait(200); assert.equal(await p.eval(seen('#alarm')), false, 'after another button')
   })
   await check('one of the two checks could not run: the page does not guess which', async () => { await p.click('button', /^Sentence 3 .+/); assert.match(await words(p, '#line'), /One of the two checks could not run/) })
 })
@@ -193,15 +193,15 @@ await using(await page({ drafts: ['', '', '', ''] }), async (p) => {
     await p.eval(drop); await p.wait(500); assert.equal(await p.eval(`document.querySelector('#leave').open`), false); assert.equal(await p.eval(seen('#alarm')), false); await press(p, /^Cancel/)
   })
 })
-await using(await page({ fail: (kind) => (kind === 'read' ? 'busy' : undefined) }), async (p) => {
-  await check('Run it live, and only the reading is refused: the warning says it was the reading, and names a way that is on the page', async () => {
-    await press(p, /^Run this example live/); await agree(p); await p.wait(400); await p.until(idle, 60); await p.wait(300); const a = await words(p, '#alarm-text'); assert.match(a, /signing could not be read/); assert.match(a, /start the example over/); assert.ok(!/Try again/.test(a), a); assert.ok(await p.eval(`document.querySelector('#over').checkVisibility() && document.querySelector('#over').innerText === 'Start the example over'`))
+await using(await page(), async (p) => {
+  await check('after a live run the page offers the way back to the recording', async () => {
+    await press(p, /^Run this example live/); await agree(p); await p.wait(400); await p.until(idle, 60); await p.wait(300); assert.match(await words(p, '#all-more'), /^The example, voiced live, in the .+ voice/); await press(p, /^Start the example over/); await p.wait(700); await p.eval(`document.querySelector('#leave').open && document.querySelector('#leave-yes').click()`); await p.until(`/^Recorded example, /.test(document.querySelector('#all-more').innerText)`, 10)
   })
 })
 await using(await page(), async (p) => {
-  await check('the connection drops while reading, and again when the second film is asked for: each warning is about its own', async () => {
+  await check('nothing can be read, and the second film cannot be fetched: the live run is not touched by the first, and the warning is about the film', async () => {
     await p.eval(`{ const real = window.fetch; window.gone = /api.read/; window.fetch = (u, o) => (window.gone?.test(String(u?.url ?? u)) ? Promise.reject(new TypeError('gone')) : real(u, o)) }`)
-    await press(p, /^Run this example live/); await agree(p); await p.wait(400); await p.until(idle, 60); await p.wait(300); assert.match(await words(p, '#alarm-text'), /signing could not be read/)
+    await press(p, /^Run this example live/); await agree(p); await p.wait(400); await p.until(idle, 60); await p.wait(300); assert.equal(await p.eval(seen('#alarm')), false)
     await p.eval(`window.gone = /wifi/`); await p.eval(second); await p.wait(300); await p.eval(`document.querySelector('#leave').open && document.querySelector('#leave-yes').click()`); await p.wait(700); const a = await words(p, '#alarm-text'); assert.match(a, /connection dropped/); assert.doesNotMatch(a, /signing could not be read/)
   })
 })

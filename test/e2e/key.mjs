@@ -48,7 +48,7 @@ try {
   await check('the right key leads on to the notice, and then every live call runs on it', async () => {
     await p.click('button', /^Run this example live/); await p.until(`document.querySelector('#key-box').open`); await enter(p, GOOD); await p.key('Enter'); await p.until(`document.querySelector('#notice').open`); assert.ok(sent.every((s) => /^key/.test(s.name) && !s.agreed), 'no film and no text before the notice')
     assert.match(await p.eval(`document.querySelector('#notice').innerText`), /your Sign-Speak key and uses its credit/); if (pictures) await p.shot(`${pictures}/key-notice.png`); await agree(p); await p.wait(500); await p.until(idle, 90)
-    const live = sent.filter((s) => !/^key/.test(s.name)); assert.ok(['read', 'voice', 'session'].every((n) => live.some((s) => s.name === n)), JSON.stringify(live.map((s) => s.name))); assert.ok(live.every((s) => s.key === GOOD)); assert.ok(!(await p.eval(`document.querySelector('#alarm').checkVisibility()`)), await p.eval(`document.querySelector('#alarm').innerText`))
+    const live = sent.filter((s) => !/^key/.test(s.name)); assert.deepEqual([...new Set(live.map((s) => s.name))].sort(), ['session', 'voice'], 'words and sound, no picture'); assert.ok(live.every((s) => s.key === GOOD)); assert.ok(!(await p.eval(`document.querySelector('#alarm').checkVisibility()`)), await p.eval(`document.querySelector('#alarm').innerText`))
   })
   await check('the key is nowhere in the page, its address, its storage or its log', async () => { assert.deepEqual(await left(p), []); assert.ok(!p.requests.some((r) => r.url.includes('rehearsal'))); assert.ok(!p.logs.some((l) => l.includes('rehearsal'))) })
   await check('credit that ran out on their key says so, and offers another key', async () => {

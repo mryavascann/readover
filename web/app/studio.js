@@ -101,7 +101,9 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
   const once = (send) => async (...a) => { if (refused) throw refused; try { return await send(...a) } catch (e) { if (FINAL.includes(e.code)) refused ??= e; throw e } }
   const tools = (signal) => ({ speak: once((t, v) => speak(t, v, signal)), listen: once((b) => listen(b, { signal })) }), readOne = once((clip, signal) => readClip(clip, signal))
 
+  /** Only a film of your own is ever read. The example films are not sent anywhere. */
   async function readParts(which, signal) {
+    if (state.source === 'example') return
     const todo = (which ? [which].flat().map(find).filter(Boolean) : unread(state.lines)).map((l) => l.id); set({ phase: 'editing', lines: state.lines.map((l) => (todo.includes(l.id) ? { ...l, read: 'waiting', code: null } : l)) })
     let next = 0
     await Promise.all(Array.from({ length: Math.min(3, todo.length) }, async () => {
@@ -222,8 +224,8 @@ export function createStudio({ film, readClip, speak, listen, mix }) {
     choose(voice) { if (!state.busy && !state.lines.some((l) => l.take)) set({ voice }) },
     /** Every line again in another voice. Before there is any voice this is only the choice of the first one: there is nothing to go back to. */
     async revoice(voice) { if (state.busy) return; if (state.lines.some((l) => l.take)) return anew({ voice }); if (toVoice() && agreed) set({ voice }); return studio.voiceAll() },
-    /** The example again, for real: the approved lines get a new voice and new checks, then the signing is read again next to them. The voice comes first because it is quick. */
-    runLive: (voice = state.voice) => anew({ voice }, async (signal) => { set({ busy: 'reading', step: 2 }); await readParts(state.lines.map((l) => l.id), signal) }),
+    /** The example again, for real: the approved lines get a new voice and new checks. Only words and sound are sent, no picture. */
+    runLive: (voice = state.voice) => anew({ voice }),
     async again(id) {
       const l = find(id); if (!l?.take || state.busy) return
       if (l.again) { const best = bestOf(l.again, l.take); return edit(id, { again: undefined, tried: l.again, ...(best ? { take: best, wide: false, plain: null, before: l.take } : { noneBetter: true }) }) } // the recorded tries are used once; the next press is a real one

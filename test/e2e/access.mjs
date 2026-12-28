@@ -94,17 +94,17 @@ try {
   })
 } finally { await q.close() }
 
-const h = await fakes({ two: false, readSeconds: 1 }), t = await drive({ width: 390, height: 664, handlers: h.handlers, inject: `${h.inject ?? ''};${ears}` })
+const h = await fakes({ two: false }), slowVoice = async (r) => { await new Promise((ok) => setTimeout(ok, 2000)); return h.handlers.voice(r) }, t = await drive({ width: 390, height: 664, handlers: { ...h.handlers, voice: slowVoice }, inject: `${h.inject ?? ''};${ears}` })
 try {
   await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); const seen = (id) => t.eval(`(() => { const r = document.querySelector('${id}').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight })()`)
   await check('the notice opens at its heading', async () => { await press(t, /^Run this example live/); await t.wait(200); assert.equal(await focus(t), 'notice-title'); await t.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 256, deviceScaleFactor: 1, mobile: false }); await t.wait(150); assert.ok(await seen('#notice-title')); await t.key('Escape'); await t.wait(150) })
-  await check('run it live in a small window: the running work and its Stop button are in sight, and the focus stays there from the voice to the reading', async () => {
+  await check('run it live in a small window: the running work and its Stop button are in sight, and the focus stays there while the voice is made', async () => {
     for (const [width, height] of [[320, 256], [390, 664]]) {
-      await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); await press(t, /^Run this example live/); await agree(t); await t.until(`/^Step 1 of 2\\. Making the voice/.test(document.querySelector('#job-text').innerText)`, 5); await t.wait(1000); assert.ok(await seen('#stop'), `${width}x${height}`)
-      await t.eval(`document.querySelector('#stop').focus()`); await t.until(`/^Step 2 of 2/.test(document.querySelector('#job-text').innerText)`, 60); await t.wait(100); assert.equal(await focus(t), 'stop'); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility() && /second check did not run/i.test(document.querySelector('${height < 300 ? '#job-warn' : '#alarm-text'}').innerText)`), 'the warning is still there while the signing is read'); await t.until(idle, 60); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility()`))
+      await t.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await t.go(`${t.site}#example`); await t.until(`/Gibel/.test(document.body.innerText)`); await press(t, /^Run this example live/); await agree(t); await t.until(`/^Making the voice/.test(document.querySelector('#job-text').innerText)`, 5); await t.wait(1000); assert.ok(await seen('#stop'), `${width}x${height}`)
+      await t.eval(`document.querySelector('#stop').focus()`); await t.wait(400); assert.ok(!(await t.eval(idle)), 'still running'); assert.equal(await focus(t), 'stop'); await t.until(idle, 60); await t.wait(100); assert.ok(await t.eval(`document.querySelector('#alarm').checkVisibility() && /second check did not run/i.test(document.querySelector('#alarm-text').innerText)`), 'the warning is there at the end')
     }
   })
-  await check('one check only: the end does not say that nothing was found', async () => { const all = (await heard(t)).map((x) => x[1]).join(' | '); assert.match(all, /4 sentences had only one check/); assert.ok(!/No different word found/.test(all), all) })
+  await check('one check only: the end does not say that nothing was found', async () => { await t.wait(1200) /* what is said is gathered first */; const all = (await heard(t)).map((x) => x[1]).join(' | '); assert.match(all, /4 sentences had only one check/); assert.ok(!/No different word found/.test(all), all) })
 } finally { await t.close() }
 
 const j = await fakes({ two: false }), u = await drive({ handlers: j.handlers, inject: j.inject })
