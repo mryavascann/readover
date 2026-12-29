@@ -6,8 +6,8 @@ Readover is for Deaf and hard of hearing people who film in American Sign Langua
 
 ![Readover with the example film open. The large words say: The voice said a different word. Under the film there are two rows. You approved: People now write messages on computer screens. The voice said: Gibel now write messages on computer screens. The word the voice is saying at this moment is lit.](docs/readover.png)
 
-**Watch:** [VIDEO LINK]
-**Try it:** [LIVE LINK]
+**Watch:** https://youtu.be/i4myawimK8Y
+**Try it:** https://readover-asl.vercel.app
 
 ## Check it in two minutes
 
